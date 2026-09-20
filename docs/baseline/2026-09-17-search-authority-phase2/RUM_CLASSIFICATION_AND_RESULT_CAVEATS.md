@@ -81,6 +81,28 @@ against a throwaway local HTTP server that echoes back which header it received 
   below 20 real samples even though the sample size is still reported; a real p75 is computed
   correctly at 20+ samples; synthetic rows are excluded from the cohort and counted separately.
 
+## Update — 2026-09-20: the visitor cohort is public-surface only
+
+Found by post-deploy verification of Production (read-only D1 aggregates), not by a test:
+migration `0041` and the classification worked as designed (482 rows present afterwards — 181
+`synthetic`, 301 `real` — and the migration contains no `DELETE`, only an `ALTER` and two `UPDATE`s), but 279 of the 301 `real` rows were written on 2026-09-20 alone, and
+212 of all real rows had `surface = 'app'`. That day's Super Admin session (publishing the
+registry release and the research publication) is real-browser traffic on `app.crawlpact.com` —
+correctly _not_ synthetic, but not a public visitor either. Per metric, the real cohort was LCP 63,
+CLS 67, INP 45, all above the 20-sample floor, so `/admin/growth` would have reported a p75
+describing the admin UI as if it were visitor experience.
+
+Fix: `getRumSummary()` now counts only `sample_source = 'real' AND surface = 'public'` and reports
+the app-origin rows separately (`appSurfaceExcludedCount`, shown on the dashboard beside the
+synthetic count). Rows are untouched — this is a read-side definition, no migration and no
+historical data changed. On the same Production data the public-surface real cohort is LCP 19,
+CLS 19, INP 10 — all below the floor, so the honest "insufficient clean real-user data" state
+holds. Covered by an integration test (30 real app-origin rows must not clear the floor).
+
+Residual limit, recorded as `RISK-037`: beacons carry no session identity by design, so the
+operator's own browsing of public pages cannot be separated out, and the cohort is only just
+under the floor.
+
 ## Audit-result crawler caveats
 
 ### Governed source

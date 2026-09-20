@@ -26,9 +26,9 @@ import {
  * `robots.txt` is deliberately NOT included here — it needs surface-*specific
  * content* (the app host gets its own disallow-all robots.txt, not a
  * redirect to the public one; see `pages/robots.txt.ts`), not a redirect.
- * `sitemap.xml` needs no special handling at all: it's a build-time-fixed,
- * fully public, non-page resource (nothing to duplicate in search results),
- * so serving the identical file on either host is harmless and it is
+ * `sitemap.xml` needs no special handling at all: it's a fully public,
+ * non-page resource (nothing to duplicate in search results) whose content
+ * does not vary by host, so serving it on either host is harmless and it is
  * intentionally left out of both this list and `pages/sitemap.xml.ts`.
  *
  * `isAppOnlyPagePath` and `classifyApiOwnership` (below) are the Phase 4

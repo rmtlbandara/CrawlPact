@@ -50,3 +50,15 @@ existing assertions (no AI-crawler-specific blocks, only the pre-existing path-p
 Sitemap `lastmod` for each `/for/*`/`/platforms/*` entry uses `updatedDate ?? publishedDate` from
 frontmatter — the same pattern `guides`/`crawlers` already use — never the build timestamp. A page
 that hasn't been substantively reviewed does not get its `lastmod` bumped on an unrelated deploy.
+
+## Phase 2 closure addendum: published research in the sitemap (2026-09-20)
+
+`/research/<slug>/` is listed once per _published or corrected_ publication (the same set the
+article page serves as indexable — withdrawn, draft and in-review are never listed). `/research/`
+itself is not listed: it is a one-item index, which this policy's "no thin index pages" rule
+excludes until the library is larger. Because those slugs live in D1, `sitemap.xml.ts` is now
+server-rendered (`prerender = false`) rather than a build-time file; it previously listed nothing
+under `/research`, which post-deploy verification showed to be wrong once the first publication
+was published. `apps/web/tests/e2e/research-sitemap.spec.ts` publishes a real publication through
+the admin workflow's own library functions and asserts exactly one sitemap entry at an indexable,
+self-canonical URL.

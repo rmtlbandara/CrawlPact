@@ -323,6 +323,16 @@ const ga4Freshness = freshnessTone(dashboard.ga4.lastCollectedAt);
         </p>
       )
     }
+    {
+      dashboard.rum.appSurfaceExcludedCount > 0 && (
+        <p class="mt-2 text-supporting text-neutral-500">
+          {dashboard.rum.appSurfaceExcludedCount} app-origin sample
+          {dashboard.rum.appSurfaceExcludedCount === 1 ? "" : "s"} (sign-in, dashboard, Super Admin)
+          excluded from the visitor cohort above in this window — the cohort is public-site visitors
+          only.
+        </p>
+      )
+    }
 
     <h3 class="mt-6 text-h3 text-neutral-950">CrUX (Chrome UX Report field data)</h3>
     {

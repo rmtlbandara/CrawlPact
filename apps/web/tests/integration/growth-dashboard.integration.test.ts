@@ -87,6 +87,7 @@ describe("getGrowthDashboard (real D1)", () => {
       inp: { sampleSize: 0, isSufficient: false, p75: null },
       cls: { sampleSize: 0, isSufficient: false, p75: null },
       syntheticExcludedCount: 0,
+      appSurfaceExcludedCount: 0,
     });
   });
 
@@ -286,5 +287,36 @@ describe("getGrowthDashboard (real D1)", () => {
     expect(dashboard.rum.cls.sampleSize).toBe(25);
     expect(dashboard.rum.cls.p75).toBe(0.01);
     expect(dashboard.rum.syntheticExcludedCount).toBe(3);
+  });
+
+  it("keeps app-origin (operator/authenticated) samples out of the visitor cohort and reports their count separately", async () => {
+    // Own date window so rows other tests left in this shared D1 can't leak in.
+    const ref = new Date("2026-10-10T00:00:00Z"); // window: 2026-10-03..2026-10-09
+    // Public-site visitors: below the sufficiency floor on their own.
+    for (let i = 0; i < 5; i++) {
+      await rawDb
+        .prepare(
+          `INSERT INTO rum_vitals (metric_name, metric_value, route, surface, device_category, recorded_at, sample_source)
+           VALUES ('LCP', 1000, '/', 'public', 'desktop', '2026-10-05T10:00:00.000Z', 'real')`,
+        )
+        .run();
+    }
+    // One admin session's worth of real (non-synthetic) app-origin beacons —
+    // enough on their own to clear the floor and drag the p75 to 9000.
+    for (let i = 0; i < 30; i++) {
+      await rawDb
+        .prepare(
+          `INSERT INTO rum_vitals (metric_name, metric_value, route, surface, device_category, recorded_at, sample_source)
+           VALUES ('LCP', 9000, '/admin/:section/', 'app', 'desktop', '2026-10-05T10:00:00.000Z', 'real')`,
+        )
+        .run();
+    }
+
+    const dashboard = await getGrowthDashboard(db, undefined, ref);
+
+    expect(dashboard.rum.lcp.sampleSize).toBe(5);
+    expect(dashboard.rum.lcp.isSufficient).toBe(false);
+    expect(dashboard.rum.lcp.p75).toBeNull();
+    expect(dashboard.rum.appSurfaceExcludedCount).toBe(30);
   });
 });
