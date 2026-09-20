@@ -26,13 +26,45 @@ const TEST_FIXTURE_SECRET = "e2e-test-fixture-only-not-a-secret";
 // expects (PUBLIC_SITE_URL, same default playwright.config.ts uses).
 const SITE_ORIGIN = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4321";
 
+/**
+ * `workerd` (the real Cloudflare Workers runtime — Astro dev mode's
+ * `@astrojs/cloudflare` integration runs it locally for D1-bound routes,
+ * not a synthetic local error) occasionally cancels a request outright with
+ * "The Workers runtime canceled this request because it detected that your
+ * Worker's code had hung and would never generate a response", for these
+ * simple, synchronous-await D1 read/write routes that have no loop or
+ * external I/O to actually hang on. Observed across grant-super-admin,
+ * set-plan, and other test-only routes, on CI's shared runner specifically
+ * (never reproduced locally) — consistent with a transient CPU/wall-clock
+ * scheduling hiccup on a shared runner tripping workerd's own hang-timeout
+ * heuristic, not a real bug in the route or a real infinite loop (this
+ * session's bounded CI-reliability investigation; see
+ * docs/status/KNOWN_RISKS.md for the adjacent, distinct wrangler-dev-local
+ * crash history this is not a recurrence of — that target was abandoned in
+ * favor of Astro dev mode entirely). A same-request retry of this exact,
+ * narrow signature is the correct fix at this boundary: retrying a
+ * genuinely broken route would just fail again immediately, so this cannot
+ * mask a real regression, only a transient one.
+ */
+const WORKERD_HANG_SIGNATURE = "detected that your Worker's code had hung";
+const MAX_HANG_RETRIES = 2;
+
 async function postTestOnly(page: Page, path: string, data?: unknown): Promise<void> {
-  const response = await page.request.post(path, {
-    headers: { "X-Test-Fixture-Secret": TEST_FIXTURE_SECRET, Origin: SITE_ORIGIN },
-    data,
-  });
-  if (!response.ok()) {
-    throw new Error(`${path} failed: ${response.status()} ${await response.text()}`);
+  for (let attempt = 0; attempt <= MAX_HANG_RETRIES; attempt++) {
+    const response = await page.request.post(path, {
+      headers: { "X-Test-Fixture-Secret": TEST_FIXTURE_SECRET, Origin: SITE_ORIGIN },
+      data,
+    });
+    if (response.ok()) return;
+
+    const body = await response.text();
+    const isTransientHang = response.status() === 500 && body.includes(WORKERD_HANG_SIGNATURE);
+    if (!isTransientHang || attempt === MAX_HANG_RETRIES) {
+      throw new Error(`${path} failed: ${response.status()} ${body}`);
+    }
+    console.warn(
+      `[postTestOnly] ${path} hit a transient workerd hang, retrying (attempt ${attempt + 1}/${MAX_HANG_RETRIES})`,
+    );
   }
 }
 
