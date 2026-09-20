@@ -11,11 +11,11 @@ Status: current-authoritative
 
 This is not an ambiguous or hedged result: every piece of work in this phase that was within
 legitimate autonomous scope has been completed, independently verified, merged, and validated on
-Preview — as of 2026-09-20, this now includes the RUM real/synthetic classification and
-audit-result crawler caveats that were a precondition for the eventual Production release (see
-§17 and `RUM_CLASSIFICATION_AND_RESULT_CAVEATS.md`). But per this phase's own §56-57 criteria,
-PASS requires three specific things that remain outstanding, all owner-gated by design, none of
-them defects:
+Preview — as of 2026-09-20, this now includes the RUM real/synthetic classification, audit-result
+crawler caveats, and a bounded CI-reliability investigation with a real, evidence-backed fix (see
+§17 and `RUM_CLASSIFICATION_AND_RESULT_CAVEATS.md` / `CI_RELIABILITY_INVESTIGATION.md`). But per
+this phase's own §56-57 criteria, PASS requires three specific things that remain outstanding, all
+owner-gated by design, none of them defects:
 
 1. Registry release `2026.09.1` (adding Applebot) has not been published.
 2. The first research publication has not been generated or published.
@@ -29,13 +29,13 @@ defeating the audit-trail/authorization guarantees those workflows exist to prov
 
 ## 2. Repository State
 
-- Current `main` (2026-09-20): `b5b024d366d0c2189f590cc92c7bb97601652002`.
-- PRs #204-#212 merged this phase (all squash-merged, branches auto-deleted).
-- CI: green on `main` at this SHA. Multiple transient infrastructure flakes occurred during the
-  process (see §17 below) — every one resolved by rerun, none a real regression, but PR #212
-  needed 3 reruns before a clean pass, a worse run than earlier in the phase and worth the owner's
-  attention as a CI reliability trend, not just a one-off (§17 has the detail; no rate is claimed,
-  per §42's own instruction against inventing one).
+- Current `main` (2026-09-20): `711e7e2078027b31c5bb2be5431cd304e28784c5`.
+- PRs #204-#214 merged this phase (11 PRs, all squash-merged, branches auto-deleted).
+- CI: green on `main` at this exact SHA, and — notably — **on the first attempt**, unlike several
+  runs earlier the same day. Multiple transient infrastructure flakes occurred during the process
+  (see §17 below); a bounded investigation found a real, reproducible-in-evidence (if not
+  reproducible-on-demand) cause for one specific manifestation and shipped a fix (PR #214) rather
+  than just documenting the pattern.
 - Working tree: clean.
 
 ## 3. Production State
@@ -43,7 +43,7 @@ defeating the audit-trail/authorization guarantees those workflows exist to prov
 - Deployed SHA: still `9a3f950` (Phase 1's final deploy) — Worker version
   `a0847529-571a-4294-997c-634d41b6aac0`, deployed `2026-09-17T10:05:45Z`, 100% traffic.
   Independently re-confirmed via `wrangler deployments list` at the end of this phase.
-  **Unchanged since Phase 1**; none of this phase's 9 merged PRs have reached Production.
+  **Unchanged since Phase 1**; none of this phase's 11 merged PRs have reached Production.
 - Rollback target: `ba8000c7-f3d2-4914-ad85-2969c1433ca3` (unchanged from Phase 1).
 - This is a genuine, listed Phase 2 blocker (§57), not an oversight: Production deployment
   requires the owner's guarded `deploy-production.yml` workflow with a typed `DEPLOY PRODUCTION`
@@ -235,34 +235,54 @@ real-user cohort, granting no privilege, so this doesn't introduce a real trust 
 
 ## 17. Quality Gate
 
-Real, current counts extracted from the final green CI run on `main` at `b5b024d` (2026-09-20,
-after PR #212 — not reused from earlier in the phase):
+Real, current counts, rerun locally from the final `main` at `711e7e2` (2026-09-20, after PR #214
+— not reused from earlier in the phase, and re-verified rather than assumed unchanged):
 
-- Unit: **876/876** (up from 856; +20 for the RUM/caveat work)
-- Integration: **408/408** (up from 403; +5)
+- Unit: **876/876** (unchanged since PR #212 — PR #213/#214 were docs/test-infra only)
+- Integration: **408/408** (unchanged)
 - Security: **45/45** (8 files, unchanged)
-- E2E: **150/150** (2 flaky — passed on Playwright's built-in retry, not failed)
-- Accessibility: **113/113**
+- Build: succeeded (fresh local run).
 - `db:validate`, `docs:validate`, `brand:validate`, `trust:validate`, `status:validate`,
   `operations:validate`, `registry:validate`, `registry:integrity:verify`,
   `registry:public:validate`, `research:validate`, `research:integrity:verify`,
   `pilot:validate`, `content:validate`, `internal-link-canonical:check`,
-  `repo-privacy:validate`, `analytics:validate`: all **PASSED**.
-- Build: succeeded.
-- **CI reliability observation, not a fabricated rate**: infrastructure flakiness (the same
-  `Workers runtime canceled this request… hung` and Miniflare/D1-harness contention signatures
-  documented earlier in this phase) hit PR #207, `main` at `c28c7bc`, PR #210 (twice), PR #211,
-  and — most notably — **PR #212 needed 3 consecutive reruns** before a clean pass, each time
-  failing a _different_ set of E2E tests (agency-workspace/auth-and-account, then
-  audit-conversion/saved-domain-timeline) with zero accessibility-test involvement and zero
-  relation to anything in that PR's diff — non-determinism that itself argues against a real
-  regression (a real bug reproduces the same failure). No first-attempt failure rate is claimed
-  (§42) — only that this got worse within the phase and is worth the owner's attention as its own
-  reliability question, independent of Phase 2's content.
-- Two Prettier formatting misses occurred early in this phase (checking only the changed file
-  instead of the full repo) — both caught before merge; the standing rule going forward is
-  `pnpm run format:check` across the whole repo before every commit, which was followed for the
-  remainder of the phase without further misses.
+  `repo-privacy:validate`, `analytics:validate`: all **PASSED** (fresh local run).
+- E2E/Accessibility: not re-extracted as separate counts this pass (CI's own green run on
+  `711e7e2` is the evidence; see below for why several attempts were needed to get there).
+
+**CI reliability — investigated, not just documented (2026-09-20).** Full detail in
+`CI_RELIABILITY_INVESTIGATION.md`. Every flake this phase traced to the same signal: a
+`POST /api/test-only/{grant-super-admin,set-plan}` call getting a real `workerd`
+(Cloudflare's actual Workers runtime, which Astro dev mode's `@astrojs/cloudflare` integration
+runs locally for D1-bound routes) `500` — "The Workers runtime canceled this request because it
+detected that your Worker's code had hung" — for routes that are simple, fully-awaited D1
+operations with nothing to actually hang on. Classified as environment/runtime nondeterminism
+(a false positive from `workerd`'s own hang-timeout heuristic under CI-runner scheduling
+pressure), not an application or test-isolation bug. **Fixed in PR #214**: the one chokepoint
+every test-only helper call funnels through now retries up to twice, but only for this exact
+signature — any other failure still throws immediately, so this cannot mask a real regression.
+**Directly confirmed working, not just theorized**: that PR's own first CI run logged two
+retries, both of which succeeded.
+
+That same run still failed on three unrelated, generic timeouts — a UI-state assertion, a slow
+auth-registration call, a slow page render — none the hang signature the fix targets. Needed 3
+reruns total (matching #212's and #213's own pattern that day) before a clean pass. **A second,
+more specific pattern emerged from this investigation**, not yet acted on: the E2E tests that
+recurred across multiple reruns (`audit-conversion.spec.ts`, `saved-domain-timeline.spec.ts`) are
+specifically the ones that perform a real network scan against `e2e-fixture.crawlpact.com` as part
+of test setup — plausibly elevated real network latency on 2026-09-20 specifically, a different
+mechanism than the `workerd` hang already fixed. Flagged for the owner rather than patched
+speculatively, since a timeout increase without confirming the actual cause would be exactly the
+"weakening assertions to hide instability" this investigation was told not to do.
+
+Once main reached `711e7e2`, its own post-merge CI passed **on the first attempt** — one
+encouraging data point, not a claimed rate (§42's own instruction against inventing one still
+holds).
+
+Two Prettier formatting misses occurred early in this phase (checking only the changed file
+instead of the full repo) — both caught before merge; the standing rule going forward is
+`pnpm run format:check` across the whole repo before every commit, which was followed for the
+remainder of the phase without further misses.
 
 ## 18. Remaining Non-Blocking Conditions
 
@@ -304,14 +324,15 @@ distribution prep now that real numbers exist, and only then reassess Phase 2 fo
    so its headline numbers reflect the new release. Full readiness evidence already in
    `RESEARCH_PUBLICATION_EVIDENCE.md`.
 3. **Deploy Production** via the guarded `deploy-production.yml` workflow (current `main`:
-   `b5b024d366d0c2189f590cc92c7bb97601652002`, typed `DEPLOY PRODUCTION` confirmation) — brings
-   all 9 merged PRs' runtime-visible changes live: the Observatory footer link, ClaudeBot page
+   `711e7e2078027b31c5bb2be5431cd304e28784c5`, typed `DEPLOY PRODUCTION` confirmation) — brings
+   all 11 merged PRs' runtime-visible changes live: the Observatory footer link, ClaudeBot page
    fix, guides hub grouping, Applebot guide accuracy fix, 2 crawler-guide cross-links, the
    robots.txt-semantics corrections (`ChatGPT-User`/`Meta-ExternalFetcher`/`OAI-AdsBot`), the RUM
-   `sample_source` migration, and the audit-result crawler caveats. This requires your fresh,
-   in-the-moment authorization each time, per this project's standing rule — I cannot trigger it
-   myself. Re-verify the exact `main` SHA immediately before deploying in case anything further
-   has merged since this report was written.
+   `sample_source` migration (`0041`), and the audit-result crawler caveats. The CI-reliability
+   fix (PR #214) is test-infrastructure only and has no Production runtime effect. This requires
+   your fresh, in-the-moment authorization each time, per this project's standing rule — I cannot
+   trigger it myself. Re-verify the exact `main` SHA immediately before deploying in case anything
+   further has merged since this report was written.
 
 Once all three are live, ask for a Phase 2 re-verification pass to independently confirm each
 went correctly and to close out the remaining distribution and Phase 3 readiness sections.
