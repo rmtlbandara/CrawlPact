@@ -128,6 +128,15 @@ export const crawlerMatrixRowSchema = z.object({
   matchedLineNumber: z.number().int().positive().nullable(),
   source: z.string(),
   lastVerified: z.string().datetime().nullable(),
+  /**
+   * Governed robots.txt-compliance caveat for this crawler (see
+   * @crawlpact/registry's ROBOTS_COMPLIANCE_CAVEATS), present only for
+   * crawlers whose own vendor documentation says a robots.txt rule may not
+   * reliably control them. Optional so existing internal pipeline stages and
+   * fixtures that predate this field remain valid without every call site
+   * needing an update — it is a presentation-only annotation, not scan data.
+   */
+  robotsComplianceCaveat: z.string().nullable().optional(),
 });
 export type CrawlerMatrixRow = z.infer<typeof crawlerMatrixRowSchema>;
 

@@ -24,6 +24,21 @@ export type RumRating = (typeof RUM_RATINGS)[number];
 
 export type RumDeviceCategory = "mobile" | "desktop";
 export type RumSurface = "public" | "app";
+export type RumSampleSource = "real" | "synthetic";
+
+/**
+ * Header an approved synthetic test harness (currently only
+ * `scripts/lighthouse-check.mjs`, via Lighthouse's `extraHeaders`, which
+ * Chrome applies to every network request in the tab — including the page's
+ * own fetch() calls) sets to mark its own beacons `synthetic` rather than
+ * `real`. Deliberately not secret-gated: forging this header only
+ * self-excludes that beacon from the real-user cohort, which grants no
+ * privilege and creates no trust problem (see migration 0041's comment for
+ * the full reasoning) — so a plain, documented header is sufficient and
+ * avoids provisioning a new secret for a presentation-only classification.
+ */
+export const RUM_SYNTHETIC_HEADER = "x-crawlpact-rum-sample-source";
+export const RUM_SYNTHETIC_HEADER_VALUE = "synthetic";
 
 /** Sane upper bounds per metric, in the metric's own unit (ms, or a unitless
  * ratio for CLS). Anything beyond this is treated as an impossible/malformed
@@ -109,6 +124,7 @@ export type RecordRumMetricsParams = {
   surface: RumSurface;
   deviceCategory: RumDeviceCategory;
   metrics: RumMetricInput[];
+  sampleSource: RumSampleSource;
 };
 
 /** Inserts one row per valid metric; an individual malformed metric in a
@@ -133,6 +149,7 @@ export async function recordRumMetrics(
       surface: params.surface,
       deviceCategory: params.deviceCategory,
       recordedAt: now,
+      sampleSource: params.sampleSource,
     }));
 
   if (rows.length === 0) return 0;

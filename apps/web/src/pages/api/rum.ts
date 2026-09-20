@@ -6,7 +6,13 @@ import { getEnv } from "../../lib/env";
 import { classifyRequestOrigin } from "../../lib/origin";
 import { hashIp } from "../../lib/ip-hash";
 import { isRateLimited, recordSecurityEvent } from "../../lib/auth/rate-limit";
-import { RUM_METRIC_NAMES, RUM_RATINGS, recordRumMetrics } from "../../lib/rum";
+import {
+  RUM_METRIC_NAMES,
+  RUM_RATINGS,
+  RUM_SYNTHETIC_HEADER,
+  RUM_SYNTHETIC_HEADER_VALUE,
+  recordRumMetrics,
+} from "../../lib/rum";
 import { jsonErrorResponse, jsonResponse } from "../../lib/json-response";
 
 export const prerender = false;
@@ -66,11 +72,20 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     const surface = classifyRequestOrigin(request) === "app" ? "app" : "public";
+    // Never trust a client-supplied body field for this — derived only from
+    // a request header, which an approved synthetic-test harness sets via
+    // Lighthouse's extraHeaders (applied by Chrome at the network layer, not
+    // by this endpoint's own client-side beacon code). See lib/rum.ts.
+    const sampleSource =
+      request.headers.get(RUM_SYNTHETIC_HEADER) === RUM_SYNTHETIC_HEADER_VALUE
+        ? "synthetic"
+        : "real";
     const written = await recordRumMetrics(db, {
       route: parsed.data.route,
       surface,
       deviceCategory: parsed.data.device,
       metrics: parsed.data.metrics,
+      sampleSource,
     });
 
     if (ipHash) {

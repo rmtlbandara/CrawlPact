@@ -1,4 +1,5 @@
 import type { AuditReportResponse } from "@crawlpact/core";
+import { getRobotsComplianceCaveat } from "@crawlpact/registry";
 
 /**
  * Static, fictional sample report fixture for `/sample-report` (Phase 4, Homepage Information
@@ -97,6 +98,7 @@ export const SAMPLE_REPORT: AuditReportResponse = {
       matchedLineNumber: 4,
       source: "robots.txt",
       lastVerified: "2026-07-20T00:00:00.000Z",
+      robotsComplianceCaveat: getRobotsComplianceCaveat("ChatGPT-User"),
     },
     {
       crawlerId: "perplexitybot",

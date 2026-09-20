@@ -214,6 +214,13 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
 
     // The crawler matrix now carries the matched robots.txt line number too.
     expect(report.crawlerMatrix[0]?.matchedLineNumber).not.toBeUndefined();
+
+    // This harness's fixture registry has no crawler matching a governed
+    // robots.txt-compliance caveat entry, so the field is present and null
+    // — see build-crawler-matrix-row.test.ts for the positive-path proof
+    // (this file's fixture registry is intentionally minimal; see
+    // d1-harness.ts's "TestBot" comment).
+    expect(report.crawlerMatrix[0]?.robotsComplianceCaveat ?? null).toBeNull();
   });
 
   it("honestly reports checked-but-absent (not fabricated 'not found') when none of these signals exist", async () => {

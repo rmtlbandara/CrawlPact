@@ -83,9 +83,10 @@ describe("getGrowthDashboard (real D1)", () => {
     expect(dashboard.ga4.last7Days.hasData).toBe(false);
     expect(dashboard.crux).toEqual({ status: "no_data" });
     expect(dashboard.rum).toEqual({
-      lcp: { sampleSize: 0, p75: null },
-      inp: { sampleSize: 0, p75: null },
-      cls: { sampleSize: 0, p75: null },
+      lcp: { sampleSize: 0, isSufficient: false, p75: null },
+      inp: { sampleSize: 0, isSufficient: false, p75: null },
+      cls: { sampleSize: 0, isSufficient: false, p75: null },
+      syntheticExcludedCount: 0,
     });
   });
 
@@ -203,14 +204,14 @@ describe("getGrowthDashboard (real D1)", () => {
     });
   });
 
-  it("computes a p75 per RUM metric over the trailing 7 days, ignoring rows outside the window", async () => {
+  it("withholds a p75 below 20 clean real-user samples, even though the sample size is reported", async () => {
     const ref = new Date("2026-07-10T00:00:00Z"); // window: 2026-07-03..2026-07-09
-    const lcpValues = [1000, 1200, 1400, 1600, 1800, 2000, 5000]; // p75 (ceil(7*.75)=6th smallest) = 2000
+    const lcpValues = [1000, 1200, 1400, 1600, 1800, 2000, 5000]; // only 7 — below the threshold
     for (const value of lcpValues) {
       await rawDb
         .prepare(
-          `INSERT INTO rum_vitals (metric_name, metric_value, route, surface, device_category, recorded_at)
-           VALUES ('LCP', ?, '/', 'public', 'desktop', '2026-07-05T10:00:00.000Z')`,
+          `INSERT INTO rum_vitals (metric_name, metric_value, route, surface, device_category, recorded_at, sample_source)
+           VALUES ('LCP', ?, '/', 'public', 'desktop', '2026-07-05T10:00:00.000Z', 'real')`,
         )
         .bind(value)
         .run();
@@ -218,14 +219,72 @@ describe("getGrowthDashboard (real D1)", () => {
     // Outside the 7-day window — must not affect the result.
     await rawDb
       .prepare(
-        `INSERT INTO rum_vitals (metric_name, metric_value, route, surface, device_category, recorded_at)
-         VALUES ('LCP', 99999, '/', 'public', 'desktop', '2026-06-01T10:00:00.000Z')`,
+        `INSERT INTO rum_vitals (metric_name, metric_value, route, surface, device_category, recorded_at, sample_source)
+         VALUES ('LCP', 99999, '/', 'public', 'desktop', '2026-06-01T10:00:00.000Z', 'real')`,
       )
       .run();
 
     const dashboard = await getGrowthDashboard(db, undefined, ref);
 
-    expect(dashboard.rum.lcp).toEqual({ sampleSize: 7, p75: 2000 });
-    expect(dashboard.rum.inp).toEqual({ sampleSize: 0, p75: null });
+    expect(dashboard.rum.lcp).toEqual({ sampleSize: 7, isSufficient: false, p75: null });
+    expect(dashboard.rum.inp).toEqual({ sampleSize: 0, isSufficient: false, p75: null });
+  });
+
+  it("computes a real p75 once at least 20 clean real-user samples exist in the window", async () => {
+    const ref = new Date("2026-08-10T00:00:00Z"); // window: 2026-08-03..2026-08-09
+    // 20 values, the top 5 well above the rest — p75 (ceil(20*.75)=15th
+    // smallest, 0-indexed position 14) lands on the last of the 15 base
+    // values (1000 + 14*10 = 1140), not on any of the 5 high outliers.
+    const lcpValues = [
+      ...Array(15)
+        .fill(1000)
+        .map((v, i) => v + i * 10),
+      5000,
+      5000,
+      5000,
+      5000,
+      5000,
+    ];
+    for (const value of lcpValues) {
+      await rawDb
+        .prepare(
+          `INSERT INTO rum_vitals (metric_name, metric_value, route, surface, device_category, recorded_at, sample_source)
+           VALUES ('LCP', ?, '/', 'public', 'desktop', '2026-08-05T10:00:00.000Z', 'real')`,
+        )
+        .bind(value)
+        .run();
+    }
+
+    const dashboard = await getGrowthDashboard(db, undefined, ref);
+
+    expect(dashboard.rum.lcp.sampleSize).toBe(20);
+    expect(dashboard.rum.lcp.isSufficient).toBe(true);
+    expect(dashboard.rum.lcp.p75).toBe(1140);
+  });
+
+  it("excludes sample_source='synthetic' rows from the real-user cohort and reports their count separately", async () => {
+    const ref = new Date("2026-09-10T00:00:00Z"); // window: 2026-09-03..2026-09-09
+    for (let i = 0; i < 25; i++) {
+      await rawDb
+        .prepare(
+          `INSERT INTO rum_vitals (metric_name, metric_value, route, surface, device_category, recorded_at, sample_source)
+           VALUES ('CLS', 0.01, '/', 'public', 'desktop', '2026-09-05T10:00:00.000Z', 'real')`,
+        )
+        .run();
+    }
+    for (let i = 0; i < 3; i++) {
+      await rawDb
+        .prepare(
+          `INSERT INTO rum_vitals (metric_name, metric_value, route, surface, device_category, recorded_at, sample_source)
+           VALUES ('CLS', 0.9, '/', 'public', 'desktop', '2026-09-05T10:00:00.000Z', 'synthetic')`,
+        )
+        .run();
+    }
+
+    const dashboard = await getGrowthDashboard(db, undefined, ref);
+
+    expect(dashboard.rum.cls.sampleSize).toBe(25);
+    expect(dashboard.rum.cls.p75).toBe(0.01);
+    expect(dashboard.rum.syntheticExcludedCount).toBe(3);
   });
 });

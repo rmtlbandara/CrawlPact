@@ -66,6 +66,69 @@ describe("POST /api/rum (real D1)", () => {
     expect(row?.rating).toBe("good");
   });
 
+  it("defaults an ordinary beacon (no synthetic header) to sample_source 'real'", async () => {
+    const response = await rumRoute(
+      ctx(
+        jsonRequest("http://x/api/rum", "POST", {
+          route: "/pricing/",
+          device: "desktop",
+          metrics: [{ name: "TTFB", value: 300 }],
+        }),
+      ),
+    );
+    expect(response.status).toBe(200);
+    const rows = await db.select().from(schema.rumVitals);
+    const row = rows.find((r) => r.route === "/pricing/" && r.metricName === "TTFB");
+    expect(row?.sampleSource).toBe("real");
+  });
+
+  it("marks a beacon carrying the approved synthetic-test header as sample_source 'synthetic'", async () => {
+    const withSyntheticHeader = (req: Request): Request =>
+      new Request(req, {
+        headers: {
+          ...Object.fromEntries(req.headers),
+          "x-crawlpact-rum-sample-source": "synthetic",
+        },
+      });
+    const response = await rumRoute(
+      ctx(
+        withSyntheticHeader(
+          jsonRequest("http://x/api/rum", "POST", {
+            route: "/observatory/",
+            device: "mobile",
+            metrics: [{ name: "LCP", value: 1500 }],
+          }),
+        ),
+      ),
+    );
+    expect(response.status).toBe(200);
+    const rows = await db.select().from(schema.rumVitals);
+    const row = rows.find((r) => r.route === "/observatory/" && r.metricName === "LCP");
+    expect(row?.sampleSource).toBe("synthetic");
+  });
+
+  it("ignores an unrecognized header value, still defaulting to 'real'", async () => {
+    const withBogusHeader = (req: Request): Request =>
+      new Request(req, {
+        headers: { ...Object.fromEntries(req.headers), "x-crawlpact-rum-sample-source": "fake" },
+      });
+    const response = await rumRoute(
+      ctx(
+        withBogusHeader(
+          jsonRequest("http://x/api/rum", "POST", {
+            route: "/methodology/",
+            device: "desktop",
+            metrics: [{ name: "CLS", value: 0.01 }],
+          }),
+        ),
+      ),
+    );
+    expect(response.status).toBe(200);
+    const rows = await db.select().from(schema.rumVitals);
+    const row = rows.find((r) => r.route === "/methodology/" && r.metricName === "CLS");
+    expect(row?.sampleSource).toBe("real");
+  });
+
   it("rejects a malformed payload and writes nothing for it", async () => {
     const before = (await db.select().from(schema.rumVitals)).length;
     const response = await rumRoute(

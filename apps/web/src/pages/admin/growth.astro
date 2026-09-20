@@ -268,8 +268,11 @@ const ga4Freshness = freshnessTone(dashboard.ga4.lastCollectedAt);
     <h3 class="mt-4 text-h3 text-neutral-950">Real User Monitoring (last 7 days)</h3>
     <p class="mt-1 text-supporting text-neutral-500">
       First-party field data (own visitors, own site) — the interim performance source while CrUX
-      below reports NO_DATA. A p75 needs a real sample to mean anything; a low sample size is shown
-      honestly rather than treated as a reliable figure.
+      below reports NO_DATA. Lab traffic (Lighthouse and similar synthetic tests) is excluded from
+      this cohort, never blended into the figures below — see
+      <a href="/methodology/" class="text-brand-700 underline underline-offset-2">methodology</a>. A
+      p75 needs a real sample to mean anything; below 20 clean real-user samples, CrawlPact shows
+      that honestly rather than a number that looks precise but isn't.
     </p>
     <div class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
       <MetricCard
@@ -297,6 +300,28 @@ const ga4Freshness = freshnessTone(dashboard.ga4.lastCollectedAt);
             WebVitalsRUM.astro), so this stays empty on Preview/local.
           </p>
         )
+    }
+    {
+      !dashboard.rum.lcp.isSufficient &&
+        !dashboard.rum.inp.isSufficient &&
+        !dashboard.rum.cls.isSufficient &&
+        (dashboard.rum.lcp.sampleSize > 0 ||
+          dashboard.rum.inp.sampleSize > 0 ||
+          dashboard.rum.cls.sampleSize > 0) && (
+          <p class="mt-2 text-supporting text-neutral-500">
+            Insufficient clean real-user data — each figure above needs at least 20 real-visitor
+            samples in the last 7 days before CrawlPact reports a p75.
+          </p>
+        )
+    }
+    {
+      dashboard.rum.syntheticExcludedCount > 0 && (
+        <p class="mt-2 text-supporting text-neutral-500">
+          {dashboard.rum.syntheticExcludedCount} lab/synthetic sample
+          {dashboard.rum.syntheticExcludedCount === 1 ? "" : "s"} excluded from the real-user cohort
+          above in this window.
+        </p>
+      )
     }
 
     <h3 class="mt-6 text-h3 text-neutral-950">CrUX (Chrome UX Report field data)</h3>

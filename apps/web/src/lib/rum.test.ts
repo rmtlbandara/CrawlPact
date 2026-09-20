@@ -66,6 +66,7 @@ describe("recordRumMetrics", () => {
       route: "/crawlers/gptbot/?x=1",
       surface: "public",
       deviceCategory: "mobile",
+      sampleSource: "real",
       metrics: [
         { name: "LCP", value: 2100, rating: "good" },
         { name: "CLS", value: 0.02 },
@@ -81,14 +82,29 @@ describe("recordRumMetrics", () => {
         route: "/crawlers/:slug/",
         surface: "public",
         deviceCategory: "mobile",
+        sampleSource: "real",
       }),
       expect.objectContaining({
         metricName: "CLS",
         metricValue: 0.02,
         rating: null,
         route: "/crawlers/:slug/",
+        sampleSource: "real",
       }),
     ]);
+  });
+
+  it("stamps every row in the batch as synthetic when the caller says so", async () => {
+    const { db, inserted } = fakeDb();
+    await recordRumMetrics(db, {
+      route: "/",
+      surface: "public",
+      deviceCategory: "desktop",
+      sampleSource: "synthetic",
+      metrics: [{ name: "LCP", value: 1200 }],
+    });
+
+    expect(inserted).toEqual([expect.objectContaining({ sampleSource: "synthetic" })]);
   });
 
   it("silently drops an out-of-range metric without failing the whole batch", async () => {
@@ -97,6 +113,7 @@ describe("recordRumMetrics", () => {
       route: "/",
       surface: "app",
       deviceCategory: "desktop",
+      sampleSource: "real",
       metrics: [
         { name: "LCP", value: -5 },
         { name: "INP", value: 180 },
@@ -115,6 +132,7 @@ describe("recordRumMetrics", () => {
       route: "/",
       surface: "public",
       deviceCategory: "desktop",
+      sampleSource: "real",
       metrics: [{ name: "CLS", value: -1 }],
     });
 

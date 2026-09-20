@@ -327,11 +327,24 @@ async function getCruxSummary(
   };
 }
 
-export type RumMetricSummary = { sampleSize: number; p75: number | null };
+/**
+ * Below this many clean real-user samples, a p75 is more noise than signal
+ * (a single outlier can move it by a full quartile) — the dashboard shows
+ * "insufficient clean real-user data" instead of a number that looks
+ * precise but isn't. Not a statistical standard, a deliberately conservative
+ * floor chosen for this dashboard's own low-traffic reality (see
+ * docs/baseline/2026-09-17-growth-control-plane-phase1/CRUX_AND_RUM_BASELINE.md).
+ */
+const MIN_REAL_SAMPLES_FOR_P75 = 20;
+
+export type RumMetricSummary = { sampleSize: number; isSufficient: boolean; p75: number | null };
 export type RumGrowthSummary = {
   lcp: RumMetricSummary;
   inp: RumMetricSummary;
   cls: RumMetricSummary;
+  /** Rows excluded because sample_source = 'synthetic' (lab/Lighthouse
+   * traffic) — shown for transparency, never folded into the real cohort. */
+  syntheticExcludedCount: number;
 };
 
 function p75(values: number[]): number | null {
@@ -341,21 +354,36 @@ function p75(values: number[]): number | null {
   return sorted[index] ?? null;
 }
 
+function summarize(values: number[]): RumMetricSummary {
+  const isSufficient = values.length >= MIN_REAL_SAMPLES_FOR_P75;
+  return { sampleSize: values.length, isSufficient, p75: isSufficient ? p75(values) : null };
+}
+
 /** Computed in application code, not SQL — SQLite has no percentile
  * aggregate, and expected local volume (a handful of beacons/day at
  * current traffic) makes fetching the raw values and sorting them trivial.
- * Revisit only if this table's row count ever makes that untrue. */
+ * Revisit only if this table's row count ever makes that untrue.
+ *
+ * Excludes `sample_source = 'synthetic'` rows (lab/Lighthouse traffic — see
+ * migration 0041) from the real-user cohort entirely; they are never
+ * blended into the p75, only reported as a separate count. */
 async function getRumSummary(db: Database, referenceDate: Date): Promise<RumGrowthSummary> {
   const window7 = toDateRange(referenceDate, 7);
+  const inWindow = and(
+    gte(schema.rumVitals.recordedAt, window7.start),
+    sql`${schema.rumVitals.recordedAt} <= ${window7.end} || 'T23:59:59.999Z'`,
+  );
+
   const rows = await db
     .select({ metricName: schema.rumVitals.metricName, metricValue: schema.rumVitals.metricValue })
     .from(schema.rumVitals)
-    .where(
-      and(
-        gte(schema.rumVitals.recordedAt, window7.start),
-        sql`${schema.rumVitals.recordedAt} <= ${window7.end} || 'T23:59:59.999Z'`,
-      ),
-    );
+    .where(and(inWindow, eq(schema.rumVitals.sampleSource, "real")));
+
+  const syntheticCountRows = await db
+    .select({ syntheticCount: sql<number>`count(*)` })
+    .from(schema.rumVitals)
+    .where(and(inWindow, eq(schema.rumVitals.sampleSource, "synthetic")));
+  const syntheticCount = syntheticCountRows[0]?.syntheticCount ?? 0;
 
   const byMetric: Record<"LCP" | "INP" | "CLS", number[]> = { LCP: [], INP: [], CLS: [] };
   for (const row of rows) {
@@ -364,9 +392,10 @@ async function getRumSummary(db: Database, referenceDate: Date): Promise<RumGrow
   }
 
   return {
-    lcp: { sampleSize: byMetric.LCP.length, p75: p75(byMetric.LCP) },
-    inp: { sampleSize: byMetric.INP.length, p75: p75(byMetric.INP) },
-    cls: { sampleSize: byMetric.CLS.length, p75: p75(byMetric.CLS) },
+    lcp: summarize(byMetric.LCP),
+    inp: summarize(byMetric.INP),
+    cls: summarize(byMetric.CLS),
+    syntheticExcludedCount: syntheticCount,
   };
 }
 
