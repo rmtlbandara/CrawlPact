@@ -11,8 +11,11 @@ Status: current-authoritative
 
 This is not an ambiguous or hedged result: every piece of work in this phase that was within
 legitimate autonomous scope has been completed, independently verified, merged, and validated on
-Preview. But per this phase's own §56-57 criteria, PASS requires three specific things that
-remain outstanding, all owner-gated by design, none of them defects:
+Preview — as of 2026-09-20, this now includes the RUM real/synthetic classification and
+audit-result crawler caveats that were a precondition for the eventual Production release (see
+§17 and `RUM_CLASSIFICATION_AND_RESULT_CAVEATS.md`). But per this phase's own §56-57 criteria,
+PASS requires three specific things that remain outstanding, all owner-gated by design, none of
+them defects:
 
 1. Registry release `2026.09.1` (adding Applebot) has not been published.
 2. The first research publication has not been generated or published.
@@ -26,13 +29,13 @@ defeating the audit-trail/authorization guarantees those workflows exist to prov
 
 ## 2. Repository State
 
-- `main` when this report was first written: `b10ffc8c86a2307747478b11c8a430ec68117f06`; the
-  report itself merged as #210 (`5835cb8`), and #211 (2026-09-19 follow-up) carries the corrections
-  in this document.
-- PRs #204-#210 merged this phase (all squash-merged, branches auto-deleted); #211 pending at time
-  of writing.
-- CI: green on `main` (transient infrastructure flakes during the process — see §17 below — each
-  resolved by rerun, none a real regression).
+- Current `main` (2026-09-20): `b5b024d366d0c2189f590cc92c7bb97601652002`.
+- PRs #204-#212 merged this phase (all squash-merged, branches auto-deleted).
+- CI: green on `main` at this SHA. Multiple transient infrastructure flakes occurred during the
+  process (see §17 below) — every one resolved by rerun, none a real regression, but PR #212
+  needed 3 reruns before a clean pass, a worse run than earlier in the phase and worth the owner's
+  attention as a CI reliability trend, not just a one-off (§17 has the detail; no rate is claimed,
+  per §42's own instruction against inventing one).
 - Working tree: clean.
 
 ## 3. Production State
@@ -40,7 +43,7 @@ defeating the audit-trail/authorization guarantees those workflows exist to prov
 - Deployed SHA: still `9a3f950` (Phase 1's final deploy) — Worker version
   `a0847529-571a-4294-997c-634d41b6aac0`, deployed `2026-09-17T10:05:45Z`, 100% traffic.
   Independently re-confirmed via `wrangler deployments list` at the end of this phase.
-  **Unchanged since Phase 1**; none of this phase's 6 merged PRs have reached Production.
+  **Unchanged since Phase 1**; none of this phase's 9 merged PRs have reached Production.
 - Rollback target: `ba8000c7-f3d2-4914-ad85-2969c1433ca3` (unchanged from Phase 1).
 - This is a genuine, listed Phase 2 blocker (§57), not an oversight: Production deployment
   requires the owner's guarded `deploy-production.yml` workflow with a typed `DEPLOY PRODUCTION`
@@ -107,8 +110,9 @@ found `chatgpt-user.md` asserting "standard robots.txt rules apply" where OpenAI
 not apply"; `meta-externalfetcher.md` saying a `Disallow` "prevents" fetches where Meta says the
 crawler "may bypass robots.txt"; and `oai-adsbot.md` asserting robots.txt support that OpenAI's
 page never states. All three pages and the two guides that discuss them were corrected to quote
-the vendor (details and method caveats in `CRAWLER_AUTHORITY_AUDIT.md`). An open product question
-is recorded there: result screens show `Blocked` for such crawlers without a per-crawler caveat.
+the vendor (details and method caveats in `CRAWLER_AUTHORITY_AUDIT.md`). The open product question
+recorded there — result screens showing `Blocked` for such crawlers with no per-crawler caveat —
+was resolved on 2026-09-20; see §14a.
 
 ## 9. Content Quality
 
@@ -185,63 +189,76 @@ is concluded to be measurement noise. The methodology shows roughly ±0.5 s LCP 
 windows, so a single reading is not a verdict. This is Preview, not the merged code on
 Production, which does not run it yet.
 
-**RUM data-integrity defect found (Phase 1 deliverable, surfaced by Phase 2 verification).**
-`rum_vitals` is not purely visitor data: headless Chrome under Lighthouse executes the same
-`web-vitals` beacon. Of 199 rows to date, 157 (2026-09-17) coincide with Phase 1's Production
-lab runs and 24 (2026-09-19, one 61-second burst, `/guides/`, mobile) came from this phase's own
-Production Lighthouse baseline — a side effect of this phase's verification, disclosed rather
-than hidden. Only ~18 rows are not part of an identifiable lab burst, and even those are unverified
-as human traffic. Consequently the `/admin/growth`
-RUM section and any p75 from it **must not be cited as a real-visitor baseline**. UA-based
-filtering does not work (Lighthouse 13.4.1's emulated UAs carry no marker — checked in source).
-Nothing was deleted or changed; options and a review-first cleanup statement are in
-`CRUX_AND_RUM_BASELINE.md` for the owner to choose. This is a genuine product-integrity item, not
-a Phase 2 blocker per §58 (small RUM sample is explicitly non-blocking), but it should be fixed
-before anyone reports RUM figures.
+**RUM data-integrity defect found and fixed (2026-09-20).** `rum_vitals` was not purely visitor
+data: headless Chrome under Lighthouse executes the same `web-vitals` beacon a real browser does.
+Fixed rather than merely documented — see `RUM_CLASSIFICATION_AND_RESULT_CAVEATS.md` for full
+detail:
+
+- Migration `0041_rum_sample_source.sql` adds `sample_source` (`real`/`synthetic`), backfills the
+  two documented contamination windows (157 rows on 2026-09-17 by volume-based reasoning, 24 rows
+  on 2026-09-19 by exact route/device/timestamp match), deletes nothing.
+- `POST /api/rum` now classifies from a request header that `scripts/lighthouse-check.mjs` sets
+  via Lighthouse's `extraHeaders` — verified empirically (not assumed) that Chrome applies it to
+  the page's own `fetch()` calls, using a throwaway local server before trusting the mechanism.
+- `getGrowthDashboard` excludes synthetic rows from the cohort entirely and withholds a p75 below
+  20 clean real-user samples, showing "insufficient clean real-user data" instead.
+- **Not yet applied to Production** — the migration ships with the rest of this phase's runtime
+  batch through the normal guarded deploy pipeline, per §48's own instruction not to apply
+  migrations out of band.
+
+## 14a. Audit-Result Crawler Caveats (new, 2026-09-20)
+
+A governed source (`packages/registry/src/robots-compliance-caveats.ts`) now drives a
+robots.txt-compliance caveat on the audit result row (`AuditReportView.tsx`), the public
+sample report, and `/limitations`, for the 4 crawlers whose own vendor documentation says
+robots.txt may not reliably control them (`ChatGPT-User`, `Meta-ExternalFetcher`, `Amzn-User`,
+`Perplexity-User`) — reusing wording already verified in `CRAWLER_AUTHORITY_AUDIT.md`, no new
+vendor research performed. A consistency test guards the crawler pages and the governed map
+against silently drifting apart. Confirmed rendering in the actual built `/sample-report/` HTML.
 
 ## 15. Accessibility
 
-**113/113** in the final CI run on `main` at `b10ffc8` (up from Phase 1's 112 — the +1 is the new
-`/observatory` route added this phase, which is now a real navigable destination for the first
-time and needed its own coverage). No regressions.
+**113/113** as of PR #212's merged run (unchanged from the prior count — #212 touched
+`AuditReportView.tsx`, `growth.astro`, and `limitations.astro`, all already-covered routes, and
+introduced no new route needing its own test). No regressions; zero accessibility-test failures
+occurred even during PR #212's 3 CI reruns (§17).
 
 ## 16. Security / Privacy
 
 No new `set:html` usage introduced by any change this phase (checked directly). No new secret in
 any diff (`gitleaks` clean on every PR this phase). No authentication, CSRF, host-boundary, or
 billing code touched. Registry/research governance boundaries were respected throughout — no
-direct D1 writes to governed tables to fabricate a release or publication.
+direct D1 writes to governed tables to fabricate a release or publication. The new
+`POST /api/rum` classification header is deliberately not secret-gated (reasoning in
+`RUM_CLASSIFICATION_AND_RESULT_CAVEATS.md`): forging it only self-excludes a beacon from the
+real-user cohort, granting no privilege, so this doesn't introduce a real trust boundary to defend.
 
 ## 17. Quality Gate
 
-Real, current counts extracted from the final green CI run on `main` at `b10ffc8` (not reused
-from Phase 1):
+Real, current counts extracted from the final green CI run on `main` at `b5b024d` (2026-09-20,
+after PR #212 — not reused from earlier in the phase):
 
-- Unit: **856/856** (67 files)
-- Integration: **403/403** (58 files)
-- Security: **45/45** (8 files)
+- Unit: **876/876** (up from 856; +20 for the RUM/caveat work)
+- Integration: **408/408** (up from 403; +5)
+- Security: **45/45** (8 files, unchanged)
 - E2E: **150/150** (2 flaky — passed on Playwright's built-in retry, not failed)
 - Accessibility: **113/113**
-- `docs:validate`, `brand:validate`, `trust:validate`, `status:validate`,
+- `db:validate`, `docs:validate`, `brand:validate`, `trust:validate`, `status:validate`,
   `operations:validate`, `registry:validate`, `registry:integrity:verify`,
   `registry:public:validate`, `research:validate`, `research:integrity:verify`,
   `pilot:validate`, `content:validate`, `internal-link-canonical:check`,
   `repo-privacy:validate`, `analytics:validate`: all **PASSED**.
 - Build: succeeded.
-- CI infrastructure flakiness hit four runs during this phase: PR #207 (first attempt), `main` at
-  `c28c7bc` (first post-merge run), PR #210 (its first attempt _and_ its second — two different
-  signatures), and PR #211 (first attempt) — every one resolved by rerun, and none touching a file
-  those failures exercise. (An earlier version of this section wrongly listed #205; its only
-  first-attempt failure was Prettier formatting.) The failures carry two signatures: the
-  `Workers runtime canceled this request… hung` 500 from the `/api/test-only/*` fixture endpoints,
-  which cascades into unrelated authenticated-app and skip-link tests and into axe reporting a
-  missing `<title>`/`lang` on what was an error response, not a real page; and, once, a `Hook
-timed out`/`dispose is not a function` failure in the integration suite (the already-documented
-  Miniflare/D1-harness contention pattern), on a docs-only PR with no code to regress. In every
-  failed run all public-route accessibility tests passed. Taken together this is a CI reliability
-  trend worth the owner's attention — first attempts failed on this phase's PRs noticeably more
-  often than in Phase 1 — but no rate is claimed here because a first-attempt rate was not
-  measured.
+- **CI reliability observation, not a fabricated rate**: infrastructure flakiness (the same
+  `Workers runtime canceled this request… hung` and Miniflare/D1-harness contention signatures
+  documented earlier in this phase) hit PR #207, `main` at `c28c7bc`, PR #210 (twice), PR #211,
+  and — most notably — **PR #212 needed 3 consecutive reruns** before a clean pass, each time
+  failing a _different_ set of E2E tests (agency-workspace/auth-and-account, then
+  audit-conversion/saved-domain-timeline) with zero accessibility-test involvement and zero
+  relation to anything in that PR's diff — non-determinism that itself argues against a real
+  regression (a real bug reproduces the same failure). No first-attempt failure rate is claimed
+  (§42) — only that this got worse within the phase and is worth the owner's attention as its own
+  reliability question, independent of Phase 2's content.
 - Two Prettier formatting misses occurred early in this phase (checking only the changed file
   instead of the full repo) — both caught before merge; the standing rule going forward is
   `pnpm run format:check` across the whole repo before every commit, which was followed for the
@@ -257,12 +274,15 @@ timed out`/`dispose is not a function` failure in the integration suite (the alr
   whole class of claim that had never been verified, which raises the odds that other unverified
   vendor-behaviour claims exist in guides that were not re-read against primary sources.
 - Lighthouse on the merged batch is measured on Preview only (§14); Production performance for it
-  is confirmable only after the owner deploys. (Avoid ad-hoc Lighthouse runs against Production —
-  they write synthetic RUM rows, see §14.)
-- RUM figures must not be cited as a real-visitor baseline until the lab-traffic contamination is
-  addressed (§14) — an owner decision, not a Phase 2 blocker.
+  is confirmable only after the owner deploys. (Avoid ad-hoc Lighthouse runs against Production
+  outside the deploy pipeline until the RUM classification migration is live — pre-fix, they'd
+  still write unclassified rows.)
+- RUM classification code is merged but **the migration isn't live in Production yet** (§14/§14a)
+  — real-visitor RUM figures remain unavailable until the next Production deploy applies it.
 - Distribution package: correctly deferred until the registry release and research publication
   are live (§12).
+- CI reliability (§17): PR #212 needed 3 reruns with non-deterministic, unrelated failures — worth
+  the owner's own investigation into the CI runner/environment, separate from Phase 2's content.
 
 ## 19. Phase 3 Readiness
 
@@ -283,11 +303,15 @@ distribution prep now that real numbers exist, and only then reassess Phase 2 fo
 2. **Generate and publish the first research report** via `/admin/research`, only after step 1,
    so its headline numbers reflect the new release. Full readiness evidence already in
    `RESEARCH_PUBLICATION_EVIDENCE.md`.
-3. **Deploy Production** via the guarded `deploy-production.yml` workflow (SHA `b10ffc8`, typed
-   `DEPLOY PRODUCTION` confirmation) — brings the 6 merged PRs' runtime-visible changes
-   (Observatory footer link, ClaudeBot page fix, guides hub grouping, Applebot guide accuracy
-   fix, 2 crawler-guide cross-links) live. This requires your fresh, in-the-moment authorization
-   each time, per this project's standing rule — I cannot trigger it myself.
+3. **Deploy Production** via the guarded `deploy-production.yml` workflow (current `main`:
+   `b5b024d366d0c2189f590cc92c7bb97601652002`, typed `DEPLOY PRODUCTION` confirmation) — brings
+   all 9 merged PRs' runtime-visible changes live: the Observatory footer link, ClaudeBot page
+   fix, guides hub grouping, Applebot guide accuracy fix, 2 crawler-guide cross-links, the
+   robots.txt-semantics corrections (`ChatGPT-User`/`Meta-ExternalFetcher`/`OAI-AdsBot`), the RUM
+   `sample_source` migration, and the audit-result crawler caveats. This requires your fresh,
+   in-the-moment authorization each time, per this project's standing rule — I cannot trigger it
+   myself. Re-verify the exact `main` SHA immediately before deploying in case anything further
+   has merged since this report was written.
 
 Once all three are live, ask for a Phase 2 re-verification pass to independently confirm each
 went correctly and to close out the remaining distribution and Phase 3 readiness sections.
