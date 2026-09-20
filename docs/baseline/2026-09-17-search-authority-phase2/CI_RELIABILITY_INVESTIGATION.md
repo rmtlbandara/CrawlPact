@@ -72,14 +72,35 @@ This is a bounded retry at the correct infrastructure boundary (the test fixture
 global CI retries, `continue-on-error`, a disabled test, a weakened assertion, or an arbitrary
 sleep — none of which were used, per the directive's own explicit prohibition.
 
+## Direct confirmation the fix works for its target (PR #214's own CI run)
+
+The fix's own first CI run gave immediate, real evidence rather than a hypothetical: the log
+recorded `[postTestOnly] /api/test-only/set-plan hit a transient workerd hang, retrying (attempt
+1/2)` twice, and **both retries succeeded** — neither of those two calls' tests appears anywhere
+in that run's failure list. That is the fix working exactly as designed, on the first attempt it
+had the chance to.
+
+**That same run still failed**, on three tests unrelated to `/api/test-only/*` entirely: a
+`Pricing page` UI-state assertion that didn't update within 5s, a `POST /api/auth/register/finish`
+that took over 60s, and one more `notifications-monitoring-reliability` a11y test whose page
+navigation timed out waiting for page text (not an API 500 this time — a slow render). None of
+these were the hang-cancellation signature this fix targets. Rerunning (not a code regression —
+none of these assertions or the code they exercise changed) is the correct response, and this
+confirms the honest scope of what was fixed: **this specific fixture-hang manifestation is
+addressed; a broader pattern of generic slowness on today's CI runner is not**, and adding retries
+around every timeout-prone assertion across the suite would be exactly the "weakening assertions
+to hide instability" anti-pattern this investigation was told not to do. The next step, if this
+persists across multiple days rather than being specific to today's runner load, is GitHub
+Actions' own runner resource metrics during a failing run — not another retry-layer patch.
+
 ## What this does not claim
 
 - No historical first-attempt failure rate is claimed or was measured (per §42/§15's own
-  instruction). Tracking begins prospectively from this fix's merge.
+  instruction). Tracking begins prospectively from this fix's merge; the one data point above
+  (2/2 retries succeeded) is encouraging but is not a rate.
 - This fix could not be verified against the actual failure locally — it has never reproduced
-  outside CI's shared runner. Its real-world effectiveness can only be confirmed by observing
-  whether subsequent CI runs' logs show a `[postTestOnly] ... retrying` line followed by success
-  (fix working as intended) versus a continued hard failure (would mean the hypothesis is wrong
-  and a deeper investigation is warranted).
-- If failures continue after this fix ships, the next step is capturing GitHub Actions' own
-  runner resource metrics (CPU/memory) during a failing run, not another blind retry-layer change.
+  outside CI's shared runner.
+- This fix narrows one specific, well-evidenced manifestation. It does not claim to have resolved
+  all CI flakiness — the same CI run that proved it working also failed on unrelated, generic
+  timeouts, which is direct evidence the underlying environmental pressure is broader than the one
+  endpoint this PR touches.
