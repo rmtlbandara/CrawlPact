@@ -345,6 +345,11 @@ export type RumGrowthSummary = {
   /** Rows excluded because sample_source = 'synthetic' (lab/Lighthouse
    * traffic) — shown for transparency, never folded into the real cohort. */
   syntheticExcludedCount: number;
+  /** Real (non-synthetic) rows excluded because they were recorded on the
+   * app origin (`surface = 'app'`: sign-in, dashboard, Super Admin) rather
+   * than the public site — shown for transparency, never folded into the
+   * visitor cohort. */
+  appSurfaceExcludedCount: number;
 };
 
 function p75(values: number[]): number | null {
@@ -364,9 +369,18 @@ function summarize(values: number[]): RumMetricSummary {
  * current traffic) makes fetching the raw values and sorting them trivial.
  * Revisit only if this table's row count ever makes that untrue.
  *
- * Excludes `sample_source = 'synthetic'` rows (lab/Lighthouse traffic — see
- * migration 0041) from the real-user cohort entirely; they are never
- * blended into the p75, only reported as a separate count. */
+ * The cohort is real *public-site visitors*: it excludes
+ * `sample_source = 'synthetic'` rows (lab/Lighthouse traffic — see migration
+ * 0041) and `surface = 'app'` rows (the authenticated app origin, which is
+ * where the operator's own Super Admin sessions land — found live on
+ * 2026-09-20, when one admin session pushed 212 app-surface rows past the
+ * sufficiency floor and would have produced a p75 that described the admin
+ * UI, not visitors). Neither is ever blended into the p75; each is only
+ * reported as a separate count.
+ *
+ * Known limit, not solvable here: beacons carry no session identity by
+ * design, so the operator's own browsing of *public* pages still lands in
+ * this cohort. */
 async function getRumSummary(db: Database, referenceDate: Date): Promise<RumGrowthSummary> {
   const window7 = toDateRange(referenceDate, 7);
   const inWindow = and(
@@ -377,7 +391,21 @@ async function getRumSummary(db: Database, referenceDate: Date): Promise<RumGrow
   const rows = await db
     .select({ metricName: schema.rumVitals.metricName, metricValue: schema.rumVitals.metricValue })
     .from(schema.rumVitals)
-    .where(and(inWindow, eq(schema.rumVitals.sampleSource, "real")));
+    .where(
+      and(
+        inWindow,
+        eq(schema.rumVitals.sampleSource, "real"),
+        eq(schema.rumVitals.surface, "public"),
+      ),
+    );
+
+  const appSurfaceCountRows = await db
+    .select({ appSurfaceCount: sql<number>`count(*)` })
+    .from(schema.rumVitals)
+    .where(
+      and(inWindow, eq(schema.rumVitals.sampleSource, "real"), eq(schema.rumVitals.surface, "app")),
+    );
+  const appSurfaceCount = appSurfaceCountRows[0]?.appSurfaceCount ?? 0;
 
   const syntheticCountRows = await db
     .select({ syntheticCount: sql<number>`count(*)` })
@@ -396,6 +424,7 @@ async function getRumSummary(db: Database, referenceDate: Date): Promise<RumGrow
     inp: summarize(byMetric.INP),
     cls: summarize(byMetric.CLS),
     syntheticExcludedCount: syntheticCount,
+    appSurfaceExcludedCount: appSurfaceCount,
   };
 }
 

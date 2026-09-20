@@ -8,7 +8,7 @@ below rather than duplicated. Do not maintain a third active-risk list anywhere 
 
 Statuses: `open` · `mitigating` · `accepted` · `blocked` · `monitoring`.
 
-Last reviewed: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
+Last reviewed: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
 RISK-036: severity reduced P2→P3, impact/mitigation corrected to reflect that origin-pinned
 WebAuthn, self-referential CSRF, and the Cloudflare host boundary are now implemented and
 live-attached (Phase 2/3), not merely designed — closure still gated on Phase 4's remaining live
@@ -418,6 +418,33 @@ extended platform guides), RISK-032 (no Search Console property connected), and 
   authenticated session's cookie attributes independently confirmed host-only with no `Domain`
   attribute, and a live authenticated sibling-origin CSRF mutation attempt confirmed rejected — in
   addition to the mandatory negative tests in `PHASE_2_TEST_CONTRACT.md`, which already pass.
+
+---
+
+### RISK-037 — The real-visitor RUM cohort still includes the operator's own browsing of public pages
+
+- **Category**: Data quality (growth measurement) · **Severity**: P3
+- **Impact**: `/admin/growth`'s RUM p75 is meant to describe public-site visitors. Synthetic
+  (Lighthouse) traffic is excluded by `sample_source`, and app-origin traffic (sign-in, dashboard,
+  Super Admin) is excluded by `surface = 'app'` — found live on 2026-09-20, when one Super Admin
+  session wrote 212 real-classified app-origin rows and would have pushed every metric past the
+  20-sample floor with a p75 describing the admin UI. What remains uncorrectable in the data: beacons
+  carry no session identity by design, so the operator's own browsing of _public_ pages (e.g.
+  previewing a just-published research page) still lands in the visitor cohort. At current
+  traffic that is a material share of it, and the cohort sits right at the floor (public-surface
+  real LCP 19, CLS 19, INP 10 on 2026-09-20), so a few operator page views can flip the
+  dashboard from "insufficient" to a p75 that is mostly the operator.
+- **Evidence**: `docs/baseline/2026-09-17-search-authority-phase2/RUM_CLASSIFICATION_AND_RESULT_CAVEATS.md`
+  ("Update — 2026-09-20").
+- **Current mitigation**: cohort restricted to `surface = 'public'`; excluded counts (synthetic and
+  app-origin) are shown on the dashboard; the 20-sample floor. No p75 should be quoted externally
+  or used for a decision until the public cohort is clearly larger than the operator's own activity.
+- **Owner**: Engineering owner · **Trigger**: any use of the RUM p75 outside `/admin/growth`
+- **Review date**: 2026-09-20 · **Target phase**: when real organic traffic exists
+- **Status**: accepted
+- **Acceptance criteria for closure**: real public-surface traffic clearly dominates operator
+  activity, or an owner-approved way to keep operator sessions out of the beacon (e.g. not
+  emitting it for signed-in operators — a privacy-policy-visible change, so not done unilaterally).
 
 ---
 

@@ -60,11 +60,9 @@ export const SSR_INDEXABLE_ROUTES = [
 /**
  * SSR, dynamic content-collection-backed routes — canonical redirect
  * enforced in `middleware.ts` via prefix match. `/research/` is included for
- * canonical-hygiene even though the collection is currently empty and
- * `/research` is deliberately excluded from the sitemap (Phase 16: nothing
- * published yet, see `sitemap.xml.ts`) — a redirect on an unpublished route
- * is harmless and avoids a second inconsistency appearing the day the first
- * publication ships.
+ * canonical-hygiene. `sitemap.xml.ts` lists each published publication's own
+ * `/research/<slug>/` (read from D1 at request time) but not the one-item
+ * `/research/` index itself.
  */
 export const SSR_INDEXABLE_PREFIXES = ["/for/", "/research/"];
 

@@ -1,8 +1,15 @@
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
+import { createDb } from "@crawlpact/database";
 import { ALL_STATIC_INDEXABLE_ROUTES, canonicalStaticPath } from "../lib/route-registry";
+import { getEnv } from "../lib/env";
+import { listPublishedResearchPublications } from "../lib/admin/research";
 
-export const prerender = true;
+// Server-rendered (not prerendered): the published research list lives in D1,
+// which has no binding at build time. The Worker runs first for every path
+// (wrangler `run_worker_first`), and no static file exists at this path to
+// shadow it — same arrangement as `robots.txt.ts`.
+export const prerender = false;
 
 /**
  * Hand-written sitemap covering only reviewed public pages (SRS §30.3:
@@ -18,11 +25,15 @@ export const prerender = true;
  * cannot silently list a URL that doesn't match what the site actually
  * serves as canonical.
  *
- * Phase 16: /research and /research/[slug] are deliberately excluded here —
- * this file is prerender=true (build-time, no D1 binding available), so it
- * cannot reflect which publications are actually published, and nothing is
- * published yet. Revisit once a first publication ships; see
- * docs/product/PHASE_16_OBSERVATORY_ROUTE_ARCHITECTURE.md.
+ * Research: each *published or corrected* publication (never a withdrawn,
+ * draft or in-review one — the same set the article page serves as
+ * indexable) is listed at its own canonical `/research/<slug>/`. `/research/`
+ * itself stays unlisted: it is a one-item index, and listing thin index
+ * pages is exactly what the policy above rules out. Until a publication is
+ * published nothing under /research is listed. This was prerendered (and
+ * therefore blind to D1) through Phase 16; the first publication went live
+ * on 2026-09-20 and the omission was caught by post-deploy verification.
+ * See docs/product/PHASE_16_OBSERVATORY_ROUTE_ARCHITECTURE.md.
  */
 const STATIC_ROUTES = ALL_STATIC_INDEXABLE_ROUTES;
 
@@ -34,6 +45,18 @@ export const GET: APIRoute = async ({ site }) => {
   const guides = await getCollection("guides");
   const verticals = await getCollection("verticals");
   const platforms = await getCollection("platforms");
+
+  // A D1 failure must not take the whole sitemap down: fall back to the
+  // static entries, log it, and mark the degraded response uncacheable so a
+  // transient error is never pinned at the edge as "there is no research".
+  let research: Awaited<ReturnType<typeof listPublishedResearchPublications>> = [];
+  let researchLookupFailed = false;
+  try {
+    research = await listPublishedResearchPublications(createDb(getEnv().DB));
+  } catch (error) {
+    researchLookupFailed = true;
+    console.error("sitemap.xml: research publication lookup failed", error);
+  }
 
   const entries: UrlEntry[] = [
     ...STATIC_ROUTES.map((path) => ({ path: canonicalStaticPath(path) })),
@@ -54,6 +77,10 @@ export const GET: APIRoute = async ({ site }) => {
       path: `/platforms/${platform.id}/`,
       lastmod: platform.data.updatedDate ?? platform.data.publishedDate,
     })),
+    ...research.map((publication) => ({
+      path: `/research/${publication.slug}/`,
+      lastmod: (publication.correctedAt ?? publication.publishedAt)?.slice(0, 10),
+    })),
   ];
 
   const urlEntries = entries
@@ -66,5 +93,10 @@ export const GET: APIRoute = async ({ site }) => {
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlEntries}\n</urlset>`;
 
-  return new Response(xml, { headers: { "Content-Type": "application/xml" } });
+  return new Response(xml, {
+    headers: {
+      "Content-Type": "application/xml",
+      "Cache-Control": researchLookupFailed ? "no-store" : "public, max-age=300",
+    },
+  });
 };
