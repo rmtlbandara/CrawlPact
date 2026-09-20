@@ -89,6 +89,7 @@ export const rumVitals = sqliteTable(
     surface: text("surface").notNull().$type<"public" | "app">(),
     deviceCategory: text("device_category").notNull().$type<"mobile" | "desktop">(),
     recordedAt: text("recorded_at").notNull(),
+    sampleSource: text("sample_source").notNull().default("real").$type<"real" | "synthetic">(),
   },
   (table) => [
     index("idx_rum_vitals_metric_recorded").on(table.metricName, table.recordedAt),

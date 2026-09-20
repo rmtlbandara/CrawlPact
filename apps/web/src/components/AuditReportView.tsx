@@ -178,7 +178,14 @@ export function AuditReportView({
             <tbody className="divide-y divide-neutral-200">
               {report.crawlerMatrix.map((row) => (
                 <tr key={row.crawlerId}>
-                  <td className="px-4 py-3 font-medium text-neutral-900">{row.crawlerName}</td>
+                  <td className="px-4 py-3 font-medium text-neutral-900">
+                    {row.crawlerName}
+                    {row.robotsComplianceCaveat && (
+                      <p className="mt-1 max-w-xs text-metadata font-normal text-neutral-500">
+                        {row.robotsComplianceCaveat}
+                      </p>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-neutral-700">{row.operator}</td>
                   <td className="px-4 py-3 text-neutral-700">{row.purpose.replace("_", " ")}</td>
                   <td className="px-4 py-3">

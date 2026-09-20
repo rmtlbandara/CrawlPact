@@ -127,6 +127,14 @@ function runLighthouseOnce(url) {
       "--only-categories=performance,accessibility,best-practices,seo",
       "--throttling-method=devtools",
       "--quiet",
+      // Marks this run's own RUM beacons as lab traffic, not real-visitor
+      // data — Chrome applies extra headers to every network request in the
+      // tab, including the page's own fetch() calls to /api/rum (see
+      // lib/rum.ts's RUM_SYNTHETIC_HEADER and migration 0041 for why this
+      // needs no secret). Found necessary after this script's own runs
+      // against Production contaminated rum_vitals — see
+      // docs/baseline/2026-09-17-growth-control-plane-phase1/CRUX_AND_RUM_BASELINE.md.
+      `--extra-headers=${JSON.stringify({ "x-crawlpact-rum-sample-source": "synthetic" })}`,
     ],
     { stdio: ["ignore", "ignore", "inherit"] },
   );

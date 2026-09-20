@@ -1,11 +1,13 @@
 import { eq, inArray } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
+import { getRobotsComplianceCaveat } from "@crawlpact/registry";
 import { getRegistryVersionSnapshotMap, type CanonicalCrawlerSnapshot } from "./registry-snapshot";
 import type {
   AuditReportResponse,
   AuditStateResponse,
   ContentSignalsSignal,
+  CrawlerMatrixRow,
   LlmsTxtSignal,
   RobotsMetaSignal,
   RslSignal,
@@ -68,6 +70,34 @@ function buildContentSignalsSignal(row: ScanResourceRow | undefined): ContentSig
   }
   const parsed = parseContentSignals(row.snapshotText);
   return { checked: true, present: true, ...parsed };
+}
+
+export type CrawlerMatrixSourceRow = {
+  crawlerId: string;
+  result: CrawlerMatrixRow["result"];
+  matchedRule: string | null;
+  matchedLineNumber: number | null;
+  crawlerName: string;
+  operatorName: string;
+  purpose: CrawlerMatrixRow["purpose"];
+  lastVerifiedAt: string | null;
+};
+
+/** Extracted so the `robotsComplianceCaveat` wiring is unit-testable without
+ * a full scan pipeline/D1 harness — see build-crawler-matrix-row.test.ts. */
+export function buildCrawlerMatrixRow(row: CrawlerMatrixSourceRow) {
+  return {
+    crawlerId: row.crawlerId,
+    crawlerName: row.crawlerName,
+    operator: row.operatorName,
+    purpose: row.purpose,
+    result: row.result,
+    matchedRule: row.matchedRule,
+    matchedLineNumber: row.matchedLineNumber,
+    source: "robots.txt",
+    lastVerified: row.lastVerifiedAt,
+    robotsComplianceCaveat: getRobotsComplianceCaveat(row.crawlerName),
+  };
 }
 
 function buildRobotsMetaSignal(
@@ -268,17 +298,7 @@ export async function getScanReport(
             categoryBreakdown: buildCategoryBreakdown(scan.scoreBreakdown),
           }
         : { state: "incomplete" },
-    crawlerMatrix: crawlerResults.map((row) => ({
-      crawlerId: row.crawlerId,
-      crawlerName: row.crawlerName,
-      operator: row.operatorName,
-      purpose: row.purpose,
-      result: row.result,
-      matchedRule: row.matchedRule,
-      matchedLineNumber: row.matchedLineNumber,
-      source: "robots.txt",
-      lastVerified: row.lastVerifiedAt,
-    })),
+    crawlerMatrix: crawlerResults.map(buildCrawlerMatrixRow),
     findings: findingRows.map((finding) => {
       const evidence = JSON.parse(finding.evidence) as { evidenceSummary?: string };
       return {
