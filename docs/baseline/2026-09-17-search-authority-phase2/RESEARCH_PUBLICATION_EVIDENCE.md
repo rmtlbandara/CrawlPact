@@ -1,12 +1,97 @@
 ---
 Document owner: Engineering owner
-Status: current-authoritative (Phase 2, §15-16 — first research publication readiness)
+Status: current-authoritative (Phase 2 — first research publication: readiness history, live state, and table polish)
 ---
 
 # First Research Publication Readiness — "AI Crawler Registry Landscape" — 2026-09-17
 
 Phase 2 §15-16 asks whether CrawlPact should publish its first original research asset this
 phase, and requires that decision be evidence-based, not a scaled/fabricated content exercise.
+
+## Update — 2026-09-20: published, verified live, and one presentation defect fixed
+
+Everything below this section is the **pre-publication readiness record from 2026-09-17** (its
+23-crawler numbers are historical, not current). What actually shipped:
+
+**Live state, read directly from Production D1 and the public page (2026-09-20):**
+
+- Registry release `2026.09.1` is active (24 crawlers, 9 operators, published
+  `2026-09-20T11:46:53Z`); `2026.07.3` is inactive. Published by the owner through the governed
+  admin workflow, not by direct database write.
+- One research publication, status `published` (`2026-09-20T11:53:53Z`), slug
+  `ai-crawler-registry-landscape-september-2026`, generated **after** the release became active
+  (so the stale-denominator risk this doc originally warned about did not occur).
+- Public page: title/H1 "AI Crawler Registry Landscape — September 2026"; self-referencing
+  canonical `https://crawlpact.com/research/ai-crawler-registry-landscape-september-2026/`; no
+  `noindex` meta; Registry version `2026.09.1`; Methodology `policy-observatory-methodology-v1`;
+  sections Key findings / Dataset / Methodology / Results / Registry-ruleset provenance /
+  Limitations / Corrections.
+- 12 findings, denominators all 24. The eight purpose counts sum to exactly 24
+  (advertising validation 2, agent 2, mixed 2, research 1, search 7, training 5, unknown 1,
+  user triggered 4); 24/24 carry a source-verification date; 0/24 are due for re-verification;
+  9 distinct operators.
+- One observation, not acted on (the owner asked that findings not be altered): the operators
+  finding renders its Count as "9 / 24", which reads like a proportion although it is operators
+  versus crawler records. The sentence beside it is unambiguous; a future generator revision
+  could show "9" alone.
+
+**Presentation defect (Key findings table) — root cause, fix, evidence.**
+
+- _Symptom:_ `Count` and `Scope` ran together ("CountScope"). _Measured in a real browser on the
+  original template: the gap between the Count and Scope header text was 0px._
+- _Root cause:_ every cell had `py-2` and **no horizontal padding**, so the right-aligned Count
+  column sat flush against the left-aligned Scope column; column widths were content-driven.
+  Data and semantics were already correct (`<caption>`, `<th scope="col">`); nothing was wrong
+  with the publication.
+- _Fix (`apps/web/src/pages/research/[slug].astro`, presentation only — no content, finding,
+  number, or publication-state change):_ `px-4 py-3` cells, explicit `<colgroup>` widths
+  (48% / 14% / 38%), `table-fixed`, `align-top`, tabular numerals, header background. Real
+  `<table>` markup kept. Measured after: Count-to-Scope gap **32px** at every width; at 1280px
+  and 768px the 670px table fits its 670px container with no scrolling; at 390px the 640px table
+  scrolls inside its container.
+- _Accessibility, same spot:_ the scroll wrapper was a bare `overflow-x-auto` div with no role,
+  name, or `tabindex` (visible in the live production HTML), so a keyboard user could not scroll
+  it where it overflows. It is now a labeled, focusable `role="region"` — the pattern
+  `packages/ui`'s `DataTable` and `AuditReportView` already use. I did not run axe against the
+  original article template (dev-server reload interference twice), so I do not claim axe flagged
+  it; the claim is from the markup plus the identical rule firing on the Observatory table below.
+- _Mobile trade-off, stated plainly:_ at 390px the table is horizontally scrollable, with the
+  next column visibly peeking at the edge; Count and Scope are reachable by swipe or keyboard,
+  not hidden or truncated. This is one of the outcomes the owner's brief named as acceptable and
+  matches the existing site pattern; the Finding sentence itself already carries each number.
+
+**Second finding, same class, different page.** Checking whether the Observatory registry page
+shared the layout defect (it does not: tightest header gap 16px, none under 12px) turned up a
+real accessibility failure instead: **`/observatory/registry/` fails axe
+`scrollable-region-focusable` (WCAG 2.1.1, Level A) at desktop and mobile** — its 720px
+release-history table always overflows its ~672px container, and the wrapper was not focusable.
+The page was not in the accessibility suite (only the `/observatory` hub was) and is the page the
+footer link now sends visitors to. Fixed with the same attribute-only change (no visual change),
+and the route is now covered.
+
+**Regression coverage added.**
+
+- `apps/web/tests/a11y/research-publication.spec.ts` renders the real published page (fixture
+  route `api/test-only/seed-research-publication`, which publishes through the same
+  generate → review → publish library functions as the admin workflow, from the database's real
+  active registry; `INTERNAL_ONLY`, hard-404 outside `PUBLIC_APP_ENV=local`) at 1280/768/390px
+  and asserts: named column headers and one cell per header per row; the **measured text gap**
+  between Count and Scope ≥ 16px; every cell keeps ≥ 12px horizontal padding; the scroll region
+  is labeled and keyboard-focusable; no scrolling at desktop width; axe WCAG 2.2 AA clean.
+- **Proven to catch the defect, not just to pass:** run against the original template it failed
+  on `Count and Scope header text must not touch` with a received gap of 0; run against the fix it
+  passes.
+- `/observatory/registry` and `/research` added to the accessibility route sweep in `home.spec.ts`.
+  Before the Observatory fix the registry route failed with `scrollable-region-focusable`; after,
+  it passes.
+
+**Local-environment notes (not product issues).** Another project's dev server was already
+listening on `localhost:4321`/`4322` on the development machine, and Playwright's
+`reuseExistingServer` silently ran the first attempts against that unrelated site (its 404 page
+said "Echo Buddha"); verification was redone against CrawlPact's own server on a free port after
+confirming its page title. Separately, the existing saved-domain accessibility test fails
+locally in this environment on **unmodified `main`** as well (verified by stashing my changes),
+so it is a pre-existing local condition, not caused by this work.
 
 ## Infrastructure check (real, live)
 

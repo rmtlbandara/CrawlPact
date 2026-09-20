@@ -33,6 +33,10 @@ const ROUTES = [
   "/tools",
   "/tools/ai-crawler-checker",
   "/observatory",
+  // Its release-history table is always wider than its container, so it scrolls
+  // — the scroll region must be keyboard-focusable (axe scrollable-region-focusable).
+  "/observatory/registry",
+  "/research",
   "/guides",
   "/guides/applebot-vs-applebot-extended",
   "/for/agencies",

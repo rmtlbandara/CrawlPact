@@ -49,13 +49,13 @@ const SITE_ORIGIN = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4321";
 const WORKERD_HANG_SIGNATURE = "detected that your Worker's code had hung";
 const MAX_HANG_RETRIES = 2;
 
-async function postTestOnly(page: Page, path: string, data?: unknown): Promise<void> {
+async function postTestOnly(page: Page, path: string, data?: unknown): Promise<{ data?: unknown }> {
   for (let attempt = 0; attempt <= MAX_HANG_RETRIES; attempt++) {
     const response = await page.request.post(path, {
       headers: { "X-Test-Fixture-Secret": TEST_FIXTURE_SECRET, Origin: SITE_ORIGIN },
       data,
     });
-    if (response.ok()) return;
+    if (response.ok()) return (await response.json().catch(() => ({}))) as { data?: unknown };
 
     const body = await response.text();
     const isTransientHang = response.status() === 500 && body.includes(WORKERD_HANG_SIGNATURE);
@@ -66,6 +66,7 @@ async function postTestOnly(page: Page, path: string, data?: unknown): Promise<v
       `[postTestOnly] ${path} hit a transient workerd hang, retrying (attempt ${attempt + 1}/${MAX_HANG_RETRIES})`,
     );
   }
+  throw new Error(`${path} failed: exhausted retries`);
 }
 
 /**
@@ -139,4 +140,18 @@ export async function seedNotificationState(
   },
 ): Promise<void> {
   await postTestOnly(page, "/api/test-only/seed-notification-state", params);
+}
+
+/**
+ * Ensures a real, published Registry Landscape research publication exists
+ * (generated through the same generate -> review -> publish library functions
+ * the Super Admin workflow uses, from the local database's active registry —
+ * see seed-research-publication.ts) and returns its public slug, so a browser
+ * test can render the actual `/research/<slug>` page. Idempotent.
+ */
+export async function seedPublishedResearchPublication(page: Page): Promise<string> {
+  const result = await postTestOnly(page, "/api/test-only/seed-research-publication");
+  const slug = (result.data as { slug?: string } | undefined)?.slug;
+  if (!slug) throw new Error("seed-research-publication returned no slug");
+  return slug;
 }
