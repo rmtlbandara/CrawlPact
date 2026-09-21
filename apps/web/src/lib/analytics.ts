@@ -199,6 +199,19 @@ export async function trackEvent(
     userId?: string | null;
     anonymousId?: string | null;
     properties?: Record<string, string | number | boolean>;
+    /**
+     * Phase 3 (migration 0043): `'real'` unless the caller has request
+     * headers to classify against — see `classifyRumSampleSource` in
+     * `lib/rum.ts`, the same signal `rum_vitals` uses, shared so
+     * "synthetic traffic" means one thing across both tables. Most of this
+     * function's 30+ call sites fire from a server-side mutation with no
+     * natural connection to a page load and are left at the default; the
+     * one call site that fires directly off a page view
+     * (`POST /api/analytics/track`, the only thing `AnalyticsBeacon` ever
+     * calls) always passes this, since that is exactly the path a
+     * Lighthouse/headless-browser run exercises — found live 2026-09-21.
+     */
+    sampleSource?: "real" | "synthetic";
   } = {},
 ): Promise<void> {
   if (fields.properties) {
@@ -213,6 +226,7 @@ export async function trackEvent(
     userId: fields.userId ?? null,
     anonymousId: fields.anonymousId ?? null,
     properties: fields.properties ? JSON.stringify(fields.properties) : null,
+    sampleSource: fields.sampleSource ?? "real",
     createdAt: new Date().toISOString(),
   });
 }

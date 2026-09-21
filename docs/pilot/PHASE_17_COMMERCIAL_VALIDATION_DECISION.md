@@ -47,3 +47,24 @@ begin.
 
 See `docs/pilot/PHASE_17_PILOT_READY_AWAITING_EXTERNAL_EVIDENCE.md` for exactly what the product
 owner needs to do next.
+
+## Update — 2026-09-21 (Phase 3 baseline re-check)
+
+Re-confirmed, not just carried forward: Production now shows 4 active subscriptions (up from 2),
+across 2 non-free accounts. Investigated both directly with the product owner rather than
+assuming either way, since one of the two accounts (a non-admin, agency-plan account created
+2026-09-15) had no technical signal distinguishing it from a genuine external customer. The owner
+confirmed it is also their own account, used to test the customer-facing product/checkout
+experience — not an external customer. Recorded in `packages/database/migrations/0044_users_internal_test_classification.sql`
+(`users.is_internal_test`) so this no longer needs to be re-asked for this account.
+
+**Real external paying customers: still 0.** The technical classification infrastructure this
+answer needed (`is_internal_test`, `/admin/analytics`'s "External paid accounts"/"External
+estimated MRR") is new this pass; the commercial answer itself is unchanged from 2026-08-14.
+
+Separately found: 3 of the owner's 4 subscription rows are simultaneously `active` in the
+database (repeated real checkouts across July-September testing without the prior subscription
+ever being cancelled) — a real billing-hygiene issue, not a measurement bug (the dashboard fix
+above already counts the owner as 1 account regardless). Flagged for the owner to clean up
+directly in Paddle (cancel the two stale rows) at their convenience; not done here, since this
+session does not act on live Paddle subscription state.

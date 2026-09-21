@@ -61,6 +61,12 @@ const AUTOMATED_BROWSER_USER_AGENT = /HeadlessChrome|Chrome-Lighthouse/i;
  * body): `synthetic` if the harness header is present or the user agent is an
  * automated browser, otherwise `real`. Forging either signal only
  * self-excludes a beacon from the real-user cohort.
+ *
+ * Shared beyond RUM: `POST /api/analytics/track` (product_events,
+ * migration 0043) uses this too — any endpoint that fires directly off a
+ * real page load, not just this one, needs the same classification, and
+ * one shared function means "synthetic" can't drift into two different
+ * definitions across tables.
  */
 export function classifyRumSampleSource(headers: Pick<Headers, "get">): RumSampleSource {
   if (headers.get(RUM_SYNTHETIC_HEADER) === RUM_SYNTHETIC_HEADER_VALUE) return "synthetic";

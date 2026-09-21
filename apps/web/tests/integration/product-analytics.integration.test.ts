@@ -162,4 +162,125 @@ describe("product analytics snapshot (real D1)", () => {
     expect(snapshot.measurementHealth.consentGrantedLast30d).toBe(1);
     expect(snapshot.measurementHealth.lastEventAt).not.toBeNull();
   });
+
+  it("excludes sample_source='synthetic' events from every funnel/activation/engagement count, reporting them only as a separate measurement-health total", async () => {
+    // Phase 3, migration 0043: a Production Lighthouse run once fired this
+    // exact beacon shape (landing_viewed, pricing_viewed, ... with no
+    // userId) 17 times. This proves the dashboard now excludes it.
+    const now = new Date().toISOString();
+
+    await db.insert(schema.productEvents).values([
+      { eventName: "landing_viewed", createdAt: now, sampleSource: "real" },
+      { eventName: "landing_viewed", createdAt: now, sampleSource: "synthetic" },
+      { eventName: "landing_viewed", createdAt: now, sampleSource: "synthetic" },
+      { eventName: "pricing_viewed", createdAt: now, sampleSource: "synthetic" },
+      {
+        eventName: "saved_domain_opened",
+        userId: "usr_activated",
+        createdAt: now,
+        sampleSource: "synthetic",
+      },
+    ]);
+
+    const snapshot = await getProductAnalyticsSnapshot(db, 30);
+
+    // Only the one 'real' landing_viewed from this batch counts — the two
+    // synthetic ones (and pricing_viewed) must not.
+    expect(snapshot.acquisition.landingViewedInRange).toBe(1);
+    // The synthetic saved_domain_opened must not inflate engagement...
+    expect(snapshot.engagement.domainOpened).toBe(1);
+    // ...but every event in this batch is still visible as excluded traffic.
+    expect(snapshot.measurementHealth.syntheticEventsLast24h).toBe(4);
+  });
+
+  it("counts one account with several simultaneously 'active' subscription rows once, from users.plan_id, and excludes it from 'external' when it is internal/admin (Phase 3, migration 0044)", async () => {
+    const now = new Date().toISOString();
+
+    // A real Production shape: repeated real checkouts left 3 subscription
+    // rows all `active` for the same billing customer, without the
+    // earlier ones ever transitioning out of `active`. Counting
+    // subscription rows would report 3 paid accounts here; there is 1.
+    await db.insert(schema.users).values([
+      {
+        id: "usr_owner_admin",
+        displayName: "Owner (admin)",
+        status: "active",
+        planId: "agency",
+        isAdmin: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "usr_owner_test",
+        displayName: "Owner (non-admin test account)",
+        status: "active",
+        planId: "agency",
+        isAdmin: false,
+        isInternalTest: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "usr_external",
+        displayName: "External Customer",
+        status: "active",
+        planId: "pro",
+        isAdmin: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ]);
+    await db.insert(schema.billingCustomers).values({
+      id: "bc_owner",
+      userId: "usr_owner_admin",
+      paddleCustomerId: "ctm_owner",
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(schema.subscriptions).values([
+      {
+        id: "sub_owner_1",
+        billingCustomerId: "bc_owner",
+        paddleSubscriptionId: "sub_owner_1",
+        planId: "solo",
+        status: "active",
+        cancelAtPeriodEnd: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "sub_owner_2",
+        billingCustomerId: "bc_owner",
+        paddleSubscriptionId: "sub_owner_2",
+        planId: "agency",
+        status: "active",
+        cancelAtPeriodEnd: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "sub_owner_3",
+        billingCustomerId: "bc_owner",
+        paddleSubscriptionId: "sub_owner_3",
+        planId: "agency",
+        status: "active",
+        cancelAtPeriodEnd: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ]);
+
+    const snapshot = await getProductAnalyticsSnapshot(db, 30);
+
+    // Total paid accounts: usr_activated (solo, earlier test) + the 3 new
+    // users here = 4 distinct accounts, never inflated by the 3 stale
+    // subscription rows on one of them.
+    expect(snapshot.executiveSummary.activePaidAccounts).toBe(4);
+    expect(snapshot.revenue.activeSubscriptionsByPlan.agency).toBe(2);
+    // Only usr_external is neither admin nor internal-test.
+    expect(snapshot.executiveSummary.externalPaidAccounts).toBe(2); // usr_activated + usr_external
+    expect(snapshot.revenue.externalActiveSubscriptionsByPlan.agency).toBeUndefined();
+    expect(snapshot.revenue.externalActiveSubscriptionsByPlan.pro).toBe(1);
+    expect(snapshot.revenue.externalEstimatedMrrUsdCents).toBeGreaterThan(0);
+  });
 });

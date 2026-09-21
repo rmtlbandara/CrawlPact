@@ -100,6 +100,14 @@ export const productEvents = sqliteTable("product_events", {
   anonymousId: text("anonymous_id"),
   properties: text("properties"),
   createdAt: text("created_at").notNull(),
+  // Phase 3 (Activation, Engagement & Paid-Customer Acquisition), migration
+  // 0043: found live on 2026-09-21 that a Production Lighthouse run (the
+  // same class of mistake migration 0041/0042 fixed for rum_vitals) wrote
+  // 19 real page-view-style events (landing_viewed, pricing_viewed, etc.)
+  // via the client beacon endpoint. `sample_source` mirrors rum_vitals'
+  // column and the same classifier (`classifyRumSampleSource`, lib/rum.ts)
+  // so both tables share one definition of "synthetic traffic".
+  sampleSource: text("sample_source").notNull().default("real").$type<"real" | "synthetic">(),
 });
 
 // Phase 12: cross-request target-frequency abuse detection (RISK-022).

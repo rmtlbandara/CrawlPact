@@ -9,6 +9,7 @@ type ProductAnalyticsSnapshot = {
     totalAccounts: number;
     activatedAccounts: number;
     activePaidAccounts: number;
+    externalPaidAccounts: number;
     monitoredDomains: number;
     wau: number;
     mau: number;
@@ -44,7 +45,12 @@ type ProductAnalyticsSnapshot = {
     checkoutOpened: number;
     subscriptionActivated: number;
   };
-  revenue: { activeSubscriptionsByPlan: Record<string, number>; estimatedMrrUsdCents: number };
+  revenue: {
+    activeSubscriptionsByPlan: Record<string, number>;
+    estimatedMrrUsdCents: number;
+    externalActiveSubscriptionsByPlan: Record<string, number>;
+    externalEstimatedMrrUsdCents: number;
+  };
   agency: {
     agencyPlanAccounts: number;
     accountsUsingGroups: number;
@@ -55,6 +61,7 @@ type ProductAnalyticsSnapshot = {
   measurementHealth: {
     lastEventAt: string | null;
     eventsLast24h: number;
+    syntheticEventsLast24h: number;
     consentGrantedLast30d: number;
     consentDeclinedLast30d: number;
   };
@@ -139,6 +146,12 @@ export function ProductAnalyticsDashboard() {
               <MetricCard
                 label="Active paid accounts"
                 value={snapshot.executiveSummary.activePaidAccounts}
+                helpText="Distinct accounts, not subscription rows"
+              />
+              <MetricCard
+                label="External paid accounts"
+                value={snapshot.executiveSummary.externalPaidAccounts}
+                helpText="Excludes owner/internal-test accounts — the real customer-validation number"
               />
               <MetricCard
                 label="Monitored domains"
@@ -309,6 +322,20 @@ export function ProductAnalyticsDashboard() {
                 helpText="Estimated from active subscriptions' list price — not a Paddle-reconciled figure"
               />
             </div>
+            <h3 className="mt-4 text-supporting font-medium text-neutral-700">
+              External only (excludes owner/internal-test accounts)
+            </h3>
+            <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {Object.entries(snapshot.revenue.externalActiveSubscriptionsByPlan).map(
+                ([plan, n]) => (
+                  <MetricCard key={plan} label={`External active — ${plan}`} value={n} />
+                ),
+              )}
+              <MetricCard
+                label="External estimated MRR"
+                value={`$${(snapshot.revenue.externalEstimatedMrrUsdCents / 100).toLocaleString()}`}
+              />
+            </div>
           </section>
 
           <section aria-labelledby="agency-heading">
@@ -341,6 +368,11 @@ export function ProductAnalyticsDashboard() {
                 }
               />
               <MetricCard label="Events (24h)" value={snapshot.measurementHealth.eventsLast24h} />
+              <MetricCard
+                label="Synthetic events (24h)"
+                value={snapshot.measurementHealth.syntheticEventsLast24h}
+                helpText="Excluded from every other number on this page (Lighthouse/automated-browser traffic)"
+              />
               <MetricCard
                 label="Analytics consent granted (30d)"
                 value={snapshot.measurementHealth.consentGrantedLast30d}
