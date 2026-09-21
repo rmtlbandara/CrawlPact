@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 
@@ -26,8 +26,22 @@ import type { Database } from "@crawlpact/database";
  * is "is analytics still flowing at all," not funnel accuracy —
  * `syntheticEventsLast24h` reports the excluded count separately so
  * contamination stays visible instead of silently disappearing.
+ *
+ * Phase 3 (migration 0044): "active paid accounts" and estimated MRR are
+ * computed from `users.plan_id` (the field the billing webhook processor
+ * itself writes as the authoritative entitlement) grouped by distinct
+ * user, never from `count(*)` on `subscriptions` — found live that one
+ * account can hold multiple simultaneously `active` subscription rows
+ * (repeated real checkouts without cancelling the prior one), which would
+ * otherwise count one paying customer several times over. `externalPaid*`
+ * fields additionally exclude `is_admin` and `is_internal_test` accounts —
+ * see `docs/pilot/PHASE_17_COMMERCIAL_VALIDATION_DECISION.md` for why that
+ * distinction, not just plan/subscription state, is what "customer
+ * validation" actually requires.
  */
 const REAL_TRAFFIC = eq(schema.productEvents.sampleSource, "real");
+const NOT_FREE_PLAN = sql<number>`${schema.users.planId} != 'free'`;
+const NOT_INTERNAL = and(eq(schema.users.isAdmin, false), eq(schema.users.isInternalTest, false));
 
 export type DateRangeDays = 7 | 30 | 90 | 365;
 
@@ -85,7 +99,13 @@ export type ProductAnalyticsSnapshot = {
   executiveSummary: {
     totalAccounts: number;
     activatedAccounts: number;
+    /** Distinct accounts with `plan_id != 'free'` — a customer, not a
+     * subscription row (one account can hold several simultaneously
+     * `active` subscription rows; see the module doc comment). */
     activePaidAccounts: number;
+    /** Same, excluding `is_admin`/`is_internal_test` accounts — the actual
+     * "customer validation" number (§49/§73 of the Phase 3 directive). */
+    externalPaidAccounts: number;
     monitoredDomains: number;
     wau: number;
     mau: number;
@@ -130,9 +150,13 @@ export type ProductAnalyticsSnapshot = {
     subscriptionActivated: number;
   };
   revenue: {
-    /** Authoritative from `subscriptions.status`, never inferred from GA. */
+    /** Authoritative from `users.plan_id` (distinct accounts per plan,
+     * never a raw subscription-row count), never inferred from GA. */
     activeSubscriptionsByPlan: Record<string, number>;
     estimatedMrrUsdCents: number;
+    /** Same two figures, external accounts only. */
+    externalActiveSubscriptionsByPlan: Record<string, number>;
+    externalEstimatedMrrUsdCents: number;
   };
   agency: {
     agencyPlanAccounts: number;
@@ -167,6 +191,7 @@ export async function getProductAnalyticsSnapshot(
     totalAccountsRow,
     activatedAccountsRow,
     activePaidAccountsRow,
+    externalPaidAccountsRow,
     monitoredDomainsRow,
     wau,
     mau,
@@ -191,6 +216,7 @@ export async function getProductAnalyticsSnapshot(
     checkoutOpened,
     subscriptionActivated,
     activeSubsByPlanRows,
+    externalActiveSubsByPlanRows,
     agencyPlanAccountsRow,
     accountsUsingGroupsRow,
     accountsUsingCsvImportRow,
@@ -212,8 +238,12 @@ export async function getProductAnalyticsSnapshot(
       .where(and(isNotNull(schema.domains.lastScanId), isNull(schema.domains.deletedAt))),
     db
       .select({ n: sql<number>`count(*)` })
-      .from(schema.subscriptions)
-      .where(inArray(schema.subscriptions.status, ["active", "trialing"])),
+      .from(schema.users)
+      .where(and(isNull(schema.users.deletedAt), NOT_FREE_PLAN)),
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(schema.users)
+      .where(and(isNull(schema.users.deletedAt), NOT_FREE_PLAN, NOT_INTERNAL)),
     db
       .select({ n: sql<number>`count(*)` })
       .from(schema.domains)
@@ -260,10 +290,15 @@ export async function getProductAnalyticsSnapshot(
     eventCountInRange(db, "checkout_opened", sinceIso),
     eventCountInRange(db, "subscription_activated", sinceIso),
     db
-      .select({ planId: schema.subscriptions.planId, n: sql<number>`count(*)` })
-      .from(schema.subscriptions)
-      .where(inArray(schema.subscriptions.status, ["active", "trialing"]))
-      .groupBy(schema.subscriptions.planId),
+      .select({ planId: schema.users.planId, n: sql<number>`count(*)` })
+      .from(schema.users)
+      .where(and(isNull(schema.users.deletedAt), NOT_FREE_PLAN))
+      .groupBy(schema.users.planId),
+    db
+      .select({ planId: schema.users.planId, n: sql<number>`count(*)` })
+      .from(schema.users)
+      .where(and(isNull(schema.users.deletedAt), NOT_FREE_PLAN, NOT_INTERNAL))
+      .groupBy(schema.users.planId),
     db
       .select({ n: sql<number>`count(*)` })
       .from(schema.users)
@@ -307,18 +342,29 @@ export async function getProductAnalyticsSnapshot(
   const activatedAccounts = Number(activatedAccountsRow[0]?.n ?? 0);
   const accountsWithMonitoring = Number(accountsWithMonitoringRow[0]?.n ?? 0);
 
-  const activeSubscriptionsByPlan: Record<string, number> = {};
-  let estimatedMrrUsdCents = 0;
   const planAnnualPrices = await db
     .select({ id: schema.plans.id, annualPriceUsdCents: schema.plans.annualPriceUsdCents })
     .from(schema.plans);
   const annualByPlan: Record<string, number> = {};
   for (const p of planAnnualPrices) annualByPlan[p.id] = p.annualPriceUsdCents;
-  for (const row of activeSubsByPlanRows) {
-    activeSubscriptionsByPlan[row.planId] = Number(row.n);
-    const annual = annualByPlan[row.planId] ?? 0;
-    estimatedMrrUsdCents += Math.round((annual / 12) * Number(row.n));
+
+  function summarizeByPlan(rows: Array<{ planId: string; n: number }>): {
+    byPlan: Record<string, number>;
+    mrrUsdCents: number;
+  } {
+    const byPlan: Record<string, number> = {};
+    let mrrUsdCents = 0;
+    for (const row of rows) {
+      byPlan[row.planId] = Number(row.n);
+      const annual = annualByPlan[row.planId] ?? 0;
+      mrrUsdCents += Math.round((annual / 12) * Number(row.n));
+    }
+    return { byPlan, mrrUsdCents };
   }
+  const { byPlan: activeSubscriptionsByPlan, mrrUsdCents: estimatedMrrUsdCents } =
+    summarizeByPlan(activeSubsByPlanRows);
+  const { byPlan: externalActiveSubscriptionsByPlan, mrrUsdCents: externalEstimatedMrrUsdCents } =
+    summarizeByPlan(externalActiveSubsByPlanRows);
 
   return {
     rangeDays,
@@ -326,6 +372,7 @@ export async function getProductAnalyticsSnapshot(
       totalAccounts,
       activatedAccounts,
       activePaidAccounts: Number(activePaidAccountsRow[0]?.n ?? 0),
+      externalPaidAccounts: Number(externalPaidAccountsRow[0]?.n ?? 0),
       monitoredDomains: Number(monitoredDomainsRow[0]?.n ?? 0),
       wau,
       mau,
@@ -373,6 +420,8 @@ export async function getProductAnalyticsSnapshot(
     revenue: {
       activeSubscriptionsByPlan,
       estimatedMrrUsdCents,
+      externalActiveSubscriptionsByPlan,
+      externalEstimatedMrrUsdCents,
     },
     agency: {
       agencyPlanAccounts: Number(agencyPlanAccountsRow[0]?.n ?? 0),

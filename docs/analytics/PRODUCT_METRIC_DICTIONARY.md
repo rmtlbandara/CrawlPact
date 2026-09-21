@@ -11,6 +11,13 @@ rows below are the deliberate exception (they intentionally count everything, to
 analytics still flowing" rather than "is the funnel accurate") — a new `syntheticEventsLast24h`
 reports the excluded count for transparency.
 
+**Further Phase 3 update (2026-09-21, migration 0044):** "Active paid accounts" and MRR moved from
+counting `subscriptions` rows to counting distinct `users` with `plan_id != 'free'` — found live
+that one account can hold several simultaneously `active` subscription rows (repeated real
+checkouts that never cancelled the prior one), which the old query counted as several paying
+customers. "External paid accounts" additionally excludes `is_admin`/`is_internal_test` accounts;
+see `docs/pilot/PHASE_17_COMMERCIAL_VALIDATION_DECISION.md` for why that distinction matters.
+
 | Metric                               | Exact definition                                                                                                | Source                                                                                 |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Total accounts                       | `count(*)` from `users` where `deleted_at IS NULL`                                                              | `users`                                                                                |

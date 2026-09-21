@@ -10,6 +10,16 @@ export const users = sqliteTable("users", {
     .notNull()
     .references(() => plans.id),
   isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
+  // Phase 3 (Activation, Engagement & Paid-Customer Acquisition), migration
+  // 0044: `isAdmin` alone undercounts owner/team-controlled accounts — the
+  // owner also holds a second, non-admin account used to test the
+  // customer-facing checkout/product experience. `isInternalTest` is the
+  // explicit, owner-confirmed classification "commercial validation" and
+  // "external paid accounts" metrics require (§73 of the Phase 3
+  // directive; see docs/pilot/PHASE_17_COMMERCIAL_VALIDATION_DECISION.md
+  // for the same open question this closes for known accounts). Never
+  // exposed client-side; Super-Admin-settable only, defaults to `false`.
+  isInternalTest: integer("is_internal_test", { mode: "boolean" }).notNull().default(false),
   deletionRequestedAt: text("deletion_requested_at"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),

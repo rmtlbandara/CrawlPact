@@ -9,6 +9,7 @@ type ProductAnalyticsSnapshot = {
     totalAccounts: number;
     activatedAccounts: number;
     activePaidAccounts: number;
+    externalPaidAccounts: number;
     monitoredDomains: number;
     wau: number;
     mau: number;
@@ -44,7 +45,12 @@ type ProductAnalyticsSnapshot = {
     checkoutOpened: number;
     subscriptionActivated: number;
   };
-  revenue: { activeSubscriptionsByPlan: Record<string, number>; estimatedMrrUsdCents: number };
+  revenue: {
+    activeSubscriptionsByPlan: Record<string, number>;
+    estimatedMrrUsdCents: number;
+    externalActiveSubscriptionsByPlan: Record<string, number>;
+    externalEstimatedMrrUsdCents: number;
+  };
   agency: {
     agencyPlanAccounts: number;
     accountsUsingGroups: number;
@@ -140,6 +146,12 @@ export function ProductAnalyticsDashboard() {
               <MetricCard
                 label="Active paid accounts"
                 value={snapshot.executiveSummary.activePaidAccounts}
+                helpText="Distinct accounts, not subscription rows"
+              />
+              <MetricCard
+                label="External paid accounts"
+                value={snapshot.executiveSummary.externalPaidAccounts}
+                helpText="Excludes owner/internal-test accounts — the real customer-validation number"
               />
               <MetricCard
                 label="Monitored domains"
@@ -308,6 +320,20 @@ export function ProductAnalyticsDashboard() {
                 label="Estimated MRR"
                 value={`$${(snapshot.revenue.estimatedMrrUsdCents / 100).toLocaleString()}`}
                 helpText="Estimated from active subscriptions' list price — not a Paddle-reconciled figure"
+              />
+            </div>
+            <h3 className="mt-4 text-supporting font-medium text-neutral-700">
+              External only (excludes owner/internal-test accounts)
+            </h3>
+            <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {Object.entries(snapshot.revenue.externalActiveSubscriptionsByPlan).map(
+                ([plan, n]) => (
+                  <MetricCard key={plan} label={`External active — ${plan}`} value={n} />
+                ),
+              )}
+              <MetricCard
+                label="External estimated MRR"
+                value={`$${(snapshot.revenue.externalEstimatedMrrUsdCents / 100).toLocaleString()}`}
               />
             </div>
           </section>
