@@ -104,3 +104,19 @@ Actions' own runner resource metrics during a failing run — not another retry-
   all CI flakiness — the same CI run that proved it working also failed on unrelated, generic
   timeouts, which is direct evidence the underlying environmental pressure is broader than the one
   endpoint this PR touches.
+
+## Further observations — 2026-09-20/21 (no failure rate claimed)
+
+Two more green runs each passed only after Playwright's own in-run retry flagged tests as flaky
+(the job itself succeeded both times; nothing was blindly rerun):
+
+- PR #216 CI: `notifications-monitoring-reliability.spec.ts` Journey H (60 s timeout inside
+  `ensureRealPage`) and `pricing.spec.ts` (5 s `toContainText` timeout on the Yearly/Monthly toggle).
+- `main` CI on `7dac8cd`: `saved-domain-timeline.spec.ts` ×2 (`page.waitForResponse` 60 s timeout) —
+  again a spec that performs a real scan of `e2e-fixture.crawlpact.com`, consistent with (but not
+  proof of) the network-latency hypothesis above.
+
+Neither set touches code changed in those PRs. The pricing one is a different signature (a short
+assertion timeout, plausibly a hydration race) and is the most worth a look if it recurs.
+Local runs additionally showed the known Miniflare `fetch failed` / `EADDRNOTAVAIL` flake when the
+integration suite runs at full parallelism; `--maxWorkers=2` cleared it (58/58 files, 409/409).

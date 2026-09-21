@@ -107,6 +107,32 @@ describe("POST /api/rum (real D1)", () => {
     expect(row?.sampleSource).toBe("synthetic");
   });
 
+  it("marks a header-less HeadlessChrome beacon (Lighthouse's page-hide beacon) as 'synthetic'", async () => {
+    const asHeadless = (req: Request): Request =>
+      new Request(req, {
+        headers: {
+          ...Object.fromEntries(req.headers),
+          "user-agent":
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.0.0 Safari/537.36",
+        },
+      });
+    const response = await rumRoute(
+      ctx(
+        asHeadless(
+          jsonRequest("http://x/api/rum", "POST", {
+            route: "/scoring/",
+            device: "mobile",
+            metrics: [{ name: "CLS", value: 0.0001 }],
+          }),
+        ),
+      ),
+    );
+    expect(response.status).toBe(200);
+    const rows = await db.select().from(schema.rumVitals);
+    const row = rows.find((r) => r.route === "/scoring/" && r.metricName === "CLS");
+    expect(row?.sampleSource).toBe("synthetic");
+  });
+
   it("ignores an unrecognized header value, still defaulting to 'real'", async () => {
     const withBogusHeader = (req: Request): Request =>
       new Request(req, {

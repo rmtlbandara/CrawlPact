@@ -9,8 +9,7 @@ import { isRateLimited, recordSecurityEvent } from "../../lib/auth/rate-limit";
 import {
   RUM_METRIC_NAMES,
   RUM_RATINGS,
-  RUM_SYNTHETIC_HEADER,
-  RUM_SYNTHETIC_HEADER_VALUE,
+  classifyRumSampleSource,
   recordRumMetrics,
 } from "../../lib/rum";
 import { jsonErrorResponse, jsonResponse } from "../../lib/json-response";
@@ -73,13 +72,10 @@ export const POST: APIRoute = async ({ request }) => {
 
     const surface = classifyRequestOrigin(request) === "app" ? "app" : "public";
     // Never trust a client-supplied body field for this — derived only from
-    // a request header, which an approved synthetic-test harness sets via
-    // Lighthouse's extraHeaders (applied by Chrome at the network layer, not
-    // by this endpoint's own client-side beacon code). See lib/rum.ts.
-    const sampleSource =
-      request.headers.get(RUM_SYNTHETIC_HEADER) === RUM_SYNTHETIC_HEADER_VALUE
-        ? "synthetic"
-        : "real";
+    // request headers: the synthetic-harness header, or an automated-browser
+    // user agent (which covers Lighthouse's page-hide beacons, sent after it
+    // has already dropped its headers). See lib/rum.ts.
+    const sampleSource = classifyRumSampleSource(request.headers);
     const written = await recordRumMetrics(db, {
       route: parsed.data.route,
       surface,

@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { isValidMetricValue, normalizeRumRoute, recordRumMetrics } from "./rum";
+import {
+  classifyRumSampleSource,
+  isValidMetricValue,
+  normalizeRumRoute,
+  recordRumMetrics,
+} from "./rum";
 
 describe("normalizeRumRoute", () => {
   it("passes through exact known routes unchanged", () => {
@@ -138,5 +143,51 @@ describe("recordRumMetrics", () => {
 
     expect(written).toBe(0);
     expect(insertSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("classifyRumSampleSource", () => {
+  // User agents captured from a real local Lighthouse reproduction on
+  // 2026-09-21 (3 runs, 24 beacons): the beacons sent during load carried the
+  // harness header and an emulated mobile UA; the page-hide beacons (every
+  // CLS, the final LCP) carried no header and a plain HeadlessChrome UA,
+  // because Lighthouse restores the browser's identity at teardown.
+  const HEADLESS_UA =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.0.0 Safari/537.36";
+  const REAL_DESKTOP_UA =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36";
+  const REAL_MOBILE_UA =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+
+  it("marks a beacon carrying the harness header synthetic, whatever its user agent", () => {
+    expect(
+      classifyRumSampleSource(
+        new Headers({ "x-crawlpact-rum-sample-source": "synthetic", "user-agent": REAL_MOBILE_UA }),
+      ),
+    ).toBe("synthetic");
+  });
+
+  it("marks a header-less HeadlessChrome beacon synthetic (Lighthouse's teardown beacons)", () => {
+    expect(classifyRumSampleSource(new Headers({ "user-agent": HEADLESS_UA }))).toBe("synthetic");
+  });
+
+  it("marks a Chrome-Lighthouse user agent synthetic", () => {
+    expect(
+      classifyRumSampleSource(new Headers({ "user-agent": `${REAL_MOBILE_UA} Chrome-Lighthouse` })),
+    ).toBe("synthetic");
+  });
+
+  it("keeps ordinary desktop and mobile browsers real", () => {
+    expect(classifyRumSampleSource(new Headers({ "user-agent": REAL_DESKTOP_UA }))).toBe("real");
+    expect(classifyRumSampleSource(new Headers({ "user-agent": REAL_MOBILE_UA }))).toBe("real");
+  });
+
+  it("defaults to real with no user agent and no header, and ignores an unrecognized header value", () => {
+    expect(classifyRumSampleSource(new Headers())).toBe("real");
+    expect(
+      classifyRumSampleSource(
+        new Headers({ "x-crawlpact-rum-sample-source": "fake", "user-agent": REAL_DESKTOP_UA }),
+      ),
+    ).toBe("real");
   });
 });

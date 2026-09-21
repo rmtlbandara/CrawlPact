@@ -65,3 +65,11 @@ Once published, this pass (or a continuation of it) should re-verify the release
 count, operator count, checksum) and update any Phase 2 content that cites registry counts to
 match, then re-run `pnpm registry:public:validate` to confirm the public-facing crawler pages
 stay consistent with the new release.
+
+## Outcome — 2026-09-20 / 2026-09-21
+
+Release `2026.09.1` (24 crawlers, 9 operators, Applebot added) was published through
+`/admin/registry/releases` and is the active release. Verified live afterwards, not assumed:
+a read-only D1 count of `registry_version_entries` for `2026.09.1` gives 24 entries, 9 distinct
+operators, purposes summing to 24, `Applebot` present; and a real Production audit on 2026-09-21
+reported `registryVersion: 2026.09.1` with 24 crawler rows including Applebot.
