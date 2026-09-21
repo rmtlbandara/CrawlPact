@@ -165,3 +165,32 @@ Bounded action taken: `runAnonymousAudit` (used by every conversion journey) now
 and changes no timeout. The next failure — or a run of passes — will show whether scan latency
 correlates with the failures. Deliberately not done: raising timeouts (that would hide the
 instability without establishing its cause) or adding retries.
+
+### Update, same PR — a second, distinct instability, measured and narrowly mitigated
+
+The rerun after the first fix showed the _browser_ job passing (11 min) while the **quality job
+failed twice** on code that had passed it before: 46, then 40, of 58 integration files failed with
+`Hook timed out in 10000ms` followed by `dispose is not a function` (fallout: the harness never
+finished starting, so `dispose` was never assigned). **Zero assertion errors** in either run; unit
+70/70 both times. This is not the fixture-scan instability above; it is the D1 test harness's
+`beforeAll` (Miniflare + every migration) exceeding vitest's default 10 s hook limit.
+
+Measured: `createD1TestHarness()` takes **~2.2 s** on an idle developer machine (three samples: 2347,
+2176, 2176 ms; 44 migrations). For CI to exceed 10 s, start-up had to be at least ~4.5× slower — a
+heavily contended runner (up to 46 files starting Miniflare concurrently), consistent with the
+browser job running 15 min against a typical 10 on the same day. Also measured on the _passing_
+browser run of this PR: the anonymous audit of the fixture took **2.1–3.8 s** (5 samples), so the
+fixture scan is not slow on a healthy run; whether it is on a failing one is still unrecorded.
+
+Mitigation (deliberately narrow): `hookTimeout: 60_000` for the `integration` and `security` vitest
+projects only. It bounds setup/teardown hooks and asserts nothing; `testTimeout`, retries and every
+assertion are untouched, so it cannot hide a product regression, and a genuinely hung harness still
+fails (after 60 s). Not done: reducing parallelism in CI (a local `--maxWorkers=2` run under machine
+load still failed 16 files once, so it is not a guaranteed fix), raising test timeouts, or adding
+retries. If the harness still times out at 60 s, that is a different and stronger signal.
+
+Owner-facing summary of the recurring instability, for the record: three different symptoms have
+appeared on unchanged or unrelated code this week — passkey-registration/`waitForURL` timeouts in
+scan-heavy E2E specs, `workerd` "code had hung" false positives (fixed in #214), and D1-harness
+start-up timeouts — and all track overall runner slowness. Whether the runners themselves have
+degraded is outside what this repository can establish.

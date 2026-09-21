@@ -25,6 +25,15 @@ export default defineConfig({
         test: {
           name: "integration",
           environment: "node",
+          // `createD1TestHarness()` (Miniflare + every migration) runs in each file's beforeAll. It
+          // takes ~2 s on an idle developer machine, but the default 10 s hook limit was exceeded
+          // on CI runners under contention (2026-09-22: 40-46 of 58 files failed with "Hook timed
+          // out" and no assertion ever ran, on code that had passed the same job twice). This bounds
+          // *setup and teardown only* — it asserts nothing about behavior and does not touch
+          // `testTimeout`, retries or any assertion, so it cannot hide a product regression; a
+          // genuinely hung harness still fails, after 60 s. See
+          // docs/baseline/2026-09-17-search-authority-phase2/CI_RELIABILITY_INVESTIGATION.md.
+          hookTimeout: 60_000,
           include: [
             "packages/*/src/**/*.integration.test.ts",
             "apps/web/tests/integration/**/*.test.ts",
@@ -44,6 +53,8 @@ export default defineConfig({
         test: {
           name: "security",
           environment: "node",
+          // Same D1 harness as the integration project — see the note there.
+          hookTimeout: 60_000,
           include: [
             "apps/web/src/lib/security-headers.test.ts",
             "apps/web/src/pages/.well-known/security.txt.test.ts",
