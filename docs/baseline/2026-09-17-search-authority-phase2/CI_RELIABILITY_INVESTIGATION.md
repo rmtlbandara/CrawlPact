@@ -140,3 +140,28 @@ a change with no code in it at all. Still not fixed here — flagging with the s
 date rather than patching speculatively (a longer timeout would hide instability, not fix it).
 Worth the owner's direct attention: either the fixture domain's real-world latency/reliability, or
 the CI runner's network path to it, independent of any Phase 2 content.
+
+## Bounded investigation — 2026-09-21/22, PR #223 (first PR to be blocked by it after real code changes)
+
+PR #223 (activation continuity) failed the browser job twice. Attempt 1: 4 failed (the two Phase 5
+`audit-conversion` journeys on `register/finish`; three `saved-domain-timeline` tests on
+`waitForURL("**/sign-in?continuation=*")`), 2 flaky. Attempt 2: 1 failed (the same `replaying a
+continuation link` journey) and 4 flaky, including unrelated auth specs (account deletion,
+recovery-code sign-in, "saves a domain and triggers a real manual scan"). The job ran 15 minutes
+against a typical 10. Before treating it as environmental I checked what could distinguish it from a
+regression: the failing steps are the passkey sign-up and the post-CTA navigation, not the pages the
+PR changed; the PR's two new journeys (same CTA → sign-in hop) passed; the same specs also failed on
+the docs-only PRs #219 and #222; and all of them pass locally in a real browser.
+
+One structural observation, not yet a finding: the two failing Phase 5 journeys have a **60 s
+budget that must cover a real scan of an external domain (allowed up to 45 s) and then a passkey
+sign-up**, so a slow scan leaves too little time and the timeout lands on whichever step is running —
+which would explain why the reported step varies between runs and specs. **Unproven.** A probe of the
+fixture from a developer machine shows it answering in 0.17–0.5 s per request, so the fixture is not
+slow _there_; whether the CI runner's path to it is slow is exactly what nothing recorded.
+
+Bounded action taken: `runAnonymousAudit` (used by every conversion journey) now logs
+`[fixture-latency] anonymous audit … → report: N ms` on every run, pass or fail. It asserts nothing
+and changes no timeout. The next failure — or a run of passes — will show whether scan latency
+correlates with the failures. Deliberately not done: raising timeouts (that would hide the
+instability without establishing its cause) or adding retries.

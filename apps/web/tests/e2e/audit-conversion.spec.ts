@@ -31,17 +31,7 @@ test.describe("Anonymous audit to saved-domain conversion", () => {
     page,
   }) => {
     test.setTimeout(60_000);
-    await clearAnonymousAuditRateLimit(page);
-
-    await page.goto("/");
-    const auditButton = page.getByRole("button", { name: "Audit a domain" }).first();
-    await retryUntilSettled(async () => {
-      await page.getByLabel("Domain or URL to audit").first().fill(SCAN_FIXTURE_DOMAIN);
-      await auditButton.click();
-      await expect(auditButton).toBeDisabled({ timeout: 1_000 });
-    });
-    await page.waitForURL("**/audit/*", { timeout: 45_000 });
-    await ensureRealPage(page);
+    await runAnonymousAudit(page);
 
     // The report is fully usable without an account — the CTA is additive, not a paywall.
     await expect(page.getByRole("heading", { name: "AI crawler policy report" })).toBeVisible();
@@ -113,17 +103,7 @@ test.describe("Anonymous audit to saved-domain conversion", () => {
     page,
   }) => {
     test.setTimeout(60_000);
-    await clearAnonymousAuditRateLimit(page);
-
-    await page.goto("/");
-    const auditButton = page.getByRole("button", { name: "Audit a domain" }).first();
-    await retryUntilSettled(async () => {
-      await page.getByLabel("Domain or URL to audit").first().fill(SCAN_FIXTURE_DOMAIN);
-      await auditButton.click();
-      await expect(auditButton).toBeDisabled({ timeout: 1_000 });
-    });
-    await page.waitForURL("**/audit/*", { timeout: 45_000 });
-    await ensureRealPage(page);
+    await runAnonymousAudit(page);
 
     const saveButton = page.getByRole("button", { name: "Save without monitoring" });
     await retryUntilSettled(async () => {
@@ -190,18 +170,34 @@ test.describe("Anonymous audit to saved-domain conversion", () => {
   });
 });
 
-/** Runs a real anonymous audit of the controlled fixture and lands on its public report. */
+/**
+ * Runs a real anonymous audit of the controlled fixture and lands on its public report.
+ *
+ * Logs how long the audit took (`[fixture-latency]`), on every run, pass or fail. These specs have
+ * a 60 s budget that must cover a real network scan *and* a passkey sign-up, and they have failed
+ * intermittently in CI on generic timeouts that land on whichever step was running when the budget
+ * ran out. The working hypothesis is that the scan of the external fixture domain is sometimes
+ * slow from the CI runner — unproven, because nothing recorded it. This records it (it asserts
+ * nothing and weakens nothing), so the next failure comes with evidence.
+ */
 async function runAnonymousAudit(page: Page): Promise<void> {
   await clearAnonymousAuditRateLimit(page);
   await page.goto("/");
   const auditButton = page.getByRole("button", { name: "Audit a domain" }).first();
-  await retryUntilSettled(async () => {
-    await page.getByLabel("Domain or URL to audit").first().fill(SCAN_FIXTURE_DOMAIN);
-    await auditButton.click();
-    await expect(auditButton).toBeDisabled({ timeout: 1_000 });
-  });
-  await page.waitForURL("**/audit/*", { timeout: 45_000 });
-  await ensureRealPage(page);
+  const startedAt = Date.now();
+  try {
+    await retryUntilSettled(async () => {
+      await page.getByLabel("Domain or URL to audit").first().fill(SCAN_FIXTURE_DOMAIN);
+      await auditButton.click();
+      await expect(auditButton).toBeDisabled({ timeout: 1_000 });
+    });
+    await page.waitForURL("**/audit/*", { timeout: 45_000 });
+    await ensureRealPage(page);
+  } finally {
+    console.warn(
+      `[fixture-latency] anonymous audit of ${SCAN_FIXTURE_DOMAIN} → report: ${Date.now() - startedAt} ms`,
+    );
+  }
 }
 
 /** Clicks one of the report's save CTAs and waits for the continuation to be issued. */
