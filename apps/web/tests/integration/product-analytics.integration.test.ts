@@ -162,4 +162,34 @@ describe("product analytics snapshot (real D1)", () => {
     expect(snapshot.measurementHealth.consentGrantedLast30d).toBe(1);
     expect(snapshot.measurementHealth.lastEventAt).not.toBeNull();
   });
+
+  it("excludes sample_source='synthetic' events from every funnel/activation/engagement count, reporting them only as a separate measurement-health total", async () => {
+    // Phase 3, migration 0043: a Production Lighthouse run once fired this
+    // exact beacon shape (landing_viewed, pricing_viewed, ... with no
+    // userId) 17 times. This proves the dashboard now excludes it.
+    const now = new Date().toISOString();
+
+    await db.insert(schema.productEvents).values([
+      { eventName: "landing_viewed", createdAt: now, sampleSource: "real" },
+      { eventName: "landing_viewed", createdAt: now, sampleSource: "synthetic" },
+      { eventName: "landing_viewed", createdAt: now, sampleSource: "synthetic" },
+      { eventName: "pricing_viewed", createdAt: now, sampleSource: "synthetic" },
+      {
+        eventName: "saved_domain_opened",
+        userId: "usr_activated",
+        createdAt: now,
+        sampleSource: "synthetic",
+      },
+    ]);
+
+    const snapshot = await getProductAnalyticsSnapshot(db, 30);
+
+    // Only the one 'real' landing_viewed from this batch counts — the two
+    // synthetic ones (and pricing_viewed) must not.
+    expect(snapshot.acquisition.landingViewedInRange).toBe(1);
+    // The synthetic saved_domain_opened must not inflate engagement...
+    expect(snapshot.engagement.domainOpened).toBe(1);
+    // ...but every event in this batch is still visible as excluded traffic.
+    expect(snapshot.measurementHealth.syntheticEventsLast24h).toBe(4);
+  });
 });

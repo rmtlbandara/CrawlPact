@@ -80,7 +80,7 @@ describe("first-party analytics + report sharing (real D1)", () => {
     await dispose();
   });
 
-  it("records a page-view-style event via the track endpoint", async () => {
+  it("records a page-view-style event via the track endpoint as sample_source 'real' by default", async () => {
     const response = await trackRoute(
       ctx(jsonRequest("http://x/api/analytics/track", "POST", { eventName: "landing_viewed" })),
     );
@@ -91,6 +91,29 @@ describe("first-party analytics + report sharing (real D1)", () => {
       .from(schema.productEvents)
       .where(eq(schema.productEvents.eventName, "landing_viewed"));
     expect(rows).toHaveLength(1);
+    expect(rows[0]?.sampleSource).toBe("real");
+  });
+
+  it("marks a beacon from a headless/automated browser as sample_source 'synthetic' (Phase 3, migration 0043)", async () => {
+    const request = jsonRequest("http://x/api/analytics/track", "POST", {
+      eventName: "pricing_viewed",
+    });
+    const asHeadless = new Request(request, {
+      headers: {
+        ...Object.fromEntries(request.headers),
+        "user-agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.0.0 Safari/537.36",
+      },
+    });
+    const response = await trackRoute(ctx(asHeadless));
+    expect(response.status).toBe(200);
+
+    const rows = await db
+      .select()
+      .from(schema.productEvents)
+      .where(eq(schema.productEvents.eventName, "pricing_viewed"));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.sampleSource).toBe("synthetic");
   });
 
   it("rejects an event name outside the fixed allowlist", async () => {

@@ -5,6 +5,7 @@ import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../../lib/env";
 import { getSessionAndUser, readSessionToken } from "../../../lib/auth/session";
 import { isProductEventName, trackEvent } from "../../../lib/analytics";
+import { classifyRumSampleSource } from "../../../lib/rum";
 import { jsonErrorResponse, jsonResponse } from "../../../lib/json-response";
 
 export const prerender = false;
@@ -40,9 +41,14 @@ export const POST: APIRoute = async ({ request }) => {
     const token = readSessionToken(request);
     const session = token ? await getSessionAndUser(db, token) : null;
 
+    // Every page-view-style event this endpoint records fires directly off
+    // a real page load (AnalyticsBeacon, client:load) — the same shape of
+    // beacon rum_vitals already classifies, and the same tool (Lighthouse)
+    // already leaked 17 rows here once (2026-09-21, migration 0043).
     await trackEvent(db, parsed.data.eventName, {
       userId: session?.user.id ?? null,
       properties: parsed.data.properties,
+      sampleSource: classifyRumSampleSource(request.headers),
     });
 
     return jsonResponse(ok({ tracked: true }, requestId), 200);

@@ -13,9 +13,21 @@ import type { Database } from "@crawlpact/database";
  * "Meaningful product action" for WAU/MAU/engagement purposes is any row in
  * `product_events` with a non-null `userId` — every existing call site
  * (see `docs/analytics/PRODUCT_EVENT_REGISTRY.md`) is a real, human-
- * triggered request handler, never cron/webhook/automated-scan code, so no
- * separate "is this automated" filter is needed on top of that.
+ * triggered request handler, never cron/webhook/automated-scan code.
+ *
+ * Phase 3 (migration 0043): every funnel/activation/conversion/retention/
+ * agency count below additionally excludes `sample_source = 'synthetic'`
+ * (a Lighthouse/automated-browser run of the client page-view beacon,
+ * `POST /api/analytics/track` — see `lib/rum.ts`'s
+ * `classifyRumSampleSource`, shared with `rum_vitals`) — found live
+ * 2026-09-21 when a Production Lighthouse run leaked 17 such rows.
+ * `measurementHealth` is the one deliberate exception: `lastEventAt` and
+ * `eventsLast24h` intentionally count everything, since that section's job
+ * is "is analytics still flowing at all," not funnel accuracy —
+ * `syntheticEventsLast24h` reports the excluded count separately so
+ * contamination stays visible instead of silently disappearing.
  */
+const REAL_TRAFFIC = eq(schema.productEvents.sampleSource, "real");
 
 export type DateRangeDays = 7 | 30 | 90 | 365;
 
@@ -35,6 +47,7 @@ async function eventCountInRange(
       and(
         eq(schema.productEvents.eventName, eventName),
         gte(schema.productEvents.createdAt, sinceIso),
+        REAL_TRAFFIC,
       ),
     );
   return Number(row?.n ?? 0);
@@ -45,7 +58,11 @@ async function distinctUsersInRange(db: Database, sinceIso: string): Promise<num
     .select({ n: sql<number>`count(distinct ${schema.productEvents.userId})` })
     .from(schema.productEvents)
     .where(
-      and(isNotNull(schema.productEvents.userId), gte(schema.productEvents.createdAt, sinceIso)),
+      and(
+        isNotNull(schema.productEvents.userId),
+        gte(schema.productEvents.createdAt, sinceIso),
+        REAL_TRAFFIC,
+      ),
     );
   return Number(row?.n ?? 0);
 }
@@ -127,6 +144,10 @@ export type ProductAnalyticsSnapshot = {
   measurementHealth: {
     lastEventAt: string | null;
     eventsLast24h: number;
+    /** Rows in the same 24h window classified `sample_source = 'synthetic'`
+     * (already excluded from every other count in this snapshot) — shown
+     * for transparency, mirroring `rum_vitals`'s `syntheticExcludedCount`. */
+    syntheticEventsLast24h: number;
     consentGrantedLast30d: number;
     consentDeclinedLast30d: number;
   };
@@ -177,6 +198,7 @@ export async function getProductAnalyticsSnapshot(
     accountsWithAgencyBrandingRow,
     lastEventRow,
     eventsLast24hRow,
+    syntheticEventsLast24hRow,
     consentGrantedRow,
     consentDeclinedRow,
   ] = await Promise.all([
@@ -227,7 +249,11 @@ export async function getProductAnalyticsSnapshot(
       .from(schema.productEvents)
       .innerJoin(schema.users, eq(schema.productEvents.userId, schema.users.id))
       .where(
-        and(gte(schema.users.createdAt, sinceIso), gte(schema.productEvents.createdAt, day30Iso)),
+        and(
+          gte(schema.users.createdAt, sinceIso),
+          gte(schema.productEvents.createdAt, day30Iso),
+          REAL_TRAFFIC,
+        ),
       ),
     eventCountInRange(db, "pricing_viewed", sinceIso),
     eventCountInRange(db, "plan_selected", sinceIso),
@@ -252,8 +278,9 @@ export async function getProductAnalyticsSnapshot(
     db
       .select({ n: sql<number>`count(distinct ${schema.productEvents.userId})` })
       .from(schema.productEvents)
-      .where(eq(schema.productEvents.eventName, "portfolio_export_completed")),
+      .where(and(eq(schema.productEvents.eventName, "portfolio_export_completed"), REAL_TRAFFIC)),
     db.select({ n: sql<number>`count(*)` }).from(schema.agencyBrandProfiles),
+    // Deliberately unfiltered by sample_source — see the module doc comment.
     db
       .select({ createdAt: schema.productEvents.createdAt })
       .from(schema.productEvents)
@@ -263,6 +290,15 @@ export async function getProductAnalyticsSnapshot(
       .select({ n: sql<number>`count(*)` })
       .from(schema.productEvents)
       .where(gte(schema.productEvents.createdAt, day1Iso)),
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(schema.productEvents)
+      .where(
+        and(
+          gte(schema.productEvents.createdAt, day1Iso),
+          eq(schema.productEvents.sampleSource, "synthetic"),
+        ),
+      ),
     eventCountInRange(db, "analytics_consent_granted", day30Iso),
     eventCountInRange(db, "analytics_consent_declined", day30Iso),
   ]);
@@ -348,6 +384,7 @@ export async function getProductAnalyticsSnapshot(
     measurementHealth: {
       lastEventAt: lastEventRow[0]?.createdAt ?? null,
       eventsLast24h: Number(eventsLast24hRow[0]?.n ?? 0),
+      syntheticEventsLast24h: Number(syntheticEventsLast24hRow[0]?.n ?? 0),
       consentGrantedLast30d: consentGrantedRow,
       consentDeclinedLast30d: consentDeclinedRow,
     },

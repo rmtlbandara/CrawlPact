@@ -55,6 +55,7 @@ type ProductAnalyticsSnapshot = {
   measurementHealth: {
     lastEventAt: string | null;
     eventsLast24h: number;
+    syntheticEventsLast24h: number;
     consentGrantedLast30d: number;
     consentDeclinedLast30d: number;
   };
@@ -341,6 +342,11 @@ export function ProductAnalyticsDashboard() {
                 }
               />
               <MetricCard label="Events (24h)" value={snapshot.measurementHealth.eventsLast24h} />
+              <MetricCard
+                label="Synthetic events (24h)"
+                value={snapshot.measurementHealth.syntheticEventsLast24h}
+                helpText="Excluded from every other number on this page (Lighthouse/automated-browser traffic)"
+              />
               <MetricCard
                 label="Analytics consent granted (30d)"
                 value={snapshot.measurementHealth.consentGrantedLast30d}
