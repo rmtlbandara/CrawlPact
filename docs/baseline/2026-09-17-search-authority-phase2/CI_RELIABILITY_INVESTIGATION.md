@@ -120,3 +120,23 @@ Neither set touches code changed in those PRs. The pricing one is a different si
 assertion timeout, plausibly a hydration race) and is the most worth a look if it recurs.
 Local runs additionally showed the known Miniflare `fetch failed` / `EADDRNOTAVAIL` flake when the
 integration suite runs at full parallelism; `--maxWorkers=2` cleared it (58/58 files, 409/409).
+
+## Escalation — 2026-09-21, PR #219 (docs-only)
+
+Two consecutive full attempts of the browser job failed on a **docs-only** PR (zero application
+code changed, so a product regression is impossible by construction):
+
+- Attempt 1: 1 hard failure (`agency-workspace.spec.ts`) + 2 flaky (`audit-conversion.spec.ts`,
+  `saved-domain-timeline.spec.ts`).
+- Attempt 2 (full rerun): 3 hard failures + 3 flaky, all six in `audit-conversion.spec.ts` and
+  `saved-domain-timeline.spec.ts` — the two specs already named in this document as performing a
+  real network scan of `e2e-fixture.crawlpact.com`. Every failure is a generic timeout
+  (`page.waitForResponse`/`waitForURL` 60s/90s, or a 10s visibility assertion) — no new error
+  shape, no application-level failure.
+
+This is the strongest single data point yet for the network-latency-to-fixture-domain hypothesis
+recorded earlier in this document, and it now recurs badly enough to need two full reruns to pass
+a change with no code in it at all. Still not fixed here — flagging with the strongest evidence to
+date rather than patching speculatively (a longer timeout would hide instability, not fix it).
+Worth the owner's direct attention: either the fixture domain's real-world latency/reliability, or
+the CI runner's network path to it, independent of any Phase 2 content.

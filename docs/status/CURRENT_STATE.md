@@ -1,11 +1,11 @@
 ---
 Document owner: Engineering owner
 Status: current-authoritative
-Last verified: 2026-09-17 (Phase 1 — Growth Control Plane, Repository Reconciliation & Product Polish — complete and deployed; header block re-verified live via `gh api`, the Cloudflare API, and direct D1 reads against production after the owner triggered `deploy-production.yml`, not carried forward from the pre-deployment pass). See `docs/baseline/2026-09-17-growth-control-plane-phase1/PRODUCTION_VALIDATION.md` for the full post-deployment evidence trail.
-Repository commit: 9a3f950689e3ff6d9de5065a6f69a0e69b8adc86 (main; PR #202, "Phase 1: Growth Control Plane, Repository Reconciliation & Product Polish" — squash-merged; production Worker runs this exact commit)
-Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains since Phase 3) — Worker version a0847529-571a-4294-997c-634d41b6aac0 (deployed 2026-09-17T10:05:45Z via the guarded deploy-production.yml pipeline, confirmed live via a direct Cloudflare API read 2026-09-17)
-Database migration version: 0040_rum_vitals.sql (40/40 applied to production, confirmed via a live D1 read 2026-09-17 — adds gsc_daily_metrics/ga4_daily_metrics/crux_snapshots/rum_vitals, see GOOGLE_GROWTH_CONTROL_PLANE.md and CRUX_AND_RUM_BASELINE.md)
-Crawler registry version: 2026.07.3 (active release, unchanged since Phase 17, re-confirmed live 2026-09-17 — freshness re-verified against primary vendor sources for all 9 governed operators this phase; one new crawler, crw_applebot, added to master data but not yet in a published release — see CRAWLER_REGISTRY_FRESHNESS_AUDIT.md. Master crawler count is now 24 across 9 operators.)
+Last verified: 2026-09-21 (Phase 2 — Search Authority, Content Moat & Organic Acquisition — complete and deployed; this header block re-verified live via `gh`, `wrangler deployments list`, and read-only D1 aggregates against production after the guarded `deploy-production.yml` run for `7dac8cd`, not carried forward). See `docs/baseline/2026-09-17-search-authority-phase2/PHASE_2_COMPLETION_REPORT.md` for the full evidence trail; Phase 1's is `docs/baseline/2026-09-17-growth-control-plane-phase1/PRODUCTION_VALIDATION.md`.
+Repository commit: d361eb3b46684f1d08ef166813af3288199880cb (main; PR #218 — squash-merged; production Worker runs this exact commit)
+Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains since Phase 3) — Worker version d4acfc48-16c6-4b1e-8b69-104484e221c4 (deployed 2026-09-21T04:28:03Z via the guarded deploy-production.yml pipeline, confirmed live via `wrangler deployments list`; previous version 2953ed9d-c9fa-4d76-a9eb-a8a309e73777, deployed 2026-09-21T02:46:42Z, is the rollback target)
+Database migration version: 0042_rum_reclassify_lighthouse_teardown_beacons.sql (42/42 applied to production, confirmed via a live D1 read 2026-09-21 — corrects 51 RUM rows a Production Lighthouse run misclassified as real, see RUM_CLASSIFICATION_AND_RESULT_CAVEATS.md)
+Crawler registry version: 2026.09.1 (active release, published 2026-09-20 via /admin/registry/releases — 24 crawlers across 9 operators, Applebot included; confirmed live 2026-09-21 by a real audit reporting `registryVersion: 2026.09.1` with 24 crawler rows and independently by a D1 count of `registry_version_entries`). First research publication live: `/research/ai-crawler-registry-landscape-september-2026/`.
 Phase 0 baseline reference: docs/baseline/2026-08-03/ (superseded on billing/migration facts by Phases 5–6; superseded on production-parity/search-foundation facts by docs/baseline/2026-09-07-phase20/)
 Review frequency: Every release, or monthly
 Next review date: 2026-10-07 (or sooner, at the next release)
@@ -33,6 +33,19 @@ production 2026-08-04, Worker version `630258b4-c020-4105-9ca3-550897f7c0e3`; al
 independently confirmed live (see the Phase 7 completion report).
 **Production and the default branch (`main`) are aligned** — no known drift as of the last
 deployed commit (`16fb160`).
+
+**Phase 2 (Search Authority, Content Moat & Organic Acquisition), deployed 2026-09-21, commit
+`d361eb3` (final of three guarded deploys this phase; see `PHASE_2_COMPLETION_REPORT.md` for the
+two post-deploy fixes, including a real RUM-classification leak my own verification run caused
+and fixed):** registry release `2026.09.1` (24 crawlers, 9 operators, Applebot included) is the
+active release; the first research publication ("AI Crawler Registry Landscape — September 2026")
+is live and listed once in the server-rendered `sitemap.xml` (81 URLs); the audit result now
+carries the vendor robots.txt-compliance caveat on the four crawlers whose own documentation says
+robots.txt may not control them (confirmed on a real Production audit); RUM beacons are classified
+`real`/`synthetic` (migration `0041`) and the `/admin/growth` visitor cohort is public-surface
+only, so the dashboard reports "insufficient clean real-user data" until 20 real public-site
+samples exist. Search data is still immature (5 settled GSC days, 33 impressions), so opportunity
+sizing remains deferred. See `docs/baseline/2026-09-17-search-authority-phase2/PHASE_2_COMPLETION_REPORT.md`.
 
 A final Phase 0–18 reconfirmation and brand-consistency pass (2026-08-14, commit `16fb160`, Worker
 `280cac36-d3cb-4ca0-a7a2-03aab2c6ecf8`) re-verified every Phase 0–18 guarantee against the actual
