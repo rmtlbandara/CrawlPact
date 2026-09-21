@@ -59,6 +59,19 @@ export function PasskeyAuth({
   googleClientId: string;
 }) {
   const [mode, setMode] = useState<Mode>(initialMode);
+  // Phase 3 funnel-integrity finding: `account_started` previously fired on
+  // every click of the "Create account" tab (double-counting a user who
+  // toggles tabs while exploring — found live, 84 raw events against 6 total
+  // accounts) and never fired at all for the common `initialMode="signup"`
+  // arrival path (a "Save and monitor" CTA), which was silently undercounted
+  // instead. This ref makes it fire exactly once per mount regardless of
+  // which of those two paths brought the visitor here.
+  const accountStartedFiredRef = useRef(false);
+  const fireAccountStartedOnce = () => {
+    if (accountStartedFiredRef.current) return;
+    accountStartedFiredRef.current = true;
+    track("account_started");
+  };
   const [displayName, setDisplayName] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
   const [confirmedSaved, setConfirmedSaved] = useState(false);
@@ -133,6 +146,16 @@ export function PasskeyAuth({
       setGoogleBusy(false);
     }
   }
+
+  // Covers the direct-arrival path (e.g. a "Save and monitor" CTA sets
+  // initialMode="signup") that the tab-click handler above can't see —
+  // previously silently uncounted.
+  useEffect(() => {
+    if (mode === "signup") fireAccountStartedOnce();
+    // Mount-only, deliberately: later mode changes are covered by the tab
+    // click handler above, and `fireAccountStartedOnce` itself is a stable
+    // ref-backed guard, not something this effect needs to re-run for.
+  }, []);
 
   // Begin the Google OAuth intents and load the GIS script exactly once per
   // page load, regardless of how many times the visible tab changes
@@ -366,7 +389,7 @@ export function PasskeyAuth({
             onClick={() => {
               setMode(tab);
               setScreen({ step: "form" });
-              if (tab === "signup") track("account_started");
+              if (tab === "signup") fireAccountStartedOnce();
             }}
             className={
               "px-3 py-2 text-body font-medium " +
