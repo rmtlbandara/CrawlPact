@@ -41,6 +41,10 @@ export const PRODUCT_EVENT_NAMES = [
   "anonymous_conversion_cta_viewed",
   "anonymous_conversion_cta_clicked",
   "audit_continuation_expired",
+  // Phase 3: written by the server when a continuation is actually issued (the client already
+  // records the click itself, as `anonymous_conversion_cta_clicked`). Carries the opaque journey
+  // key (see lib/journey-key.ts) in `anonymous_id` so the funnel can be joined across sign-up.
+  "audit_continuation_created",
   "audit_domain_save_started",
   "audit_baseline_adopted",
   "audit_baseline_rerun_started",

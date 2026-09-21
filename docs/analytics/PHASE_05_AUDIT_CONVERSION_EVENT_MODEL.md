@@ -61,3 +61,20 @@ unknown ones; `audit-conversion.integration.test.ts` exercises the real
 `POST /api/audit/continuation/:continuationId` paths that fire events 4–9
 end to end against a real D1 instance (though it does not assert on the
 `product_events` table directly — see that file for what it does assert).
+
+## Revision — 2026-09-21 (Phase 3, activation continuity)
+
+The table above describes the model as first shipped. Tracing the real journey found four places it
+did not match the real behaviour; each is fixed and the registry
+(`PRODUCT_EVENT_REGISTRY.md`, "Phase 3 revision") carries the current rules.
+
+| Row | Was                                                       | Now                                                                                                    |
+| --- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 2   | Fired by the client **and** by the continuation route     | Client only. The route records `audit_continuation_created` (server fact) with the opaque journey key. |
+| 3   | No key                                                    | Carries the journey key and the viewer's `user_id`.                                                    |
+| 4–9 | `user_id` only                                            | Also carry the journey key, joining them to `audit_continuation_created` across sign-up.               |
+| 11a | `monitoring_enabled` fired on click, before the PATCH ran | Retired. The server records `domain_monitoring_enabled` on the real state change.                      |
+
+A recoverable failure (typically the saved-domain limit) no longer consumes the link, so
+`audit_conversion_plan_limit_reached` can now be followed by a successful `audit_domain_save_started`
+on the _same_ journey key — a retry, not a new journey.

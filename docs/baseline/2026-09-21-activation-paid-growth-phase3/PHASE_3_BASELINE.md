@@ -222,3 +222,35 @@ say more about where CrawlPact stands today than any percentage in this document
   direct, personal outreach — this document does not recommend a specific action, only surfaces
   the evidence; any outreach is a real, sensitive human decision for the owner, not something to
   automate.
+
+## Correction — 2026-09-21 (found while tracing the journey in the activation-continuity work package)
+
+Two statements above were wrong or overstated. The counts in the tables are unchanged; what they
+were taken to _mean_ is corrected here, and the evidence is in `ACTIVATION_CONTINUITY.md`.
+
+1. **"`audit_continuations` … has never been exercised by a real request in Production" is wrong.**
+   The bridge was exercised: six `anonymous_conversion_cta_clicked` events on 2026-09-09 (a
+   21-second window) are **three** clicks, each recorded twice by a duplicate-firing defect, and
+   each created a continuation. Those rows are gone because a continuation is deleted together with
+   its unadopted anonymous scan when `anonymous_scan_retention_days` (7) elapses — the same purge
+   §0 already explained for `scans`. "0 rows" therefore says nothing about whether the mechanism
+   works. What _is_ true: no continuation was ever consumed (no `audit_domain_save_started`, ever),
+   and there has been no CTA view at all since 2026-09-11.
+2. **"Domains are created with monitoring active by default; monitoring activation isn't a real
+   separate step" is true only of the manual "Add a domain" path** — the only path the owner's
+   domains ever used. The conversion path (continuation) creates the domain `paused` and presents
+   monitoring as an explicit choice for plans that include it. The 4 "currently monitored"
+   domains are the owner's, on weekly-frequency plans; `monitoring_state = 'active'` alone was
+   never a valid measure (a free-plan domain was labelled active and could never be scanned),
+   so the dashboard now counts only domains the sweep can actually pick up.
+
+A third reading is also refined: of the four non-owner accounts, two signed up straight into
+checkout (account → checkout within 22 minutes; account → plan selected within 18 seconds), one did
+nothing at all, and one (the only one to touch the audit → save flow) reached checkout days later.
+For the first two "account → saved domain" was never the relevant step, so the 1-of-6 figure
+understates activation among accounts that came for the product's audit value — of which there is,
+on this evidence, at most one. And the "external account that opened
+checkout 9 times" is **not verified external**: its pattern is a systematic plan × interval
+walk-through inside one 8-minute window on the same day two other accounts were created a minute
+apart, which reads as QA. The baseline's "external" means "not classified internal" — only the two
+accounts the owner confirmed are marked internal.

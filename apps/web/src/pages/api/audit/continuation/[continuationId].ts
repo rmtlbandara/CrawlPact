@@ -3,7 +3,12 @@ import { ApiError, ok } from "@crawlpact/core";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../../../lib/env";
 import { requireSession } from "../../../../lib/auth/require-session";
-import { consumeContinuation, establishBaseline } from "../../../../lib/audit-continuation";
+import {
+  consumeContinuation,
+  establishBaseline,
+  releaseContinuation,
+} from "../../../../lib/audit-continuation";
+import { journeyKey } from "../../../../lib/journey-key";
 import { createDomain, findOwnedDomainByOrigin, updateDomain } from "../../../../lib/domains";
 import { getPlan } from "../../../../lib/plan";
 import { trackEvent } from "../../../../lib/analytics";
@@ -47,22 +52,41 @@ export const POST: APIRoute = async ({ request, params }) => {
     }
 
     const { scanId, canonicalOrigin, intendedAction } = consumed.continuation;
+    const consumedAt = consumed.continuation.consumedAt;
+    // The opaque per-journey key (lib/journey-key.ts) — joins these events to the anonymous
+    // `audit_continuation_created`, and is why the raw continuation id never reaches the events.
+    const journey = await journeyKey(continuationId);
     const plan = await getPlan(db, user.planId);
 
     await trackEvent(db, "audit_domain_save_started", {
       userId: user.id,
+      anonymousId: journey,
       properties: { intendedAction },
     });
 
-    const created = await createDomain(db, user.id, {
-      canonicalOrigin,
-      originalInput: canonicalOrigin,
-      displayName: new URL(canonicalOrigin).hostname,
-      groupId: null,
-      preset: undefined,
-      savedDomainLimit: plan.savedDomainLimit,
-      monitoringFrequency: plan.monitoringFrequency,
-    });
+    // Consumption is atomic and first, so two simultaneous confirmations can never both proceed.
+    // But a *recoverable* failure before any domain exists must not burn the link: the user
+    // (typically at the saved-domain limit) would otherwise free a slot or upgrade, come back to
+    // the same link, and be told "already used" with the audited domain lost.
+    const giveBackLink = async () => {
+      if (consumedAt) await releaseContinuation(db, continuationId, consumedAt);
+    };
+
+    let created: Awaited<ReturnType<typeof createDomain>>;
+    try {
+      created = await createDomain(db, user.id, {
+        canonicalOrigin,
+        originalInput: canonicalOrigin,
+        displayName: new URL(canonicalOrigin).hostname,
+        groupId: null,
+        preset: undefined,
+        savedDomainLimit: plan.savedDomainLimit,
+        monitoringFrequency: plan.monitoringFrequency,
+      });
+    } catch (error) {
+      await giveBackLink();
+      throw error;
+    }
 
     let domainId: string;
     let domainPreset: string;
@@ -73,16 +97,24 @@ export const POST: APIRoute = async ({ request, params }) => {
       await updateDomain(db, user.id, domainId, { monitoringState: "paused" });
     } else if (created.reason === "duplicate") {
       const existing = await findOwnedDomainByOrigin(db, user.id, canonicalOrigin);
-      if (!existing) throw new ApiError("INTERNAL_ERROR", "Could not save this domain.");
+      if (!existing) {
+        await giveBackLink();
+        throw new ApiError("INTERNAL_ERROR", "Could not save this domain.");
+      }
       domainId = existing.id;
       domainPreset = existing.preset;
     } else if (created.reason === "limit_reached") {
-      await trackEvent(db, "audit_conversion_plan_limit_reached", { userId: user.id });
+      await trackEvent(db, "audit_conversion_plan_limit_reached", {
+        userId: user.id,
+        anonymousId: journey,
+      });
+      await giveBackLink();
       throw new ApiError(
         "DOMAIN_LIMIT_REACHED",
-        `Your plan allows up to ${plan.savedDomainLimit} saved domain${plan.savedDomainLimit === 1 ? "" : "s"}. Manage your existing domains to free up a slot, or upgrade your plan.`,
+        `Your plan allows up to ${plan.savedDomainLimit} saved domain${plan.savedDomainLimit === 1 ? "" : "s"}. Free up a slot or upgrade your plan, then come back to this same link to finish saving it.`,
       );
     } else {
+      await giveBackLink();
       throw new ApiError("INTERNAL_ERROR", "Could not save this domain.");
     }
 
@@ -96,7 +128,10 @@ export const POST: APIRoute = async ({ request, params }) => {
       monitoringFrequency: plan.monitoringFrequency,
       auditEngineEnabled,
       onRerunStarting: () => {
-        void trackEvent(db, "audit_baseline_rerun_started", { userId: user.id });
+        void trackEvent(db, "audit_baseline_rerun_started", {
+          userId: user.id,
+          anonymousId: journey,
+        });
       },
     });
 
@@ -105,6 +140,7 @@ export const POST: APIRoute = async ({ request, params }) => {
     if (baseline.strategy === "failed") {
       await trackEvent(db, "audit_conversion_failed", {
         userId: user.id,
+        anonymousId: journey,
         properties: { reason: baseline.reason },
       });
       const warning =
@@ -135,10 +171,12 @@ export const POST: APIRoute = async ({ request, params }) => {
       baseline.strategy === "adopted" ? "audit_baseline_adopted" : "audit_baseline_rerun_completed",
       {
         userId: user.id,
+        anonymousId: journey,
       },
     );
     await trackEvent(db, "audit_conversion_completed", {
       userId: user.id,
+      anonymousId: journey,
       properties: { intendedAction, baselineStrategy: baseline.strategy },
     });
 

@@ -164,19 +164,38 @@ describe("Super Admin domain and scan operations (real D1)", () => {
     if (!byMissingQueryBody.ok) throw new Error("query filter failed");
     expect(byMissingQueryBody.data.some((r) => r.domain.id === domainId)).toBe(false);
 
-    const byState = await listDomainsRoute(
-      ctx(getRequest("http://x/api/admin/domains?monitoringState=active", adminCookie)),
-    );
-    const byStateBody = await readJson<{ domain: { id: string } }[]>(byState);
-    if (!byStateBody.ok) throw new Error("state filter failed");
-    expect(byStateBody.data.some((r) => r.domain.id === domainId)).toBe(true);
+    // This test is about the filter, not about plan defaults. A free-plan domain is now created
+    // `paused` (it can never be scanned — Phase 3), so set the state explicitly and prove the
+    // filter separates the two states in *both* directions, then restore the original state.
+    const originalState = (
+      await db
+        .prepare("SELECT monitoring_state AS s FROM domains WHERE id = ?")
+        .bind(domainId)
+        .first<{ s: string }>()
+    )?.s;
+    const idsForState = async (state: "active" | "paused"): Promise<Set<string>> => {
+      const response = await listDomainsRoute(
+        ctx(getRequest(`http://x/api/admin/domains?monitoringState=${state}`, adminCookie)),
+      );
+      const body = await readJson<{ domain: { id: string } }[]>(response);
+      if (!body.ok) throw new Error("state filter failed");
+      return new Set(body.data.map((r) => r.domain.id));
+    };
+    const setState = (state: "active" | "paused") =>
+      db
+        .prepare("UPDATE domains SET monitoring_state = ? WHERE id = ?")
+        .bind(state, domainId)
+        .run();
 
-    const byWrongState = await listDomainsRoute(
-      ctx(getRequest("http://x/api/admin/domains?monitoringState=paused", adminCookie)),
-    );
-    const byWrongStateBody = await readJson<{ domain: { id: string } }[]>(byWrongState);
-    if (!byWrongStateBody.ok) throw new Error("state filter failed");
-    expect(byWrongStateBody.data.some((r) => r.domain.id === domainId)).toBe(false);
+    await setState("active");
+    expect((await idsForState("active")).has(domainId)).toBe(true);
+    expect((await idsForState("paused")).has(domainId)).toBe(false);
+
+    await setState("paused");
+    expect((await idsForState("paused")).has(domainId)).toBe(true);
+    expect((await idsForState("active")).has(domainId)).toBe(false);
+
+    await setState((originalState as "active" | "paused") ?? "paused");
   });
 
   it("runs an administrative scan without consuming the owner's manual re-scan quota", async () => {

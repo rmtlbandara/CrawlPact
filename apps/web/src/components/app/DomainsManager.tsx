@@ -91,6 +91,7 @@ export function DomainsManager({
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [monitoringError, setMonitoringError] = useState<string | null>(null);
 
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchText, setBatchText] = useState("");
@@ -190,13 +191,22 @@ export function DomainsManager({
   }
 
   async function handleToggleMonitoring(domain: SavedDomain) {
-    await fetch(`/api/domains/${domain.domainId}`, {
+    setMonitoringError(null);
+    const response = await fetch(`/api/domains/${domain.domainId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         monitoringState: domain.monitoringState === "active" ? "paused" : "active",
       }),
     });
+    // Phase 3: the server refuses to switch monitoring on for a plan that doesn't include it.
+    // Say so, instead of silently refreshing back to the old state.
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as {
+        error?: { message: string };
+      } | null;
+      setMonitoringError(body?.error?.message ?? "Monitoring could not be changed.");
+    }
     await refresh();
   }
 
@@ -391,6 +401,11 @@ export function DomainsManager({
           </div>
         )}
       </Modal>
+      {monitoringError && (
+        <Alert tone="error" title="Monitoring wasn't changed">
+          {monitoringError}
+        </Alert>
+      )}
       {formError && (
         <Alert tone="error" title="Could not save this domain">
           {formError}
