@@ -64,3 +64,13 @@ established pattern this session, it will be merged to `main` once CI is green, 
 deployed to Production automatically — that remains a separate, explicitly-authorized owner
 action, to be bundled with other Phase 2 runtime-visible changes into a deliberate release batch
 rather than triggered per-merge.
+
+## Update — 2026-09-21: research is now published, linked and in the sitemap
+
+The first research publication went live on 2026-09-20. `/observatory/` links to `/research/` and
+to the article; the article is listed once in the sitemap. The sitemap exclusion described above
+was correct only until publication — and, because `sitemap.xml.ts` was prerendered with no D1
+access, it kept omitting the published article after go-live until post-deploy verification caught
+it (Production: 80 URLs, 0 research). Fixed in PR #217 (server-rendered sitemap; 81 URLs, article
+listed exactly once). The `/research/` hub itself stays out of the sitemap by design (one-item
+index). See `docs/seo/SITEMAP_AND_INDEXABILITY_POLICY.md`.

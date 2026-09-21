@@ -98,3 +98,17 @@ single reading of a page should not be treated as a verdict either way.
 Limits, stated plainly: this is Preview (and one Production before-state), not the merged code on
 Production — Production does not run these changes yet. Production performance for the merged
 batch can only be confirmed after the owner deploys it.
+
+## Preview validation of the final candidate — 2026-09-20 (`7dac8cd`)
+
+`deploy-preview.yml` deployed `7dac8cd` automatically after CI passed (every step green,
+including "Apply pending migrations to preview D1 only"). Live checks: all key public pages `200`
+with `x-robots-tag: noindex, nofollow, noarchive, nosnippet`; `robots.txt` is `Disallow: /`;
+`sitemap.xml` is now server-rendered (`content-type: application/xml`,
+`cache-control: public, max-age=300` — not the degraded `no-store`, so the D1 lookup succeeded),
+80 URLs, no research URL (correct: Preview's D1 has no publication, and publishing requires an
+authenticated Super Admin session). The article's layout could therefore not be viewed on Preview;
+it is covered by the CI specs that render a real generated publication at 1280/768/390 px.
+Sample-report and limitations show the four vendor caveats. The audit engine is intentionally off
+on Preview (`AUDIT_ENGINE_ENABLED=false` → 503 `AUDIT_ENGINE_DISABLED`), so a live result caveat
+could only be checked on Production (done — see the completion report).

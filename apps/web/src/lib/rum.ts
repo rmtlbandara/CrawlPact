@@ -29,9 +29,9 @@ export type RumSampleSource = "real" | "synthetic";
 /**
  * Header an approved synthetic test harness (currently only
  * `scripts/lighthouse-check.mjs`, via Lighthouse's `extraHeaders`, which
- * Chrome applies to every network request in the tab — including the page's
- * own fetch() calls) sets to mark its own beacons `synthetic` rather than
- * `real`. Deliberately not secret-gated: forging this header only
+ * Chrome applies to requests in the tab while Lighthouse is driving it —
+ * but not to the page-hide beacons flushed at teardown, see the user-agent
+ * signal below) sets to mark its own beacons `synthetic` rather than `real`. Deliberately not secret-gated: forging this header only
  * self-excludes that beacon from the real-user cohort, which grants no
  * privilege and creates no trust problem (see migration 0041's comment for
  * the full reasoning) — so a plain, documented header is sufficient and
@@ -39,6 +39,34 @@ export type RumSampleSource = "real" | "synthetic";
  */
 export const RUM_SYNTHETIC_HEADER = "x-crawlpact-rum-sample-source";
 export const RUM_SYNTHETIC_HEADER_VALUE = "synthetic";
+
+/**
+ * Automated-browser user agents. The header above is *not* enough on its
+ * own: found live on 2026-09-21, a Production Lighthouse run left 51 beacons
+ * classified `real`. Reproduced locally — Lighthouse restores the browser's
+ * original identity (dropping its extra headers and its emulated user agent)
+ * during teardown, *before* the page-hide beacons that `web-vitals` only
+ * emits then (every CLS, and the final LCP) are flushed. Those late beacons
+ * arrive with no header and a plain `HeadlessChrome/<v>` user agent; the
+ * beacons sent during load keep both the header and the emulated agent
+ * (3 runs: 15 with header, 9 without, and the two sets were disjoint and
+ * exactly matched by user agent). A real visitor's browser never identifies
+ * as headless, so this is a safe second signal. The user agent is only
+ * inspected to classify — it is never stored.
+ */
+const AUTOMATED_BROWSER_USER_AGENT = /HeadlessChrome|Chrome-Lighthouse/i;
+
+/**
+ * Classifies a beacon from its request headers alone (never from the client
+ * body): `synthetic` if the harness header is present or the user agent is an
+ * automated browser, otherwise `real`. Forging either signal only
+ * self-excludes a beacon from the real-user cohort.
+ */
+export function classifyRumSampleSource(headers: Pick<Headers, "get">): RumSampleSource {
+  if (headers.get(RUM_SYNTHETIC_HEADER) === RUM_SYNTHETIC_HEADER_VALUE) return "synthetic";
+  if (AUTOMATED_BROWSER_USER_AGENT.test(headers.get("user-agent") ?? "")) return "synthetic";
+  return "real";
+}
 
 /** Sane upper bounds per metric, in the metric's own unit (ms, or a unitless
  * ratio for CLS). Anything beyond this is treated as an impossible/malformed

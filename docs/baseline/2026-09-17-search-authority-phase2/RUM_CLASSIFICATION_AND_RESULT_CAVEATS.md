@@ -103,6 +103,46 @@ Residual limit, recorded as `RISK-037`: beacons carry no session identity by des
 operator's own browsing of public pages cannot be separated out, and the cohort is only just
 under the floor.
 
+## Correction — 2026-09-21: the header alone did not classify every Lighthouse beacon
+
+The "Going-forward mechanism" above says the header reaches every beacon and was "verified
+empirically". That verification was **incomplete**: it proved the header reaches `fetch()` calls
+made while Lighthouse is driving the page, but not the beacons flushed at teardown. This was found
+because the post-deploy check after a Production Lighthouse run (run only once migration `0041`
+was live, on the strength of that verification) showed `real` rows rising: 84 beacons were
+classified `synthetic`, and **51 were classified `real`** — every CLS and about half the LCP
+beacons, all `mobile`, on exactly the six audited routes, in the run's own 15-minute window.
+
+Root cause, reproduced locally with the real `web-vitals` build and the exact Lighthouse flags
+(3 runs, 24 beacons): `web-vitals` emits CLS and the final LCP only when the page is hidden, i.e.
+at teardown, and Lighthouse restores the browser's original identity by then. Beacons sent during
+load (FCP, TTFB, an early LCP) carried the header and the emulated mobile user agent (15); the
+page-hide beacons carried **no header and a plain `HeadlessChrome/<v>` user agent** (9). The two
+sets were disjoint and matched one-to-one by user agent.
+
+Fix (two parts):
+
+1. `POST /api/rum` now classifies with `classifyRumSampleSource()`: `synthetic` if the harness
+   header is present **or** the user agent is an automated browser (`HeadlessChrome`,
+   `Chrome-Lighthouse`), otherwise `real`. The user agent is inspected, never stored. A real
+   visitor's browser does not identify as headless; forging either signal only self-excludes.
+2. Migration `0042` reclassifies the 51 leaked rows by exact window, route and device. Before
+   writing it, the predicate was checked read-only against Production: it matched exactly 51 rows,
+   which is every `real` row in that window, and there is no `real` mobile row anywhere else, so no
+   organic row can be caught. Rows are reclassified, never deleted.
+
+Verification of the fix on the real code path, not Production: the real app was run locally in
+production-env mode, the exact `lighthouse` flags from `scripts/lighthouse-check.mjs` were run
+against it, and the local database afterwards held 23 beacons from those runs — CLS 5, FCP 6,
+LCP 5, TTFB 7 — **all `synthetic`, none `real`**. Unit tests cover the classifier with the
+captured user-agent strings; an integration test drives the endpoint with a header-less
+`HeadlessChrome` beacon.
+
+The lesson recorded here: a classifier verified only against the beacons that happen to be easy to
+observe is not verified. The effect of the leak was real — for a period `/admin/growth` would have
+reported a p75 for LCP and CLS made of lab data — which is exactly the integrity failure this
+work exists to prevent, and it was caused by the verification run itself.
+
 ## Audit-result crawler caveats
 
 ### Governed source

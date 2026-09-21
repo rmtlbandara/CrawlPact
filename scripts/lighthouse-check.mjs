@@ -129,11 +129,18 @@ function runLighthouseOnce(url) {
       "--quiet",
       // Marks this run's own RUM beacons as lab traffic, not real-visitor
       // data — Chrome applies extra headers to every network request in the
-      // tab, including the page's own fetch() calls to /api/rum (see
-      // lib/rum.ts's RUM_SYNTHETIC_HEADER and migration 0041 for why this
-      // needs no secret). Found necessary after this script's own runs
-      // against Production contaminated rum_vitals — see
-      // docs/baseline/2026-09-17-growth-control-plane-phase1/CRUX_AND_RUM_BASELINE.md.
+      // tab while Lighthouse is driving it (see lib/rum.ts's
+      // RUM_SYNTHETIC_HEADER and migration 0041 for why this needs no
+      // secret). This is NOT sufficient on its own: Lighthouse drops the
+      // header (and its emulated user agent) at teardown, before the
+      // page-hide beacons (every CLS, the final LCP) are flushed, so those
+      // arrive header-less — `POST /api/rum` therefore also classifies an
+      // automated-browser (`HeadlessChrome`) user agent as synthetic, and
+      // migration 0042 corrected the 51 rows a Production run leaked before
+      // that. Found necessary after this script's own runs against
+      // Production contaminated rum_vitals — see
+      // docs/baseline/2026-09-17-growth-control-plane-phase1/CRUX_AND_RUM_BASELINE.md
+      // and docs/baseline/2026-09-17-search-authority-phase2/RUM_CLASSIFICATION_AND_RESULT_CAVEATS.md.
       `--extra-headers=${JSON.stringify({ "x-crawlpact-rum-sample-source": "synthetic" })}`,
     ],
     { stdio: ["ignore", "ignore", "inherit"] },

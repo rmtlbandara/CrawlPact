@@ -159,3 +159,28 @@ registry release in this session.
 4. Once live, this content becomes a real internal-linking and distribution asset for the
    remaining Phase 2 sections (§6 internal architecture, §8 distribution) — those sections should
    link to the actual published URL, not a placeholder.
+
+## Production verification — 2026-09-21
+
+Checked live against Production after the guarded deploy of `7dac8cd` (Worker
+`2953ed9d-c9fa-4d76-a9eb-a8a309e73777`), independently of the earlier evidence above:
+
+- `GET /research/ai-crawler-registry-landscape-september-2026/` → `200`, no `x-robots-tag`,
+  self-referential canonical, no `noindex`; Article + BreadcrumbList JSON-LD present.
+- The Key findings table is the fixed markup: a real `<table>` with caption and three
+  `scope="col"` headers, `px-4 py-3` cells, the 48/14/38 `colgroup`, inside a labeled,
+  keyboard-focusable `role="region"`. (Rendered widths at 1280/768/390 px were measured by the CI
+  spec against a real generated publication; the live page has the identical template.)
+- Content: 24 tracked crawler records across 9 operators, registry release 2026.09.1, methodology
+  `policy-observatory-methodology-v1`, 12 key findings — unchanged since publication.
+- **Checksum independently recomputed** from the content stored in Production D1 with separate
+  code (key-sorted canonical JSON minus `generatedAt`/`correctionLog`, SHA-256):
+  `6094fdeceb46a3d62a537d4a724a11e263e72e2889c7bb051df4f29f1531a272` = the stored value. Match.
+- **Numbers independently recounted** from `registry_version_entries` (not from the publication):
+  24 entries, 9 distinct operators, purposes 7 search / 5 training / 4 user-triggered / 2 mixed /
+  2 agent / 2 advertising validation / 1 research / 1 unknown (= 24), `Applebot` present.
+- Sitemap: the article is listed exactly once (`lastmod` 2026-09-20); all 81 sitemap URLs return
+  `200` with no redirect.
+
+Distribution material: `RESEARCH_DISTRIBUTION_PACK.md`. Nothing has been distributed, and no
+backlinks or third-party coverage exist.
