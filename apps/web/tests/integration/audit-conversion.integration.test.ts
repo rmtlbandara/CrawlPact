@@ -27,6 +27,10 @@ const completeContinuationRoute = (
 ).POST;
 const createDomainRoute = (await import("../../src/pages/api/domains/index")).POST;
 const getDomainRoute = (await import("../../src/pages/api/domains/[domainId]/index")).GET;
+const patchDomainRoute = (await import("../../src/pages/api/domains/[domainId]/index")).PATCH;
+const deleteDomainRoute = (await import("../../src/pages/api/domains/[domainId]/index")).DELETE;
+const { runMonitoringSweep } = await import("../../src/lib/monitoring");
+const { resolveContinuationView } = await import("../../src/lib/audit-continuation");
 const { getActiveRegistry } = await import("../../src/lib/registry-data");
 const { runAudit } = await import("../../src/lib/run-audit");
 const { persistScan } = await import("../../src/lib/persist-scan");
@@ -441,5 +445,352 @@ describe("anonymous audit continuation and account conversion (real D1)", () => 
     // silent adoption of someone else's scan.
     expect(secondBody.data.baselineEstablished).toBe(false);
     expect(secondBody.data.warning).toMatch(/engine is not enabled/i);
+  });
+
+  // ---------------------------------------------------------------------------------------------
+  // Phase 3 (Activation Continuity & First Monitored Domain), 2026-09-21. Each case below pins a
+  // defect found by tracing the real journey; the first four were run against the pre-fix code
+  // and fail there (see docs/baseline/2026-09-21-activation-paid-growth-phase3/ACTIVATION_CONTINUITY.md).
+  // ---------------------------------------------------------------------------------------------
+
+  async function completeContinuation(continuationId: string, cookie: string) {
+    return completeContinuationRoute(
+      ctx(mutatingRequest(`http://x/audit/continuation/${continuationId}`, "POST", cookie), {
+        continuationId,
+      }),
+    );
+  }
+
+  async function patchMonitoring(domainId: string, cookie: string, monitoringState: string) {
+    return patchDomainRoute(
+      ctx(jsonRequest(`http://x/domains/${domainId}`, "PATCH", { monitoringState }, cookie), {
+        domainId,
+      }),
+    );
+  }
+
+  async function saveDomainViaApi(cookie: string, target: string): Promise<string> {
+    const response = await createDomainRoute(
+      ctx(jsonRequest("http://x/domains", "POST", { target }, cookie)),
+    );
+    expect(response.status).toBe(201);
+    const body = await readJson<{ domainId: string }>(response);
+    if (!body.ok) throw new Error("save failed");
+    return body.data.domainId;
+  }
+
+  async function setPlan(userId: string, planId: "free" | "solo" | "pro" | "agency") {
+    await db.update(schema.users).set({ planId }).where(eq(schema.users.id, userId));
+  }
+
+  async function domainRow(domainId: string) {
+    const [row] = await db.select().from(schema.domains).where(eq(schema.domains.id, domainId));
+    return row!;
+  }
+
+  it("never labels a free-plan domain 'active': the plan has no monitoring, so nothing will ever scan it", async () => {
+    const { cookie } = await signUpUser("Truthful Free User");
+    const domainId = await saveDomainViaApi(cookie, "truthful-free.example");
+    const row = await domainRow(domainId);
+    expect(row.monitoringFrequency).toBe("none");
+    // Pre-fix this was "active" — a green "Active" chip on a domain the sweep can never pick up.
+    expect(row.monitoringState).toBe("paused");
+  });
+
+  it("refuses to switch monitoring on when the plan includes none, instead of silently accepting it", async () => {
+    const { cookie } = await signUpUser("No Monitoring User");
+    const domainId = await saveDomainViaApi(cookie, "no-monitoring.example");
+    const response = await patchMonitoring(domainId, cookie, "active");
+    expect(response.status).toBe(403);
+    const body = await readJson(response);
+    if (!body.ok) expect(body.error.code).toBe("MONITORING_NOT_INCLUDED");
+    expect((await domainRow(domainId)).monitoringState).toBe("paused");
+  });
+
+  it("free → paid upgrade: enabling monitoring re-derives the frequency, so the scheduled sweep really scans the saved domain", async () => {
+    const { cookie, userId } = await signUpUser("Upgrader");
+    const domainId = await saveDomainViaApi(cookie, "upgrade-path.example");
+    expect((await domainRow(domainId)).monitoringFrequency).toBe("none");
+
+    // The owner pays. The billing webhook only ever updates users.plan_id — never their domains.
+    await setPlan(userId, "solo");
+    // Pre-fix, the PATCH only flipped the state flag and left frequency "none" forever, so the
+    // sweep's `monitoring_frequency !== 'none'` filter skipped this domain for as long as it lived.
+    const enable = await patchMonitoring(domainId, cookie, "active");
+    expect(enable.status).toBe(200);
+
+    const enabled = await domainRow(domainId);
+    expect(enabled.monitoringState).toBe("active");
+    expect(enabled.monitoringFrequency).toBe("monthly");
+
+    globalThis.fetch = robotsAllowAllFetch();
+    const sweep = await runMonitoringSweep(
+      db,
+      (origin, preset, crawlers, rulesetVersionId, options) =>
+        runAudit(origin, preset, crawlers, rulesetVersionId, {
+          ...options,
+          resolver: publicResolver,
+        }),
+    );
+    expect(sweep.scansCompleted).toBeGreaterThanOrEqual(1);
+    const [scheduled] = await db
+      .select()
+      .from(schema.scans)
+      .where(eq(schema.scans.domainId, domainId));
+    expect(scheduled?.triggeredBy).toBe("scheduled");
+  });
+
+  it("a paid-plan domain is still created active (no separate decision on the manual add path)", async () => {
+    const { cookie, userId } = await signUpUser("Paid Manual User");
+    await setPlan(userId, "pro");
+    const domainId = await saveDomainViaApi(cookie, "paid-manual.example");
+    const row = await domainRow(domainId);
+    expect(row.monitoringState).toBe("active");
+    expect(row.monitoringFrequency).toBe("weekly");
+    // Pausing and resuming works and keeps the plan-derived frequency.
+    expect((await patchMonitoring(domainId, cookie, "paused")).status).toBe(200);
+    expect((await domainRow(domainId)).monitoringState).toBe("paused");
+    expect((await patchMonitoring(domainId, cookie, "active")).status).toBe(200);
+    expect((await domainRow(domainId)).monitoringFrequency).toBe("weekly");
+  });
+
+  it("hitting the saved-domain limit does not burn the link: after a slot is freed, the same continuation still saves the domain", async () => {
+    const { cookie } = await signUpUser("Limit Then Retry");
+    const firstId = await saveDomainViaApi(cookie, "limit-retry-first.example");
+    const { scanId, canonicalOrigin } = await seedAnonymousScan(
+      "https://limit-retry-second.example",
+    );
+    const { continuationId } = await createContinuation(scanId);
+
+    const blocked = await completeContinuation(continuationId, cookie);
+    expect(blocked.status).toBe(403);
+
+    // The user frees the slot and comes back to the very same link. Pre-fix the continuation had
+    // already been consumed before the save was attempted, so this said "already been used" and the
+    // audited context was lost.
+    const removed = await deleteDomainRoute(
+      ctx(mutatingRequest(`http://x/domains/${firstId}`, "DELETE", cookie), { domainId: firstId }),
+    );
+    expect(removed.status).toBe(200);
+    const retried = await completeContinuation(continuationId, cookie);
+    expect(retried.status).toBe(200);
+    const body = await readJson<{ canonicalOrigin: string }>(retried);
+    if (!body.ok) throw new Error("retry failed");
+    expect(body.data.canonicalOrigin).toBe(canonicalOrigin);
+  });
+
+  it("issues exactly one server event per continuation ('audit_continuation_created') and never duplicates the client's CTA-click event", async () => {
+    const before = await db.select().from(schema.productEvents);
+    const { scanId } = await seedAnonymousScan("https://one-event.example");
+    await createContinuation(scanId);
+    const added = (await db.select().from(schema.productEvents)).slice(before.length);
+    // Pre-fix the server route also wrote `anonymous_conversion_cta_clicked`, which
+    // AuditConversionCta already fires client-side, so every real click counted twice.
+    expect(added.filter((e) => e.eventName === "anonymous_conversion_cta_clicked")).toHaveLength(0);
+    expect(added.filter((e) => e.eventName === "audit_continuation_created")).toHaveLength(1);
+  });
+
+  it("links the journey with one opaque key across issue → save → baseline, and never stores the raw continuation id, scan id or domain in any event", async () => {
+    const before = (await db.select().from(schema.productEvents)).length;
+    const { scanId, canonicalOrigin } = await seedAnonymousScan("https://journey-link.example");
+    const { continuationId } = await createContinuation(scanId);
+    const { cookie, userId } = await signUpUser("Journey Linker");
+    expect((await completeContinuation(continuationId, cookie)).status).toBe(200);
+
+    // This describe block shares one database across tests, so look only at what this journey wrote.
+    const events = (await db.select().from(schema.productEvents)).slice(before);
+    const journey = events.filter((e) => e.anonymousId);
+    const keys = new Set(journey.map((e) => e.anonymousId));
+    expect(keys.size).toBe(1);
+    const key = [...keys][0]!;
+    expect(key).not.toBe(continuationId);
+    expect(key.length).toBeGreaterThanOrEqual(16);
+    expect(journey.map((e) => e.eventName).sort()).toEqual(
+      [
+        "audit_baseline_adopted",
+        "audit_continuation_created",
+        "audit_conversion_completed",
+        "audit_domain_save_started",
+      ].sort(),
+    );
+    // The pre-auth event has no user; the post-auth ones carry the account — that is the join.
+    expect(journey.find((e) => e.eventName === "audit_continuation_created")?.userId).toBeNull();
+    expect(journey.find((e) => e.eventName === "audit_conversion_completed")?.userId).toBe(userId);
+
+    const dump = JSON.stringify(events);
+    expect(dump).not.toContain(continuationId);
+    expect(dump).not.toContain(scanId);
+    expect(dump).not.toContain(canonicalOrigin);
+    expect(dump).not.toContain("journey-link.example");
+  });
+
+  it("two simultaneous confirmations of one link save exactly one domain: one wins, the other is told the link was used", async () => {
+    const { scanId } = await seedAnonymousScan("https://double-confirm.example");
+    const { continuationId } = await createContinuation(scanId);
+    const { cookie, userId } = await signUpUser("Double Clicker");
+
+    const [a, b] = await Promise.all([
+      completeContinuation(continuationId, cookie),
+      completeContinuation(continuationId, cookie),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 410]);
+    const owned = await db
+      .select()
+      .from(schema.domains)
+      .where(eq(schema.domains.ownerUserId, userId));
+    expect(owned).toHaveLength(1);
+  });
+
+  it("ignores anything the client sends in the confirm body: the saved domain and action come only from the server-side record", async () => {
+    const { scanId, canonicalOrigin } = await seedAnonymousScan("https://tamper-body.example");
+    const { continuationId } = await createContinuation(scanId, "save_only");
+    const { cookie } = await signUpUser("Body Tamperer");
+    const response = await completeContinuationRoute(
+      ctx(
+        jsonRequest(
+          `http://x/audit/continuation/${continuationId}`,
+          "POST",
+          {
+            canonicalOrigin: "https://evil.example",
+            intendedAction: "save_and_monitor",
+            scanId: "00000000-0000-0000-0000-000000000000",
+          },
+          cookie,
+        ),
+        { continuationId },
+      ),
+    );
+    expect(response.status).toBe(200);
+    const body = await readJson<{ canonicalOrigin: string }>(response);
+    if (!body.ok) throw new Error("confirm failed");
+    expect(body.data.canonicalOrigin).toBe(canonicalOrigin);
+    const [row] = await db
+      .select()
+      .from(schema.domains)
+      .where(eq(schema.domains.canonicalOrigin, canonicalOrigin));
+    expect(row?.monitoringState).toBe("paused"); // save_only + free plan
+    const evil = await db
+      .select()
+      .from(schema.domains)
+      .where(eq(schema.domains.canonicalOrigin, "https://evil.example"));
+    expect(evil).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      "a single flipped character of a real id",
+      (id: string) => `${id.slice(0, -1)}${id.endsWith("0") ? "1" : "0"}`,
+    ],
+    ["an oversized id", () => "a".repeat(5000)],
+    ["SQL metacharacters", () => "' OR '1'='1"],
+    ["a path-traversal shape", () => "../../etc/passwd"],
+    ["an empty-looking uuid", () => "00000000-0000-0000-0000-000000000000"],
+  ])(
+    "treats a tampered continuation id (%s) as an ordinary invalid link, never a server error",
+    async (_label, tamper) => {
+      const { scanId } = await seedAnonymousScan("https://tamper-id.example");
+      const { continuationId } = await createContinuation(scanId);
+      const { cookie } = await signUpUser("Id Tamperer");
+      const bad = tamper(continuationId);
+      const response = await completeContinuation(bad, cookie);
+      expect(response.status).toBe(410);
+      const body = await readJson(response);
+      if (!body.ok) expect(body.error.code).toBe("AUDIT_CONTINUATION_INVALID");
+      // The genuine link is untouched by any of that.
+      const [row] = await db
+        .select()
+        .from(schema.auditContinuations)
+        .where(eq(schema.auditContinuations.id, continuationId));
+      expect(row?.consumedAt).toBeNull();
+    },
+  );
+
+  it("a different signed-in user cannot reuse a link that has already been consumed, and the original owner's domain is unaffected", async () => {
+    const { scanId } = await seedAnonymousScan("https://replay-other.example");
+    const { continuationId } = await createContinuation(scanId);
+    const owner = await signUpUser("Link Owner");
+    expect((await completeContinuation(continuationId, owner.cookie)).status).toBe(200);
+    const other = await signUpUser("Link Replayer");
+    const replay = await completeContinuation(continuationId, other.cookie);
+    expect(replay.status).toBe(410);
+    const otherDomains = await db
+      .select()
+      .from(schema.domains)
+      .where(eq(schema.domains.ownerUserId, other.userId));
+    expect(otherDomains).toHaveLength(0);
+    const ownerDomains = await db
+      .select()
+      .from(schema.domains)
+      .where(eq(schema.domains.ownerUserId, owner.userId));
+    expect(ownerDomains).toHaveLength(1);
+  });
+
+  describe("what a returning visitor sees for their link (resolveContinuationView)", () => {
+    it("usable: a live, unconsumed link carries the domain and the chosen action", async () => {
+      const { scanId, canonicalOrigin } = await seedAnonymousScan("https://view-usable.example");
+      const { continuationId } = await createContinuation(scanId, "save_only");
+      expect(await resolveContinuationView(db, continuationId, null)).toEqual({
+        state: "usable",
+        canonicalOrigin,
+        intendedAction: "save_only",
+      });
+    });
+
+    it("abandoned sign-up, returning later: an expired link points back at the still-available public report instead of a dead end", async () => {
+      const { scanId, canonicalOrigin } = await seedAnonymousScan("https://view-expired.example");
+      const { continuationId } = await createContinuation(scanId);
+      await db
+        .update(schema.auditContinuations)
+        .set({ expiresAt: new Date(Date.now() - 60_000).toISOString() })
+        .where(eq(schema.auditContinuations.id, continuationId));
+      expect(await resolveContinuationView(db, continuationId, null)).toEqual({
+        state: "expired",
+        canonicalOrigin,
+        auditId: scanId,
+      });
+      // The report itself is still there, and a brand-new link can be issued from it.
+      const fresh = await createContinuation(scanId);
+      expect(fresh.continuationId).not.toBe(continuationId);
+      expect((await resolveContinuationView(db, fresh.continuationId, null)).state).toBe("usable");
+    });
+
+    it("refresh or back button after a successful save: the owner is told it is already saved, and where", async () => {
+      const { scanId, canonicalOrigin } = await seedAnonymousScan("https://view-saved.example");
+      const { continuationId } = await createContinuation(scanId);
+      const { cookie, userId } = await signUpUser("Refresher");
+      const done = await completeContinuation(continuationId, cookie);
+      const body = await readJson<{ domainId: string }>(done);
+      if (!body.ok) throw new Error("confirm failed");
+      expect(await resolveContinuationView(db, continuationId, userId)).toEqual({
+        state: "already_saved",
+        canonicalOrigin,
+        domainId: body.data.domainId,
+      });
+    });
+
+    it("a consumed link reveals nothing to anyone who does not own the saved domain", async () => {
+      const { scanId } = await seedAnonymousScan("https://view-private.example");
+      const { continuationId } = await createContinuation(scanId);
+      const owner = await signUpUser("Private Owner");
+      await completeContinuation(continuationId, owner.cookie);
+      const stranger = await signUpUser("Stranger");
+      expect(await resolveContinuationView(db, continuationId, stranger.userId)).toEqual({
+        state: "consumed",
+      });
+      expect(await resolveContinuationView(db, continuationId, null)).toEqual({
+        state: "consumed",
+      });
+    });
+
+    it("unknown, oversized and missing ids are all just not_found", async () => {
+      expect(await resolveContinuationView(db, null, null)).toEqual({ state: "not_found" });
+      expect(await resolveContinuationView(db, "", null)).toEqual({ state: "not_found" });
+      expect(await resolveContinuationView(db, "x".repeat(500), null)).toEqual({
+        state: "not_found",
+      });
+      expect(
+        await resolveContinuationView(db, "00000000-0000-0000-0000-000000000000", null),
+      ).toEqual({ state: "not_found" });
+    });
   });
 });

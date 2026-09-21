@@ -94,3 +94,33 @@ flow (`DomainsManager` → `POST /api/domains`) is completely unchanged,
 including its own unconditional `monitoringState: "active"` default —
 Phase 5's "monitoring is a separate step" behaviour applies only to domains
 saved through this new continuation-driven path.
+
+## Revision — 2026-09-21 (Phase 3, activation continuity)
+
+Tracing the journey end to end (see
+`docs/baseline/2026-09-21-activation-paid-growth-phase3/ACTIVATION_CONTINUITY.md`) changed the
+behaviour described above in these ways. Everything security-relevant (single-use atomic
+consumption, the explicit confirm click, server-side-only continuation contents, rate limits,
+`APP_ONLY` ownership of the consume route) is unchanged and re-tested.
+
+- **A recoverable failure no longer burns the link.** Consumption is still atomic and first (so two
+  simultaneous confirmations can never both proceed), but if no domain was saved — typically the
+  saved-domain limit — the confirm route gives the link back with a compare-and-swap on its own
+  `consumed_at` stamp. The user can free a slot or upgrade and retry the same link.
+- **Step 4/5 states are specific.** `sign-in` and `/app/continue` classify a link through one
+  shared read-only resolver (`resolveContinuationView`): _usable_, _expired_ (the anonymous scan is
+  still retained, so the page links straight back to the public report — no domain re-entered),
+  _already saved_ (the owner refreshed or pressed back after a successful save — points at the
+  domain), _consumed_ (someone else's — generic), _not found_ (generic, with a way out).
+- **What is promised follows the plan, not the button.** The CTA, the sign-in page and the confirm
+  screen state that a free account saves the domain and its starting result and that scheduled
+  monitoring belongs to paid plans; the confirm screen uses the viewer's real plan.
+- **Step 6 is truthful.** "Enable monitoring" waits for the server; a failure is shown with a
+  retry. A plan with no monitoring cannot switch it on (`MONITORING_NOT_INCLUDED`, 403) — and for
+  a plan that _has_ monitoring, switching it on re-derives the domain's frequency and next scan
+  from the owner's current plan, so a domain saved on the free plan is scanned after an upgrade.
+- **Monitoring semantics elsewhere.** A domain saved on a plan with no monitoring is created
+  `paused`, not `active` (the manual "Add a domain" path previously showed a green "Active" chip for
+  a domain the sweep could never scan). A paid plan's manual "Add a domain" still defaults to
+  active — that path presents no separate decision, so no `monitoring_*` decision event exists
+  for it.

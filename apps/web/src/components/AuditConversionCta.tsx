@@ -131,7 +131,9 @@ export function AuditConversionCta({
       <p className="mt-3 text-supporting text-neutral-500">
         {isAuthenticated
           ? "You're already signed in — this takes you straight to confirming the save."
-          : "This takes you to create a free account or sign in with a passkey. Your report stays available either way."}
+          : "This takes you to create a free account or sign in with a passkey. Your report stays available either way."}{" "}
+        A free account saves this domain and its starting result; scheduled monitoring and change
+        alerts are part of the paid plans.
       </p>
     </section>
   );

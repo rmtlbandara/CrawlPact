@@ -1,4 +1,4 @@
-import { and, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 
@@ -42,6 +42,14 @@ import type { Database } from "@crawlpact/database";
 const REAL_TRAFFIC = eq(schema.productEvents.sampleSource, "real");
 const NOT_FREE_PLAN = sql<number>`${schema.users.planId} != 'free'`;
 const NOT_INTERNAL = and(eq(schema.users.isAdmin, false), eq(schema.users.isInternalTest, false));
+// Phase 3: "monitored" means the scheduled sweep will actually scan the domain — state `active`
+// *and* a frequency other than `none` (the sweep selects on both). Counting `active` alone
+// reported domains as monitored that no scan could ever reach.
+const ACTUALLY_MONITORED = and(
+  eq(schema.domains.monitoringState, "active"),
+  ne(schema.domains.monitoringFrequency, "none"),
+  isNull(schema.domains.deletedAt),
+);
 
 export type DateRangeDays = 7 | 30 | 90 | 365;
 
@@ -247,7 +255,7 @@ export async function getProductAnalyticsSnapshot(
     db
       .select({ n: sql<number>`count(*)` })
       .from(schema.domains)
-      .where(and(eq(schema.domains.monitoringState, "active"), isNull(schema.domains.deletedAt))),
+      .where(ACTUALLY_MONITORED),
     distinctUsersInRange(db, day7Iso),
     distinctUsersInRange(db, day30Iso),
     eventCountInRange(db, "landing_viewed", sinceIso),
@@ -265,7 +273,7 @@ export async function getProductAnalyticsSnapshot(
     db
       .select({ n: sql<number>`count(distinct ${schema.domains.ownerUserId})` })
       .from(schema.domains)
-      .where(and(eq(schema.domains.monitoringState, "active"), isNull(schema.domains.deletedAt))),
+      .where(ACTUALLY_MONITORED),
     eventCountInRange(db, "saved_domain_opened", sinceIso),
     eventCountInRange(db, "domain_timeline_viewed", sinceIso),
     eventCountInRange(db, "domain_rescan_started", sinceIso),

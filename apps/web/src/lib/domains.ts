@@ -6,6 +6,7 @@ import { normalizeTarget } from "@crawlpact/core";
 import { POLICY_PRESETS } from "@crawlpact/policy";
 import type { PolicyPreset } from "@crawlpact/policy";
 import { generatePresetChangeEvent, getLatestChangeEventPerDomain } from "./domain-timeline";
+import { computeNextScanAt } from "./scan-scheduling";
 
 type DomainRow = typeof schema.domains.$inferSelect;
 
@@ -172,7 +173,12 @@ export async function createDomain(
     canonicalOrigin: input.canonicalOrigin,
     originalInput: input.originalInput,
     preset,
-    monitoringState: "active",
+    // Truthful initial state: a domain saved on a plan with no scheduled monitoring
+    // (`frequency === "none"`, i.e. the free plan) is never re-scanned, so it must not be
+    // labelled `active` — found live (Phase 3, 2026-09-21): the UI showed a green "Active"
+    // chip for domains the sweep can never pick up. Paid plans keep the existing
+    // auto-active default of the manual "Add a domain" flow.
+    monitoringState: input.monitoringFrequency === "none" ? "paused" : "active",
     monitoringFrequency: input.monitoringFrequency,
     consecutiveFailureCount: 0,
     createdAt: now,
@@ -245,6 +251,83 @@ export async function updateDomain(
   }
 
   return { ok: true };
+}
+
+export type SetMonitoringResult =
+  | {
+      ok: true;
+      monitoringState: "active" | "paused";
+      monitoringFrequency: MonitoringFrequency;
+      /** False when the domain was already in the requested state (an idempotent repeat), so
+       * callers only record a "monitoring switched" event for a real change. */
+      changed: boolean;
+    }
+  | { ok: false; reason: "not_found" | "plan_excludes_monitoring" };
+
+type MonitoringFrequency = DomainRow["monitoringFrequency"];
+
+/**
+ * The one place a domain's monitoring is switched on or off (Phase 3, activation continuity).
+ *
+ * Turning monitoring **on** re-derives the domain's `monitoring_frequency` and `next_scan_at`
+ * from the owner's *current* plan instead of trusting the value stamped at creation. The
+ * scheduled sweep selects on the domain's own stored frequency (`monitoring.ts`), and nothing
+ * else re-derives it when a plan changes — so before this, a domain saved on the free plan
+ * (`none`) stayed unmonitored forever even after its owner upgraded, while the UI showed
+ * "Active". A plan with no monitoring (`none`) cannot switch it on at all: that is a truthful
+ * refusal, never a silent no-op.
+ *
+ * Turning monitoring **off** only pauses; it never changes entitlement-derived fields.
+ */
+export async function setDomainMonitoring(
+  db: Database,
+  userId: string,
+  domainId: string,
+  desired: "active" | "paused",
+  planFrequency: MonitoringFrequency,
+  now: Date = new Date(),
+): Promise<SetMonitoringResult> {
+  const existing = await getOwnedDomain(db, userId, domainId);
+  if (!existing) return { ok: false, reason: "not_found" };
+
+  if (desired === "paused") {
+    await db
+      .update(schema.domains)
+      .set({ monitoringState: "paused", updatedAt: now.toISOString() })
+      .where(and(eq(schema.domains.id, domainId), eq(schema.domains.ownerUserId, userId)));
+    return {
+      ok: true,
+      monitoringState: "paused",
+      monitoringFrequency: existing.monitoringFrequency,
+      changed: existing.monitoringState !== "paused",
+    };
+  }
+
+  if (planFrequency === "none") return { ok: false, reason: "plan_excludes_monitoring" };
+
+  // A domain that has never completed a baseline has nothing to space a re-check from: leave
+  // `next_scan_at` null so the next sweep picks it up straight away. Otherwise schedule from the
+  // last scan, which may already be overdue — also correct (it is then due immediately).
+  const nextScanAt = existing.lastScanId
+    ? computeNextScanAt(planFrequency, existing.lastScanAt ? new Date(existing.lastScanAt) : now)
+    : null;
+
+  await db
+    .update(schema.domains)
+    .set({
+      monitoringState: "active",
+      monitoringFrequency: planFrequency,
+      nextScanAt,
+      updatedAt: now.toISOString(),
+    })
+    .where(and(eq(schema.domains.id, domainId), eq(schema.domains.ownerUserId, userId)));
+  return {
+    ok: true,
+    monitoringState: "active",
+    monitoringFrequency: planFrequency,
+    changed:
+      existing.monitoringState !== "active" || existing.monitoringFrequency !== planFrequency,
+  };
 }
 
 export async function softDeleteDomain(

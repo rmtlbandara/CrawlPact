@@ -12,6 +12,9 @@ export type DomainDetailActionsProps = {
   domainId: string;
   preset: string;
   monitoringState: "active" | "paused";
+  /** Whether the owner's current plan includes scheduled monitoring (server-computed). */
+  monitoringIncluded: boolean;
+  planName: string;
   notes: string | null;
 };
 
@@ -19,10 +22,13 @@ export function DomainDetailActions({
   domainId,
   preset: initialPreset,
   monitoringState: initialMonitoringState,
+  monitoringIncluded,
+  planName,
   notes: initialNotes,
 }: DomainDetailActionsProps) {
   const [preset, setPreset] = useState(initialPreset);
   const [monitoringState, setMonitoringState] = useState(initialMonitoringState);
+  const [monitoringError, setMonitoringError] = useState<string | null>(null);
   const [notes, setNotes] = useState(initialNotes ?? "");
   const [savingNotes, setSavingNotes] = useState(false);
   const [rescanning, setRescanning] = useState(false);
@@ -46,10 +52,34 @@ export function DomainDetailActions({
     window.location.reload();
   }
 
+  // Phase 3: this used to flip the switch and ignore the response, so once the server (correctly)
+  // refuses to turn monitoring on for a plan without it, the switch would have shown "on" for a
+  // domain that stayed paused. It now follows the server: revert and say why on any refusal.
   async function handleMonitoringToggle() {
-    const next = monitoringState === "active" ? "paused" : "active";
+    const previous = monitoringState;
+    const next = previous === "active" ? "paused" : "active";
     setMonitoringState(next);
-    await patch({ monitoringState: next });
+    setMonitoringError(null);
+    try {
+      const response = await fetch(`/api/domains/${domainId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ monitoringState: next }),
+      });
+      const body = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: { message: string };
+      } | null;
+      if (!response.ok || !body?.ok) {
+        setMonitoringState(previous);
+        setMonitoringError(
+          body?.error?.message ?? "Monitoring could not be changed. Please try again.",
+        );
+      }
+    } catch {
+      setMonitoringState(previous);
+      setMonitoringError("Monitoring could not be changed. Please try again.");
+    }
   }
 
   async function handleSaveNotes() {
@@ -100,10 +130,31 @@ export function DomainDetailActions({
       <div className="rounded-card border border-neutral-200 bg-white p-5">
         <Switch
           label="Scheduled monitoring"
-          description="Automatically re-scan this domain on your plan's monitoring frequency."
+          description={
+            monitoringIncluded
+              ? "Automatically re-scan this domain on your plan's monitoring frequency."
+              : `Not included on your ${planName} plan. Upgrade to have CrawlPact re-scan this domain automatically and alert you to changes.`
+          }
           checked={monitoringState === "active"}
+          // A plan without monitoring can't switch it on; an already-on legacy state can still be turned off.
+          disabled={!monitoringIncluded && monitoringState !== "active"}
           onCheckedChange={() => void handleMonitoringToggle()}
         />
+        {!monitoringIncluded && (
+          <a
+            href="/app/billing"
+            className="mt-3 inline-block text-body font-medium text-brand-700 underline underline-offset-2"
+          >
+            View plans
+          </a>
+        )}
+        {monitoringError && (
+          <div className="mt-3">
+            <Alert tone="error" title="Monitoring wasn't changed">
+              {monitoringError}
+            </Alert>
+          </div>
+        )}
       </div>
 
       <div className="rounded-card border border-neutral-200 bg-white p-5">

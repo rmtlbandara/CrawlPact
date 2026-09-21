@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { getEnv } from "../../../../lib/env";
 import { createContinuation } from "../../../../lib/audit-continuation";
 import { trackEvent } from "../../../../lib/analytics";
+import { journeyKey } from "../../../../lib/journey-key";
 import { getIntConfig } from "../../../../lib/runtime-config";
 import { hashIp } from "../../../../lib/ip-hash";
 import { isRateLimited, recordSecurityEvent } from "../../../../lib/auth/rate-limit";
@@ -111,7 +112,13 @@ export const POST: APIRoute = async ({ params, request }) => {
       intendedAction: parsed.data.intendedAction,
     });
 
-    await trackEvent(db, "anonymous_conversion_cta_clicked", {
+    // Not `anonymous_conversion_cta_clicked`: AuditConversionCta already records the click
+    // client-side (with the copy variant), and this route used to record it a second time, so
+    // every real click was counted twice with two different property shapes (found live,
+    // 2026-09-21: three clicks showed up as six events). This is the server's own fact — a
+    // continuation was issued — keyed so it can later be joined to the authenticated half.
+    await trackEvent(db, "audit_continuation_created", {
+      anonymousId: await journeyKey(continuation.id),
       properties: { intendedAction: parsed.data.intendedAction },
     });
 

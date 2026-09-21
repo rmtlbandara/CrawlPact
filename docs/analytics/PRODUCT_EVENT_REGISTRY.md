@@ -50,28 +50,29 @@ for the write path.
 
 See `docs/analytics/PHASE_05_AUDIT_CONVERSION_EVENT_MODEL.md` for full detail.
 
-| Event                                 | Trigger                                             | Purpose                              |
-| ------------------------------------- | --------------------------------------------------- | ------------------------------------ |
-| `audit_started`                       | Anonymous or authenticated audit request accepted   | Audit funnel                         |
-| `audit_completed`                     | Audit finished successfully                         | Audit funnel                         |
-| `audit_failed`                        | Audit finished unsuccessfully                       | Audit funnel / reliability signal    |
-| `result_viewed`                       | Audit result page rendered                          | Audit funnel                         |
-| `account_started`                     | Account-creation ceremony begun from a report       | Conversion funnel                    |
-| `account_created`                     | Account created                                     | Conversion funnel                    |
-| `domain_saved`                        | A domain saved to an account                        | Conversion funnel / North Star input |
-| `anonymous_conversion_cta_viewed`     | Conversion CTA shown on an anonymous result         | Conversion funnel                    |
-| `anonymous_conversion_cta_clicked`    | Conversion CTA clicked                              | Conversion funnel                    |
-| `audit_continuation_expired`          | A save-flow continuation expired unused             | Funnel-loss diagnostic               |
-| `audit_domain_save_started`           | Domain-save step of the conversion flow begun       | Conversion funnel                    |
-| `audit_baseline_adopted`              | The anonymous scan adopted as the domain's baseline | Activation                           |
-| `audit_baseline_rerun_started`        | A fresh baseline scan started instead of adopting   | Activation                           |
-| `audit_baseline_rerun_completed`      | That fresh baseline scan completed                  | Activation                           |
-| `monitoring_setup_viewed`             | Monitoring opt-in step shown                        | Activation funnel                    |
-| `monitoring_enabled`                  | Monitoring enabled during conversion                | Activation / North Star input        |
-| `monitoring_skipped`                  | Monitoring opt-in skipped                           | Activation funnel                    |
-| `audit_conversion_plan_limit_reached` | Plan's saved-domain limit hit during conversion     | Conversion-loss diagnostic           |
-| `audit_conversion_completed`          | Full conversion flow completed                      | Conversion funnel                    |
-| `audit_conversion_failed`             | Conversion flow failed                              | Conversion-loss diagnostic           |
+| Event                                 | Trigger                                                                                                       | Purpose                                |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `audit_started`                       | Anonymous or authenticated audit request accepted                                                             | Audit funnel                           |
+| `audit_completed`                     | Audit finished successfully                                                                                   | Audit funnel                           |
+| `audit_failed`                        | Audit finished unsuccessfully                                                                                 | Audit funnel / reliability signal      |
+| `result_viewed`                       | Audit result page rendered                                                                                    | Audit funnel                           |
+| `account_started`                     | Account-creation ceremony begun from a report                                                                 | Conversion funnel                      |
+| `account_created`                     | Account created                                                                                               | Conversion funnel                      |
+| `domain_saved`                        | A domain saved to an account                                                                                  | Conversion funnel / North Star input   |
+| `anonymous_conversion_cta_viewed`     | Conversion CTA shown on an anonymous result                                                                   | Conversion funnel                      |
+| `anonymous_conversion_cta_clicked`    | Conversion CTA clicked (client-side only)                                                                     | Conversion funnel                      |
+| `audit_continuation_created`          | Server issued a save continuation (opaque journey key)                                                        | Conversion funnel / cross-sign-up join |
+| `audit_continuation_expired`          | A save-flow continuation expired unused                                                                       | Funnel-loss diagnostic                 |
+| `audit_domain_save_started`           | Domain-save step of the conversion flow begun                                                                 | Conversion funnel                      |
+| `audit_baseline_adopted`              | The anonymous scan adopted as the domain's baseline                                                           | Activation                             |
+| `audit_baseline_rerun_started`        | A fresh baseline scan started instead of adopting                                                             | Activation                             |
+| `audit_baseline_rerun_completed`      | That fresh baseline scan completed                                                                            | Activation                             |
+| `monitoring_setup_viewed`             | Monitoring opt-in step shown                                                                                  | Activation funnel                      |
+| `monitoring_enabled`                  | **Retired 2026-09-21** (fired before the request succeeded; never truthful) — use `domain_monitoring_enabled` | —                                      |
+| `monitoring_skipped`                  | Monitoring opt-in skipped                                                                                     | Activation funnel                      |
+| `audit_conversion_plan_limit_reached` | Plan's saved-domain limit hit during conversion                                                               | Conversion-loss diagnostic             |
+| `audit_conversion_completed`          | Full conversion flow completed                                                                                | Conversion funnel                      |
+| `audit_conversion_failed`             | Conversion flow failed                                                                                        | Conversion-loss diagnostic             |
 
 ## Billing (Phase 6)
 
@@ -109,26 +110,26 @@ See `docs/billing/PHASE_06_BILLING_EVENT_MODEL.md` for full detail.
 
 See `docs/analytics/PHASE_08_SAVED_DOMAIN_EVENT_MODEL.md` for full detail.
 
-| Event                          | Trigger                                    | Purpose                         |
-| ------------------------------ | ------------------------------------------ | ------------------------------- |
-| `saved_domains_viewed`         | The saved-domains list rendered            | Engagement                      |
-| `saved_domain_opened`          | A single domain's detail page opened       | Engagement                      |
-| `domain_current_state_viewed`  | A domain's current-state summary viewed    | Engagement                      |
-| `domain_change_summary_viewed` | A domain's change summary viewed           | Engagement                      |
-| `domain_timeline_viewed`       | A domain's change timeline viewed          | Engagement                      |
-| `domain_timeline_filtered`     | The timeline filter applied                | Engagement                      |
-| `domain_change_event_opened`   | A single timeline event opened             | Engagement                      |
-| `domain_comparison_opened`     | A scan-to-scan comparison opened           | Engagement                      |
-| `domain_evidence_opened`       | Raw scan evidence opened                   | Engagement                      |
-| `domain_scan_history_viewed`   | A domain's scan history viewed             | Engagement                      |
-| `domain_rescan_started`        | A manual rescan started                    | Engagement                      |
-| `domain_rescan_completed`      | That rescan completed                      | Engagement / reliability signal |
-| `domain_rescan_failed`         | That rescan failed                         | Reliability diagnostic          |
-| `domain_monitoring_enabled`    | Monitoring enabled for an existing domain  | Monitoring adoption             |
-| `domain_monitoring_disabled`   | Monitoring disabled for an existing domain | Monitoring adoption             |
-| `domain_share_started`         | Report-share flow started                  | Sharing                         |
-| `domain_report_printed`        | Print-ready report view opened             | Engagement                      |
-| `domain_retention_info_viewed` | History-retention info viewed              | Engagement                      |
+| Event                          | Trigger                                                                          | Purpose                         |
+| ------------------------------ | -------------------------------------------------------------------------------- | ------------------------------- |
+| `saved_domains_viewed`         | The saved-domains list rendered                                                  | Engagement                      |
+| `saved_domain_opened`          | A single domain's detail page opened                                             | Engagement                      |
+| `domain_current_state_viewed`  | A domain's current-state summary viewed                                          | Engagement                      |
+| `domain_change_summary_viewed` | A domain's change summary viewed                                                 | Engagement                      |
+| `domain_timeline_viewed`       | A domain's change timeline viewed                                                | Engagement                      |
+| `domain_timeline_filtered`     | The timeline filter applied                                                      | Engagement                      |
+| `domain_change_event_opened`   | A single timeline event opened                                                   | Engagement                      |
+| `domain_comparison_opened`     | A scan-to-scan comparison opened                                                 | Engagement                      |
+| `domain_evidence_opened`       | Raw scan evidence opened                                                         | Engagement                      |
+| `domain_scan_history_viewed`   | A domain's scan history viewed                                                   | Engagement                      |
+| `domain_rescan_started`        | A manual rescan started                                                          | Engagement                      |
+| `domain_rescan_completed`      | That rescan completed                                                            | Engagement / reliability signal |
+| `domain_rescan_failed`         | That rescan failed                                                               | Reliability diagnostic          |
+| `domain_monitoring_enabled`    | Monitoring switched on (server-side, real change only; first emitted 2026-09-21) | Monitoring adoption             |
+| `domain_monitoring_disabled`   | Monitoring disabled for an existing domain                                       | Monitoring adoption             |
+| `domain_share_started`         | Report-share flow started                                                        | Sharing                         |
+| `domain_report_printed`        | Print-ready report view opened                                                   | Engagement                      |
+| `domain_retention_info_viewed` | History-retention info viewed                                                    | Engagement                      |
 
 ## Agency workspace (Phase 9)
 
@@ -216,3 +217,29 @@ given anonymous visitor belongs to.
 | -------------------------- | ----------------------------------------------------------------------------------------------------- | ---------- |
 | `pilot_joined`             | A Super Admin associates a user with a pilot cohort (`POST /api/admin/pilots/:cohortId/participants`) | Engagement |
 | `pilot_feedback_submitted` | A pilot participant submits feedback via `PilotFeedbackLink`                                          | Engagement |
+
+## Phase 3 revision — 2026-09-21 (activation continuity)
+
+Found while tracing the anonymous audit → monitored-domain journey end to end:
+
+- **Duplicate firing fixed.** `anonymous_conversion_cta_clicked` was recorded twice per click — once
+  by `AuditConversionCta` (client, with `variant`) and again by `POST /api/audit/:id/continuation`
+  (server, without). Three real clicks on 2026-09-09 appeared as six events. The client event is now
+  the only one; the server records its own fact, `audit_continuation_created`.
+- **Dead events found.** `domain_monitoring_enabled` / `domain_monitoring_disabled` were in the
+  catalog but fired nowhere. `PATCH /api/domains/:id` now records them, server-side, only when
+  monitoring actually changed.
+- **Untruthful event retired.** `monitoring_enabled` fired on click, before the request had run, and
+  regardless of its outcome. It is no longer emitted (kept in the catalog only so historical rows
+  and the closed-union validation stay valid); `domain_monitoring_enabled` replaces it.
+  `monitoring_setup_viewed` and `monitoring_skipped` remain: both describe a real, explicit user
+  decision the product actually presents.
+- **`anonymous_id` is now populated — for one journey only.** It carries an opaque _journey key_
+  (`lib/journey-key.ts`): a keyed HMAC of the single-use, 60-minute continuation id, truncated. It
+  is written only on the server-side conversion-path events (`audit_continuation_created`,
+  `audit_continuation_expired`, `audit_domain_save_started`, `audit_baseline_*`,
+  `audit_conversion_*`) so the anonymous half of the funnel can be joined to the authenticated half
+  (the post-sign-up events also carry `user_id`). It is **not** a visitor identifier: it cannot link
+  two journeys, derives from no IP/cookie/user agent, is not reversible to the continuation id (a
+  bearer capability that is never stored in an event), and is never a property. Page-view beacons
+  (`landing_viewed`, `result_viewed`, `pricing_viewed`, …) still carry no identifier at all.

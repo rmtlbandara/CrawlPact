@@ -155,3 +155,13 @@ export async function seedPublishedResearchPublication(page: Page): Promise<stri
   if (!slug) throw new Error("seed-research-publication returned no slug");
   return slug;
 }
+
+/**
+ * Pushes an audit continuation's expiry into the past (see
+ * `pages/api/test-only/expire-continuation.ts`) so a browser test can take the
+ * "abandoned sign-up, returned later" journey without waiting out the real
+ * 60-minute TTL. Needs no session — an anonymous visitor holds the link.
+ */
+export async function expireContinuation(page: Page, continuationId: string): Promise<void> {
+  await postTestOnly(page, "/api/test-only/expire-continuation", { continuationId });
+}

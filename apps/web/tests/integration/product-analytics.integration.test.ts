@@ -283,4 +283,59 @@ describe("product analytics snapshot (real D1)", () => {
     expect(snapshot.revenue.externalActiveSubscriptionsByPlan.pro).toBe(1);
     expect(snapshot.revenue.externalEstimatedMrrUsdCents).toBeGreaterThan(0);
   });
+
+  it("counts a domain as monitored only if the scheduled sweep can actually scan it (active state and a real frequency)", async () => {
+    const now = new Date().toISOString();
+    await db.insert(schema.users).values({
+      id: "usr_mon_truth",
+      displayName: "Monitoring Truth",
+      status: "active",
+      planId: "free",
+      isAdmin: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const base = {
+      ownerUserId: "usr_mon_truth",
+      preset: "maximum_ai_visibility" as const,
+      consecutiveFailureCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const before = await getProductAnalyticsSnapshot(db, 30);
+    await db.insert(schema.domains).values([
+      // The legacy shape the free plan used to produce: "active" but never scannable.
+      {
+        ...base,
+        id: "dom_mon_none",
+        displayName: "none.example",
+        canonicalOrigin: "https://none.example",
+        originalInput: "none.example",
+        monitoringState: "active",
+        monitoringFrequency: "none",
+      },
+      {
+        ...base,
+        id: "dom_mon_paused",
+        displayName: "paused.example",
+        canonicalOrigin: "https://paused.example",
+        originalInput: "paused.example",
+        monitoringState: "paused",
+        monitoringFrequency: "weekly",
+      },
+      {
+        ...base,
+        id: "dom_mon_real",
+        displayName: "real.example",
+        canonicalOrigin: "https://real.example",
+        originalInput: "real.example",
+        monitoringState: "active",
+        monitoringFrequency: "weekly",
+      },
+    ]);
+    const after = await getProductAnalyticsSnapshot(db, 30);
+    expect(after.executiveSummary.monitoredDomains - before.executiveSummary.monitoredDomains).toBe(
+      1,
+    );
+  });
 });
