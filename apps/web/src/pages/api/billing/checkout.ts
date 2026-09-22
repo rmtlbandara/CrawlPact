@@ -42,8 +42,9 @@ const checkoutRequestSchema = z.object({
  * canonical billing state the page uses (`subscription-state.ts`) and refuses server-side — a
  * customer already on an active/trialing/past_due subscription (cancel-at-period-end or not) must
  * use plan-change instead, and a customer whose billing state is genuinely ambiguous (more than
- * one simultaneously "active" row — a data anomaly, not something to guess through) is refused
- * outright rather than handed a fresh Paddle price that would create yet another one.
+ * one simultaneously "active" row) or incomplete (one active-like row missing data we'd need to
+ * trust it — never assumed stale just because it's incomplete) is refused outright rather than
+ * handed a fresh Paddle price that would create yet another subscription.
  */
 export const POST: APIRoute = async ({ request }) => {
   const requestId = crypto.randomUUID();
@@ -62,10 +63,13 @@ export const POST: APIRoute = async ({ request }) => {
         "You already have an active subscription. Manage or change your plan from the billing page instead.",
       );
     }
-    if (billingState.kind === "ambiguous") {
+    // "incomplete" (a lone active-like row missing data we'd need to trust it) is refused exactly
+    // like "ambiguous" — local incompleteness is never treated as proof there's no live
+    // subscription behind it (see subscription-state.ts's docstring for the corrected reasoning).
+    if (billingState.kind === "ambiguous" || billingState.kind === "incomplete") {
       throw new ApiError(
         "BILLING_STATE_AMBIGUOUS",
-        "Your billing account has more than one active subscription on record. Contact support before subscribing again.",
+        "Your billing account needs attention before you can subscribe. Contact support.",
       );
     }
 

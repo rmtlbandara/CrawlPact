@@ -43,10 +43,11 @@ export type ActiveSubscriptionContext = {
 /**
  * "none" — the caller has no current paid subscription (never subscribed, or only
  * cancelled/expired rows) — the ordinary new-purchase checkout is the right path, not this one.
- * "ambiguous" — the billing customer has more than one simultaneously active/trialing/past_due
- * subscription row (a data anomaly — see `subscription-state.ts`) — this is never resolved by
- * guessing which one to act on; the caller must refuse and say so explicitly.
- * "found" — exactly one real subscription, safe to change.
+ * "ambiguous" — either the billing customer has more than one simultaneously active/trialing/
+ * past_due subscription row, or its one active-like row is missing data needed to trust it (both
+ * are data anomalies — see `subscription-state.ts`) — never resolved by guessing which one, or
+ * whether, to act on; the caller must refuse and say so explicitly.
+ * "found" — exactly one real, well-formed subscription, safe to change.
  */
 export type ActiveSubscriptionLookup =
   { kind: "none" } | { kind: "ambiguous" } | { kind: "found"; context: ActiveSubscriptionContext };
@@ -61,7 +62,10 @@ export async function getActiveSubscriptionContext(
 ): Promise<ActiveSubscriptionLookup> {
   const state = await resolveCanonicalBillingStateForUser(db, userId);
   if (state.kind === "no_subscription") return { kind: "none" };
-  if (state.kind === "ambiguous") return { kind: "ambiguous" };
+  // "incomplete" refuses identically to "ambiguous" here — a lone active-like row missing the
+  // data a plan-change needs to act on (target price comparison, direction) is exactly as unsafe
+  // to proceed against as a genuine multi-row conflict; see subscription-state.ts's docstring.
+  if (state.kind === "ambiguous" || state.kind === "incomplete") return { kind: "ambiguous" };
 
   const subscription = state.subscription;
   return {

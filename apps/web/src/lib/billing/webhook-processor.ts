@@ -2,6 +2,7 @@ import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { resolvePriceToPlan } from "./plan-catalog";
+import { resolveCanonicalBillingState } from "./subscription-state";
 import { trackEvent } from "../analytics";
 import { reconcileMonitoringForPlanChange } from "../domains";
 import { getPlan } from "../plan";
@@ -139,30 +140,64 @@ async function findOrCreateBillingCustomer(
   return winner?.id ?? null;
 }
 
-async function applyPlanFromStatus(
+/**
+ * Corrected on review (Phase 3, same day as `subscription-state.ts`): this used to set
+ * `users.plan_id` directly from the single subscription event just applied — `active`/`trialing`
+ * → that event's own resolved plan, `past_due` → untouched (grace period), anything else → `free`.
+ * That is only safe when the account has exactly one subscription row, ever. The owner's own
+ * account does not: cancelling one of the two duplicate Paddle subscriptions would fire a
+ * `subscription.canceled` webhook for *that one row*, and the old logic would have set the whole
+ * account to Free — including reconciling every monitored domain down to the Free (no monitoring)
+ * cadence — even though the account's other Agency subscription is still genuinely active. This
+ * now re-derives entitlement from the same canonical aggregate state everything else uses
+ * (`resolveCanonicalBillingState`), computed fresh *after* the row update/insert above, never from
+ * the one event in isolation.
+ */
+async function reconcileEntitlementFromAggregateState(
   db: Database,
   userId: string,
-  status: (typeof schema.subscriptions.$inferSelect)["status"],
-  planId: string,
+  billingCustomerId: string,
+  now: string,
 ): Promise<void> {
-  const now = new Date().toISOString();
-  if (status === "active" || status === "trialing") {
-    await db
-      .update(schema.users)
-      .set({ planId, updatedAt: now })
-      .where(eq(schema.users.id, userId));
-    await reconcileMonitoringAndTrack(db, userId, planId, now);
-  } else if (status === "past_due") {
-    // Grace period: a payment retry in progress does not revoke access —
-    // deliberately leave the user's current plan untouched.
+  const state = await resolveCanonicalBillingState(db, billingCustomerId);
+
+  let targetPlanId: string;
+  if (state.kind === "single") {
+    // Covers active, trialing, and past_due alike — a past_due row is still the account's one
+    // real subscription, so this naturally preserves entitlement through a payment retry (the old
+    // grace-period special case) without needing one: there's nothing to change it to.
+    targetPlanId = state.subscription.planId;
+  } else if (state.kind === "no_subscription") {
+    targetPlanId = "free";
   } else {
-    // cancelled / expired / paused: no active entitlement.
-    await db
-      .update(schema.users)
-      .set({ planId: "free", updatedAt: now })
-      .where(eq(schema.users.id, userId));
-    await reconcileMonitoringAndTrack(db, userId, "free", now);
+    // ambiguous or incomplete: never guess an entitlement change from a partial or conflicting
+    // local billing state — preserve whatever the account currently has. `findProblematicBillingAccounts`
+    // (subscription-state.ts), swept by `evaluateOperationalAlerts`, surfaces this as a
+    // deduplicated admin alert instead of silently downgrading or upgrading anyone.
+    console.error(
+      "Billing state is ambiguous/incomplete after applying a webhook event — entitlement left unchanged",
+      {
+        userId,
+        billingCustomerId,
+        kind: state.kind,
+        candidateCount: state.kind === "ambiguous" ? state.candidates.length : 1,
+      },
+    );
+    return;
   }
+
+  const [currentUser] = await db
+    .select({ planId: schema.users.planId })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId))
+    .limit(1);
+  if (!currentUser || currentUser.planId === targetPlanId) return;
+
+  await db
+    .update(schema.users)
+    .set({ planId: targetPlanId, updatedAt: now })
+    .where(eq(schema.users.id, userId));
+  await reconcileMonitoringAndTrack(db, userId, targetPlanId, now);
 }
 
 /**
@@ -331,7 +366,12 @@ async function handleSubscriptionEvent(
   // local user left to update, but the subscription/transaction rows above
   // are still recorded correctly either way.
   if (billingCustomer.userId) {
-    await applyPlanFromStatus(db, billingCustomer.userId, localStatus, resolvedPlanId);
+    await reconcileEntitlementFromAggregateState(
+      db,
+      billingCustomer.userId,
+      billingCustomerId,
+      now,
+    );
 
     const wasActive = existingSub?.status === "active" || existingSub?.status === "trialing";
     const isNowActive = localStatus === "active" || localStatus === "trialing";

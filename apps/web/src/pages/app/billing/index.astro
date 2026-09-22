@@ -35,7 +35,11 @@ const [billingCustomer] = await db
 const billingState = billingCustomer
   ? await resolveCanonicalBillingState(db, billingCustomer.id)
   : ({ kind: "no_subscription" } as const);
-const isAmbiguousBillingState = billingState.kind === "ambiguous";
+// "incomplete" (a lone active-like row missing data needed to trust it) gets the identical
+// "needs attention" treatment as "ambiguous" here — see subscription-state.ts's docstring for why
+// local incompleteness is never assumed to mean there's no live subscription behind it.
+const isAmbiguousBillingState =
+  billingState.kind === "ambiguous" || billingState.kind === "incomplete";
 const subscription = billingState.kind === "single" ? billingState.subscription : undefined;
 
 const PLAN_LABELS: Record<string, string> = {

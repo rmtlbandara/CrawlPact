@@ -213,7 +213,21 @@ describe("New-checkout eligibility guard (real D1)", () => {
     if (!body.ok) expect(body.error.code).toBe("BILLING_STATE_AMBIGUOUS");
   });
 
-  it("a stale malformed row never masks a valid active row — checkout is still blocked, not silently allowed", async () => {
+  it.each(["active", "trialing", "past_due"] as const)(
+    "blocks checkout for a lone malformed %s row (missing billing_interval) — incompleteness is never treated as no subscription",
+    async (status) => {
+      const { userId, cookie } = await signUpTestUser(`Guard Incomplete ${status}`);
+      const bc = await seedBillingCustomer(userId);
+      await seedSubscription(bc, { status, billingInterval: null, paddlePriceId: null });
+
+      const response = await postCheckout(cookie);
+      expect(response.status).toBe(409);
+      const body = await readJson<never>(response);
+      if (!body.ok) expect(body.error.code).toBe("BILLING_STATE_AMBIGUOUS");
+    },
+  );
+
+  it("a stale malformed row next to a valid active row still fails closed — never silently allowed and never silently ignored beside the valid one", async () => {
     const { userId, cookie } = await signUpTestUser("Guard Malformed Plus Valid");
     const bc = await seedBillingCustomer(userId);
     // The exact shape found live: an old row missing billingInterval/paddlePriceId.
@@ -228,7 +242,7 @@ describe("New-checkout eligibility guard (real D1)", () => {
     const response = await postCheckout(cookie);
     expect(response.status).toBe(409);
     const body = await readJson<never>(response);
-    if (!body.ok) expect(body.error.code).toBe("SUBSCRIPTION_ALREADY_ACTIVE");
+    if (!body.ok) expect(body.error.code).toBe("BILLING_STATE_AMBIGUOUS");
   });
 
   it("row insertion order never changes the outcome — the malformed row first vs. last gives the same result", async () => {

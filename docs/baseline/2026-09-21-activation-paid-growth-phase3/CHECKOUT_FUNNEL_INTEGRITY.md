@@ -430,3 +430,79 @@ Not yet deployed. This is a separate, focused PR per the instruction to report f
 merge/deploy. The free-tier checkout-lifecycle validation §9 was still working toward is paused
 until this ships and is validated in Production, per the explicit instruction not to resume it
 until then.
+
+## 11. Two merge-blocking corrections found on review of §10 (same day)
+
+Before merge, review of the §10 fix found two further ways it was still unsafe, both now fixed on
+the same PR (`fix/billing-canonical-subscription-state`) before any of it reached Production.
+
+### 11.1 A lone active-but-malformed row was wrongly treated as "no subscription"
+
+The first version of `classifyCanonicalBillingState` filtered out a row missing `billing_interval`
+_before_ counting candidates. That meant a lone `active` row with incomplete local metadata
+classified as `no_subscription` — which would have let a brand-new checkout through even though
+Paddle might still consider that row a live, billing subscription. Symmetrically, a malformed
+`active` row next to one well-formed `active` row classified as `single` (the malformed one simply
+"lost" and was ignored) — safe for the specific historical case this document already found, but
+unsafe as a general rule: **nothing about local incompleteness is evidence that a row is stale**.
+
+Corrected: whether a row counts toward "this account has a subscription at all" is now decided by
+`status` alone (`active`/`trialing`/`past_due`), independent of how complete its data is.
+Completeness only decides whether an already-established single row is safe to _act on_. A new
+third state, `incomplete`, covers "exactly one active-like row, but not enough data to trust it" —
+treated identically to `ambiguous` by every caller (checkout guard, plan-change, the billing page):
+refused, never silently allowed and never silently ignored. See `subscription-state.ts`'s docstring
+for the corrected reasoning in full, and its test suite for the exact before/after cases (a lone
+malformed row: `no_subscription` → `incomplete`; a malformed row beside a valid one: `single` →
+`ambiguous`).
+
+### 11.2 Webhook entitlement reconciliation used one event in isolation, not aggregate state
+
+More seriously: `applyPlanFromStatus` (webhook-processor.ts) set `users.plan_id` from the _single_
+subscription event just applied — a cancellation for one row unconditionally set the whole account
+to Free. That is only safe when an account has exactly one subscription row, ever. It does not:
+**cancelling either one of the owner's own two duplicate Agency subscriptions in Paddle would have
+downgraded the account to Free and reconciled every monitored domain down to the Free (no
+monitoring) cadence, while the other Agency subscription remained genuinely active.** This would
+have broken the moment the owner did the manual Paddle cleanup this whole document has been
+deferring to them.
+
+Corrected: entitlement is now derived from `resolveCanonicalBillingState`, recomputed fresh
+_after_ the triggering event's own row update/insert, never from that one event in isolation
+(`reconcileEntitlementFromAggregateState`). Required behavior, all now enforced and tested:
+
+- Exactly one valid active/trialing/past_due subscription → entitlement follows it. A past_due row
+  no longer needs its own special-cased no-op branch — it falls out of the same rule naturally
+  (there is nothing else to change it to).
+- No active/trialing/past_due subscription remains → reverts to Free (and domains are reconciled
+  accordingly — the existing PR #224 mechanism, unchanged).
+- Multiple live candidates, or one candidate missing data → **never** arbitrarily downgrade or
+  upgrade; entitlement is left exactly as it was, and the condition is logged
+  (`console.error` at the point it's detected) and surfaced as a real, deduplicated operational
+  alert (`billing.ambiguous_subscription_state`, `admin/operational-alerts.ts`, computed from a new
+  `findProblematicBillingAccounts` sweep) rather than silently persisting.
+
+Proven against the exact cleanup sequence the owner will eventually run in Paddle
+(`webhook-aggregate-entitlement.integration.test.ts`, real D1, the real webhook route): two active
+subscriptions, cancel one → remaining plan retained; three active, cancel one → two remain,
+ambiguous, entitlement preserved; cancel the second duplicate → exactly one valid subscription
+remains → its plan takes over, including a real plan change and the domain monitoring cadence that
+follows it; cancel the final subscription → Free, monitoring paused; a lone past-due subscription
+preserves entitlement; an ambiguous state surfaces as a real alert candidate. **3 of 6 fail against
+the prior per-event logic** (verified by temporarily reverting to it) — the failures are exactly
+the three tests that involve more than one subscription row, which is exactly the class of case the
+old logic never handled correctly.
+
+### Updated validation
+
+`pnpm run format:check` / `lint` / `typecheck` / `db:validate` / `docs:validate` all pass. Full
+`unit` + `integration` + `security` suite: **1424/1424** (up from 1411 — 13 more: 4 corrected/added
+unit cases in `subscription-state.test.ts`, 3 more integration cases in
+`checkout-eligibility-guard.integration.test.ts`, and the new 6-test
+`webhook-aggregate-entitlement.integration.test.ts`). `pnpm run build` succeeds.
+
+### Status (updated)
+
+Still not deployed — same PR, same "report findings before merge/deploy" instruction. PR #226
+(docs-only, recording §9's Production validation) is superseded by this PR, which already contains
+that same commit; it will be closed once this PR is merged rather than merged separately.

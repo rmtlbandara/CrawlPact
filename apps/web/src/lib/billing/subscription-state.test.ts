@@ -57,7 +57,7 @@ describe("classifyCanonicalBillingState", () => {
     });
   });
 
-  it("classifies only cancelled/expired rows as no_subscription — a new checkout may be allowed", () => {
+  it("classifies only cancelled/expired/paused rows as no_subscription — a new checkout may be allowed", () => {
     const state = classifyCanonicalBillingState([
       row({ status: "cancelled" }),
       row({ status: "expired" }),
@@ -66,12 +66,32 @@ describe("classifyCanonicalBillingState", () => {
     expect(state).toEqual({ kind: "no_subscription" });
   });
 
-  it("classifies a malformed active row alone (missing billingInterval) as no_subscription, not single — it cannot be acted on either way", () => {
-    const malformed = row({ status: "active", billingInterval: null, paddlePriceId: null });
-    expect(classifyCanonicalBillingState([malformed])).toEqual({ kind: "no_subscription" });
+  it("a cancelled/expired row with incomplete data is still ignorable — status alone decides whether it counts at all", () => {
+    const state = classifyCanonicalBillingState([
+      row({ status: "cancelled", billingInterval: null, paddlePriceId: null }),
+      row({ status: "expired", billingInterval: null, paddlePriceId: null }),
+    ]);
+    expect(state).toEqual({ kind: "no_subscription" });
   });
 
-  it("a well-formed active row wins over a stale malformed row — the malformed row is never selected, regardless of insertion order", () => {
+  it("fails closed (incomplete), never no_subscription, for a lone active row missing billing_interval — local incompleteness is never proof there is no live subscription", () => {
+    const malformed = row({ status: "active", billingInterval: null, paddlePriceId: null });
+    expect(classifyCanonicalBillingState([malformed])).toEqual({
+      kind: "incomplete",
+      subscription: malformed,
+    });
+  });
+
+  it.each(["active", "trialing", "past_due"] as const)(
+    "a lone malformed %s row is incomplete, blocking new checkout and plan-change alike",
+    (status) => {
+      const malformed = row({ status, billingInterval: null, paddlePriceId: null });
+      const state = classifyCanonicalBillingState([malformed]);
+      expect(state.kind).toBe("incomplete");
+    },
+  );
+
+  it("a valid active row next to a malformed active row is ambiguous, not single — the malformed row is never silently ignored beside a valid one", () => {
     const malformed = row({
       status: "active",
       billingInterval: null,
@@ -84,15 +104,13 @@ describe("classifyCanonicalBillingState", () => {
       createdAt: new Date(2026, 5, 1).toISOString(),
     });
 
-    // Same two rows, both possible arrival/storage orders — the result must not depend on it.
-    expect(classifyCanonicalBillingState([malformed, valid])).toEqual({
-      kind: "single",
-      subscription: valid,
-    });
-    expect(classifyCanonicalBillingState([valid, malformed])).toEqual({
-      kind: "single",
-      subscription: valid,
-    });
+    // Same two rows, both possible arrival/storage orders — the result must not depend on it, and
+    // must fail closed either way (never resolve to "single: valid").
+    const stateA = classifyCanonicalBillingState([malformed, valid]);
+    const stateB = classifyCanonicalBillingState([valid, malformed]);
+    expect(stateA.kind).toBe("ambiguous");
+    expect(stateB.kind).toBe("ambiguous");
+    if (stateA.kind === "ambiguous") expect(stateA.candidates).toHaveLength(2);
   });
 
   it("two simultaneously well-formed active rows are genuinely ambiguous — never resolved by guessing", () => {
@@ -104,8 +122,6 @@ describe("classifyCanonicalBillingState", () => {
     const stateA = classifyCanonicalBillingState([first, second]);
     const stateB = classifyCanonicalBillingState([second, first]);
     expect(stateA).toEqual({ kind: "ambiguous", candidates: [first, second] });
-    // Order of the *candidates list* may reflect input order — that's fine, it's surfaced for a
-    // diagnostic, never used to silently pick one — but ambiguity itself must be detected either way.
     expect(stateB.kind).toBe("ambiguous");
     if (stateB.kind === "ambiguous") {
       expect(stateB.candidates).toHaveLength(2);
@@ -120,7 +136,7 @@ describe("classifyCanonicalBillingState", () => {
     expect(state.kind).toBe("ambiguous");
   });
 
-  it("three rows — one stale malformed, two simultaneously valid active — matches the exact Production shape and is ambiguous, not silently resolved to either", () => {
+  it("three rows — one malformed active, two simultaneously valid active — matches the exact Production shape: ambiguous, with all three counted as candidates", () => {
     const staleMalformed = row({
       status: "active",
       billingInterval: null,
@@ -133,15 +149,18 @@ describe("classifyCanonicalBillingState", () => {
     const state = classifyCanonicalBillingState([staleMalformed, validA, validB]);
     expect(state.kind).toBe("ambiguous");
     if (state.kind === "ambiguous") {
-      // The malformed row is excluded from the candidate set entirely — ambiguity is between the
-      // two genuinely well-formed rows only.
-      expect(state.candidates).toHaveLength(2);
-      expect(state.candidates).toEqual([validA, validB]);
+      // All three status-active-like rows are surfaced for the diagnostic — the malformed one is
+      // never quietly dropped from the picture just because it's incomplete.
+      expect(state.candidates).toHaveLength(3);
+      expect(state.candidates).toEqual([staleMalformed, validA, validB]);
     }
   });
 
-  it("a free-plan row is never treated as an active paid subscription even if its status is active", () => {
+  it("a free-plan row is never treated as an active paid subscription even if its status is active — but still fails closed as incomplete, not no_subscription, when it's the only row", () => {
     const freeRow = row({ status: "active", planId: "free", billingInterval: null });
-    expect(classifyCanonicalBillingState([freeRow])).toEqual({ kind: "no_subscription" });
+    expect(classifyCanonicalBillingState([freeRow])).toEqual({
+      kind: "incomplete",
+      subscription: freeRow,
+    });
   });
 });
