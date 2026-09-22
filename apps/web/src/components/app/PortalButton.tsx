@@ -22,6 +22,12 @@ export function PortalButton() {
       }
       track("customer_portal_opened");
       window.location.href = body.data.url;
+      // Phase 3 (Checkout & Paid Conversion Integrity, 2026-09-22): found the same missing-catch
+      // shape here as CheckoutButton had — a network failure or a non-JSON response (e.g. a lost
+      // session) threw past this function with no error shown and `busy` never clearing. Same
+      // fix as there: an explicit catch instead of a silent dead button.
+    } catch {
+      setError("The billing portal is unavailable right now. Please try again.");
     } finally {
       setBusy(false);
     }

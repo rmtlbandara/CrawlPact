@@ -1,7 +1,18 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { addVirtualAuthenticator } from "./helpers/webauthn";
 import { retryUntilSettled } from "./helpers/hydration";
 import { ensureRealPage } from "./helpers/navigation";
+
+/** Every new state this work adds must stay WCAG 2.2 AA clean (matches audit-conversion.spec.ts's
+ * own copy of this helper — kept file-local rather than shared, same as there). */
+async function expectNoAxeViolations(page: Page): Promise<void> {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+}
 
 /**
  * Phase 6 checkout continuity: a visitor's plan/interval choice on the public /pricing page
@@ -71,5 +82,11 @@ test.describe("Checkout continuity (pricing -> sign-up -> billing)", () => {
     await expect(page.getByRole("heading", { name: "Plans" })).toBeVisible();
     const yearlyToggle = page.getByRole("button", { name: "Yearly", exact: true });
     await expect(yearlyToggle).toHaveAttribute("aria-pressed", "true");
+
+    // Phase 3 (2026-09-22 correction): the plan itself — not just the interval — must survive
+    // the round trip too, or the visitor has to re-decide which plan they wanted a second time.
+    await expect(page.getByText("You started here")).toBeVisible();
+
+    await expectNoAxeViolations(page);
   });
 });

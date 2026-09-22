@@ -61,6 +61,11 @@ export const PRODUCT_EVENT_NAMES = [
   "billing_interval_selected",
   "plan_selected",
   "checkout_opened",
+  // Phase 3 (Checkout & Paid Conversion Integrity, 2026-09-22): Paddle's own checkout lifecycle
+  // (`initializePaddle`'s `eventCallback`), previously never observed. Diagnostics only — none of
+  // these ever grants an entitlement; see checkout-events.ts and CheckoutButton.tsx's docstrings.
+  "checkout_canceled",
+  "checkout_payment_completed",
   "checkout_failed",
   "plan_change_previewed",
   "plan_change_confirmed",

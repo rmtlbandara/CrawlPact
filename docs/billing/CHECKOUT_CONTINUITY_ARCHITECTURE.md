@@ -30,9 +30,19 @@ an amount, never anything Paddle-specific:
 
 /app/billing?plan=pro&interval=year
   → reads `interval` as `initialInterval` (UI toggle default only)
-  → BillingPlansSection client:load renders with that toggle pre-selected
+  → reads `plan` as `initialPlanId` (which card is outlined "You started here" — display only)
+  → BillingPlansSection client:load renders with that toggle pre-selected and that card outlined
   → the customer still explicitly clicks a plan card's CTA to actually check out
 ```
+
+**Corrected 2026-09-22** (Phase 3, Checkout & Paid Conversion Integrity): `plan` was validated and
+carried in the URL all along, but `/app/billing` only ever read `interval` from it — the plan
+itself was silently dropped, so a visitor who picked "Agency" on `/pricing` still had to re-decide
+which plan they wanted after signing up. That contradicted this document's own stated goal above
+("without carrying the choice through... have to re-select the same plan/interval a second time").
+Found live while reconstructing a checkout-abandonment case for
+docs/baseline/2026-09-21-activation-paid-growth-phase3/CHECKOUT_FUNNEL_INTEGRITY.md. `initialPlanId`
+is exactly as inert as `initialInterval` — see "Why this is safe" below, unchanged.
 
 ## Why this is safe
 
@@ -43,11 +53,12 @@ an amount, never anything Paddle-specific:
   interpolated into a URL.
 - The resulting `redirectTo` is still passed through the pre-existing (Phase 5)
   `isSafeRelativeRedirect()` before being trusted — defence in depth, not a new trust boundary.
-- `/app/billing`'s `initialInterval` is **UI-hint only** — it sets which toggle position renders
-  first, nothing more. It has no effect on what price is actually resolvable: every checkout and
-  plan-change action re-validates and re-resolves the real Paddle price server-side
-  (`resolveCheckoutPrice`/`resolveCheckoutPrice` via `plan-change.ts`) regardless of how the
-  visitor arrived at the page or what query parameters are present.
+- `/app/billing`'s `initialInterval` and `initialPlanId` are both **UI-hint only** — they set which
+  toggle position renders first and which card is outlined, nothing more. Neither has any effect
+  on what price is actually resolvable: every checkout and plan-change action re-validates and
+  re-resolves the real Paddle price server-side (`resolveCheckoutPrice`/`resolveCheckoutPrice` via
+  `plan-change.ts`) regardless of how the visitor arrived at the page or what query parameters are
+  present.
 - No mutation ever happens automatically on page load anywhere in this chain — the customer must
   still take an explicit CTA/button click at `/app/billing` to start a real checkout or plan
   change, exactly like the Phase 5 continuation-handoff flow's "one explicit click" rule.

@@ -25,6 +25,7 @@ export function BillingPlansSection({
   currentPlanId,
   currentInterval,
   initialInterval,
+  initialPlanId,
 }: {
   plans: { id: PaidPlanId; name: string; monthlyCents: number; yearlyCents: number }[];
   /** null when the account has no active/trialing/past_due paid subscription (Free). */
@@ -33,6 +34,10 @@ export function BillingPlansSection({
   /** Carried through from a `/pricing` CTA via sign-in (Phase 6 checkout continuity) — only
    * used as the toggle's starting position, never trusted for anything beyond that. */
   initialInterval?: "month" | "year";
+  /** Carried the same way (Phase 3, 2026-09-22 correction — see billing/index.astro) — purely
+   * visual (which card is outlined as "You started here"), never trusted for anything else; the
+   * customer still takes an explicit click to start a real checkout. */
+  initialPlanId?: PaidPlanId;
 }) {
   const [interval, setInterval] = useState<"month" | "year">(
     initialInterval ?? currentInterval ?? "year",
@@ -71,9 +76,24 @@ export function BillingPlansSection({
         {plans.map((plan) => {
           const isCurrent =
             hasActiveSubscription && plan.id === currentPlanId && interval === currentInterval;
+          // Not shown once the account already has a paid subscription — a plan carried through
+          // sign-up only ever applies to the free-account, first-checkout state it was chosen in.
+          const isCarriedFromSignup =
+            !hasActiveSubscription && initialPlanId !== undefined && plan.id === initialPlanId;
           const amountCents = interval === "month" ? plan.monthlyCents : plan.yearlyCents;
           return (
-            <div key={plan.id} className="rounded-card border border-neutral-200 bg-white p-5">
+            <div
+              key={plan.id}
+              className={
+                "rounded-card border bg-white p-5 " +
+                (isCarriedFromSignup
+                  ? "border-brand-600 ring-1 ring-brand-600"
+                  : "border-neutral-200")
+              }
+            >
+              {isCarriedFromSignup && (
+                <p className="mb-1 text-supporting font-medium text-brand-700">You started here</p>
+              )}
               <h3 className="text-card-heading text-neutral-950">{plan.name}</h3>
               <p className="mt-1 text-body text-neutral-700">
                 ${(amountCents / 100).toFixed(2)} / {interval === "month" ? "month" : "year"}
