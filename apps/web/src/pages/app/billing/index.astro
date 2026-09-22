@@ -52,9 +52,22 @@ const hasActiveSubscription =
 // Phase 6 checkout continuity: /pricing's CTAs carry `?plan=&interval=` through sign-in to here
 // (see sign-in.astro). Display/UI-hint only — never trusted for price resolution, which every
 // checkout/plan-change endpoint re-validates server-side regardless of this query param.
+//
+// Phase 3 (Checkout & Paid Conversion Integrity, 2026-09-22): `plan` was accepted in the URL (and
+// validated at /sign-in against the same allowlist) but silently dropped here — only `interval`
+// was ever read. docs/billing/CHECKOUT_CONTINUITY_ARCHITECTURE.md's own stated goal was to avoid
+// making a new subscriber "re-select the same plan/interval a second time"; the plan half of that
+// never actually happened. `initialPlanId` is exactly as inert as `initialInterval` below: it only
+// decides which plan card is visually highlighted, never anything price-related, and the customer
+// still takes an explicit click to start a real checkout.
 const requestedInterval = Astro.url.searchParams.get("interval");
 const initialInterval =
   requestedInterval === "month" || requestedInterval === "year" ? requestedInterval : undefined;
+const requestedPlan = Astro.url.searchParams.get("plan");
+const initialPlanId =
+  requestedPlan === "solo" || requestedPlan === "pro" || requestedPlan === "agency"
+    ? requestedPlan
+    : undefined;
 
 const env = getEnv();
 const catalog = await getPlanCatalog(db, env.PADDLE_ENVIRONMENT);
@@ -179,6 +192,7 @@ const paidPlans = catalog
           : null}
         currentInterval={hasActiveSubscription ? subscription!.billingInterval : null}
         initialInterval={initialInterval}
+        initialPlanId={initialPlanId}
       />
     </div>
   </section>

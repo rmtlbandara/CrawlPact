@@ -76,21 +76,25 @@ See `docs/analytics/PHASE_05_AUDIT_CONVERSION_EVENT_MODEL.md` for full detail.
 
 ## Billing (Phase 6)
 
-See `docs/billing/PHASE_06_BILLING_EVENT_MODEL.md` for full detail.
+See `docs/billing/PHASE_06_EXISTING_BILLING_BASELINE.md` and
+`docs/baseline/2026-09-21-activation-paid-growth-phase3/CHECKOUT_FUNNEL_INTEGRITY.md` for full
+detail (the latter corrected 2026-09-22).
 
-| Event                       | Trigger                                          | Purpose                              |
-| --------------------------- | ------------------------------------------------ | ------------------------------------ |
-| `pricing_viewed`            | Pricing page rendered                            | Conversion funnel                    |
-| `checkout_started`          | Checkout initiation begun                        | Conversion funnel                    |
-| `billing_interval_selected` | Monthly/annual toggle changed                    | Conversion funnel                    |
-| `plan_selected`             | A plan chosen on the pricing page                | Conversion funnel                    |
-| `checkout_opened`           | Paddle checkout overlay opened                   | Conversion funnel                    |
-| `checkout_failed`           | Checkout failed to open/complete                 | Conversion-loss diagnostic           |
-| `subscription_activated`    | A subscription became active (webhook-confirmed) | Conversion funnel / North Star input |
-| `plan_change_previewed`     | A plan/interval change preview requested         | Billing engagement                   |
-| `plan_change_confirmed`     | A plan/interval change confirmed                 | Billing engagement                   |
-| `plan_change_failed`        | A plan/interval change failed                    | Reliability diagnostic               |
-| `customer_portal_opened`    | Paddle customer portal opened                    | Billing engagement                   |
+| Event                        | Trigger                                                                                                                                                                                                                                                             | Purpose                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `pricing_viewed`             | Pricing page rendered                                                                                                                                                                                                                                               | Conversion funnel                    |
+| `checkout_started`           | Checkout initiation begun                                                                                                                                                                                                                                           | Conversion funnel                    |
+| `billing_interval_selected`  | Monthly/annual toggle changed                                                                                                                                                                                                                                       | Conversion funnel                    |
+| `plan_selected`              | A plan chosen on the pricing page                                                                                                                                                                                                                                   | Conversion funnel                    |
+| `checkout_opened`            | Paddle's own `checkout.loaded` confirms the overlay actually rendered — **corrected 2026-09-22**: previously fired before `Checkout.open()` was even called (an attempt, never proof anything rendered)                                                             | Conversion funnel                    |
+| `checkout_canceled`          | Paddle's `checkout.closed` fires without a prior `checkout.completed` — added 2026-09-22, real lifecycle evidence only, never inferred from a timeout                                                                                                               | Conversion-loss diagnostic           |
+| `checkout_payment_completed` | Paddle's own `checkout.completed` — client-side signal only; added 2026-09-22. **Diagnostic, never authorization**: entitlement is still only ever granted by a verified webhook (`subscription_activated` below); compare the two to spot a stalled/failed webhook | Conversion-loss diagnostic           |
+| `checkout_failed`            | Checkout failed to open/complete — `reason` distinguishes server-side rejection, Paddle init failure, an uncaught client exception, a Paddle checkout/payment error, or no lifecycle signal at all within 10s                                                       | Conversion-loss diagnostic           |
+| `subscription_activated`     | A subscription became active (webhook-confirmed)                                                                                                                                                                                                                    | Conversion funnel / North Star input |
+| `plan_change_previewed`      | A plan/interval change preview requested                                                                                                                                                                                                                            | Billing engagement                   |
+| `plan_change_confirmed`      | A plan/interval change confirmed                                                                                                                                                                                                                                    | Billing engagement                   |
+| `plan_change_failed`         | A plan/interval change failed                                                                                                                                                                                                                                       | Reliability diagnostic               |
+| `customer_portal_opened`     | Paddle customer portal opened                                                                                                                                                                                                                                       | Billing engagement                   |
 
 ## Content / SEO (Phase 7)
 
