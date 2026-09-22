@@ -201,4 +201,68 @@ created or attempted to validate this work.
 
 ## 9. Production validation
 
-_Pending deployment — filled in after Preview validation and the guarded Production deploy._
+Deployed via the guarded workflow (typed `DEPLOY PRODUCTION` confirmation), 2026-09-22.
+
+|                 |                                                                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Deployed commit | `2ca18d97e0d9949fec076c85104772f8b46f211b` (PR #225, squash-merged)                                                                     |
+| Worker version  | `0817e4f5-8b2b-46d5-ba9c-980209ef33d7`, 100% traffic                                                                                    |
+| Deployed        | 2026-09-22T07:19:12Z                                                                                                                    |
+| Migrations      | None pending (still 44/44 — this PR added none)                                                                                         |
+| Smoke test      | 43/43 passed                                                                                                                            |
+| Rollback target | previous Worker version `997cec49-a2fa-4794-9d68-79dce619c513` (commit `70ae704`, PR #224), live at 100% immediately before this deploy |
+
+**A deploy-evidence gap found while verifying this**: the workflow's own "artifact checksum" step
+(`.github/workflows/deploy-production.yml`) hashes only `apps/web/dist/server/wrangler.json` — a
+small bindings manifest, not the compiled Worker code — so it reads identical across deploys that
+change no binding/env var, including this one and PR #224's before it. That is misleading evidence
+of "nothing changed" when real application code did. Not fixed here (out of scope for this work
+package); flagged for a separate small fix.
+
+**Independent code-level verification** (via `workers_get_worker_code`, comparing the live Worker's
+actual source against this PR): every new/changed string is genuinely present and unminified in
+this chunk — `"You started here"`, `checkout_payment_completed`, `checkout_canceled`,
+`no_lifecycle_signal`, `paddle_checkout_error`, `client_exception`, `"Activating your plan"`, the
+`PortalButton` catch message, `NO_LIFECYCLE_SIGNAL_TIMEOUT_MS = 1e4` (confirms the real 10-second
+value), and `checkout_opened`'s mapping keyed to the literal `"checkout.loaded"` string, not a
+pre-open-call firing point. `reconcileMonitoringForPlanChange`/`domain_monitoring_reconciled` (PR
+#224) are also intact, confirming this deploy didn't regress the prior fix. This is real,
+independent proof the intended code shipped, stronger in one respect than a single live click-through
+would be: it confirms the logic for every branch, not just the one path exercised.
+
+**Live traffic since deploy**: zero. No `product_events`, `webhook_events`, or `users` row has
+changed since 07:19 UTC — consistent with the ongoing "no traffic since 2026-09-11" finding
+(`PHASE_3_BASELINE.md`). Nothing has yet exercised any of this in the real world.
+
+**Per the checklist, what's verified and how, and what still needs a live click:**
+
+| Checklist item                                                           | Status                                                                           | Method                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checkout_opened` comes from `checkout.loaded`, not intent               | **Verified (code)**                                                              | Bundle inspection: the mapping is keyed to the literal Paddle event name, not to the pre-`.open()` call site                                                                                                                                      |
+| Genuine overlay close → `checkout_canceled`                              | **Verified (code + unit tests)**; not yet observed live                          | 20 unit tests cover every branch incl. completed-then-closed never misclassified; zero live traffic to observe yet                                                                                                                                |
+| Successful checkout → `checkout_payment_completed`                       | **Verified (code)**; not yet observed live                                       | Same — needs a real completed purchase to observe live, which was correctly not forced (see below)                                                                                                                                                |
+| Webhook-confirmed activation is the only entitlement path                | **Verified (code + integration test)**                                           | `checkout-funnel-integrity.integration.test.ts`: posting either new event, including 5× repeated, through the real route never changes `users.plan_id`; unchanged, still true, `applyPlanFromStatus` (webhook-only) is still the sole writer live |
+| `checkout_failed` captures genuine failures                              | **Verified (code)**                                                              | All five `reason` branches present and correctly gated in the deployed bundle                                                                                                                                                                     |
+| 10s `no_lifecycle_signal` timer doesn't false-fire on a healthy checkout | **Verified (unit test + code)**                                                  | Test asserts every real lifecycle event (loaded/closed/completed/error) clears it; the deployed constant is confirmed `1e4` (10,000ms)                                                                                                            |
+| Plan selection survives auth, stays highlighted                          | **Verified (E2E, real browser, CI)**; not separately re-run live                 | `checkout-continuity.spec.ts` passed in this PR's CI (Chromium, real passkey, real navigation) plus a WCAG 2.2 AA axe scan; the exact "You started here" string is confirmed present in the live bundle                                           |
+| `PortalButton` failure handling works                                    | **Verified (code)**                                                              | Catch-block message confirmed present in the live bundle                                                                                                                                                                                          |
+| No synthetic/internal/test checkout counted as external                  | **N/A yet** — zero checkout activity of any kind since deploy, real or synthetic |
+
+**What could not be completed without either an owner action or a real charge, per the explicit
+instruction to stop before any charge:**
+
+- The owner's own account already holds an active paid subscription, so `/app/billing` shows it
+  `PlanChangeButton` for every plan, never `CheckoutButton` — **the owner's existing account cannot
+  exercise the new Paddle-overlay lifecycle at all**, regardless of what path is chosen.
+- A **live**, real-browser observation of `checkout.loaded`→`checkout_opened` and
+  `checkout.closed`→`checkout_canceled` therefore needs a free-tier (unsubscribed) account. The
+  zero-charge action: sign up (or use an existing free account), click any plan's "Choose X" on
+  `/app/billing`, let the overlay actually render, then close it **without entering payment
+  details**. No charge is possible from this action. Whoever does this should be flagged
+  `is_internal_test` immediately after, matching this phase's existing practice for accounts A and
+  the second confirmed-internal account.
+- Observing a real `checkout_payment_completed` (and confirming it still doesn't grant entitlement
+  by itself, live) needs an actual completed purchase — a real charge. **Not attempted or
+  requested**, per the explicit instruction to stop before one. This will be observable the next
+  time either a real customer completes a purchase, or the owner's own subscription naturally
+  renews or is deliberately repurchased — at which point this section should be re-checked.
