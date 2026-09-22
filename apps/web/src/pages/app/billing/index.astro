@@ -11,6 +11,7 @@ import { getPageSession } from "../../../lib/auth/page-session";
 import { getPlan } from "../../../lib/plan";
 import { countActiveDomains } from "../../../lib/domains";
 import { getPlanCatalog } from "../../../lib/billing/plan-catalog";
+import { resolveCanonicalBillingState } from "../../../lib/billing/subscription-state";
 
 const db = createDb(getEnv().DB);
 const result = await getPageSession(db, Astro.request);
@@ -26,15 +27,20 @@ const [billingCustomer] = await db
   .where(eq(schema.billingCustomers.userId, user.id))
   .limit(1);
 
-const subscription = billingCustomer
-  ? (
-      await db
-        .select()
-        .from(schema.subscriptions)
-        .where(eq(schema.subscriptions.billingCustomerId, billingCustomer.id))
-        .limit(1)
-    )[0]
-  : undefined;
+// Phase 3 (Checkout & Paid Conversion Integrity, 2026-09-22): this used to be its own unordered
+// `SELECT ... LIMIT 1` — see subscription-state.ts's docstring for exactly what that broke live.
+// This is now the same canonical resolution the new-checkout guard (POST /api/billing/checkout)
+// and plan-change (getActiveSubscriptionContext) use, so none of the three can disagree about
+// whether this account already has a paid subscription.
+const billingState = billingCustomer
+  ? await resolveCanonicalBillingState(db, billingCustomer.id)
+  : ({ kind: "no_subscription" } as const);
+// "incomplete" (a lone active-like row missing data needed to trust it) gets the identical
+// "needs attention" treatment as "ambiguous" here — see subscription-state.ts's docstring for why
+// local incompleteness is never assumed to mean there's no live subscription behind it.
+const isAmbiguousBillingState =
+  billingState.kind === "ambiguous" || billingState.kind === "incomplete";
+const subscription = billingState.kind === "single" ? billingState.subscription : undefined;
 
 const PLAN_LABELS: Record<string, string> = {
   free: "Free",
@@ -43,11 +49,9 @@ const PLAN_LABELS: Record<string, string> = {
   agency: "Agency",
 };
 
-const hasActiveSubscription =
-  subscription !== undefined &&
-  ["active", "trialing", "past_due"].includes(subscription.status) &&
-  subscription.billingInterval !== null &&
-  subscription.planId !== "free";
+// `subscription` is only ever set from the "single" (unambiguous, well-formed) canonical state
+// above, so this no longer needs to re-check status/billingInterval/planId itself.
+const hasActiveSubscription = subscription !== undefined;
 
 // Phase 6 checkout continuity: /pricing's CTAs carry `?plan=&interval=` through sign-in to here
 // (see sign-in.astro). Display/UI-hint only — never trusted for price resolution, which every
@@ -83,6 +87,22 @@ const paidPlans = catalog
 
 <AppLayout title="Billing" displayName={user.displayName}>
   <h1 class="text-h1 text-neutral-950">Billing</h1>
+
+  {
+    isAmbiguousBillingState && (
+      <div class="mt-6">
+        <Alert tone="error" title="Your billing account needs attention">
+          Our records show more than one active subscription for this account. To avoid an incorrect
+          charge or plan change, new checkouts and plan changes are turned off here until this is
+          resolved.{" "}
+          <a href="mailto:support@crawlpact.com" class="underline underline-offset-2">
+            Contact support
+          </a>{" "}
+          — your current plan and monitoring stay exactly as they are in the meantime.
+        </Alert>
+      </div>
+    )
+  }
 
   <div class="mt-6 rounded-card border border-neutral-200 bg-white p-5">
     <div class="flex flex-wrap items-center justify-between gap-4">
@@ -175,25 +195,34 @@ const paidPlans = catalog
 
   <section class="mt-8">
     <h2 class="text-h2 text-neutral-950">Plans</h2>
-    <p class="mt-2 text-body text-neutral-700">
-      All prices are in USD. Applicable taxes may be calculated during Paddle checkout.{" "}
-      {
-        billingCustomer
-          ? "You can cancel any time through the billing portal above."
-          : "Once subscribed, you can manage or cancel your plan any time from this page."
-      }
-    </p>
-    <div class="mt-4">
-      <BillingPlansSection
-        client:load
-        plans={paidPlans}
-        currentPlanId={hasActiveSubscription
-          ? (subscription!.planId as "solo" | "pro" | "agency")
-          : null}
-        currentInterval={hasActiveSubscription ? subscription!.billingInterval : null}
-        initialInterval={initialInterval}
-        initialPlanId={initialPlanId}
-      />
-    </div>
+    {
+      isAmbiguousBillingState ? (
+        <p class="mt-2 text-body text-neutral-700">
+          Plan changes and new checkouts are unavailable until the billing account issue above is
+          resolved.
+        </p>
+      ) : (
+        <>
+          <p class="mt-2 text-body text-neutral-700">
+            All prices are in USD. Applicable taxes may be calculated during Paddle checkout.{" "}
+            {billingCustomer
+              ? "You can cancel any time through the billing portal above."
+              : "Once subscribed, you can manage or cancel your plan any time from this page."}
+          </p>
+          <div class="mt-4">
+            <BillingPlansSection
+              client:load
+              plans={paidPlans}
+              currentPlanId={
+                hasActiveSubscription ? (subscription!.planId as "solo" | "pro" | "agency") : null
+              }
+              currentInterval={hasActiveSubscription ? subscription!.billingInterval : null}
+              initialInterval={initialInterval}
+              initialPlanId={initialPlanId}
+            />
+          </div>
+        </>
+      )
+    }
   </section>
 </AppLayout>

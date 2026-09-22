@@ -45,11 +45,17 @@ export const POST: APIRoute = async ({ request }) => {
       });
     }
 
-    const context = await getActiveSubscriptionContext(db, user.id);
-    if (!context) {
+    const lookup = await getActiveSubscriptionContext(db, user.id);
+    if (lookup.kind === "none") {
       throw new ApiError(
         "VALIDATION_FAILED",
         "You don't have an active paid subscription to change. Use the plan cards below to subscribe.",
+      );
+    }
+    if (lookup.kind === "ambiguous") {
+      throw new ApiError(
+        "BILLING_STATE_AMBIGUOUS",
+        "Your billing account has more than one active subscription on record. Contact support before changing your plan.",
       );
     }
 
@@ -57,7 +63,7 @@ export const POST: APIRoute = async ({ request }) => {
     const preview = await previewPlanChange(
       db,
       { PADDLE_API_KEY: env.PADDLE_API_KEY, PADDLE_ENVIRONMENT: env.PADDLE_ENVIRONMENT },
-      context,
+      lookup.context,
       parsed.data.planId,
       parsed.data.interval,
     );
@@ -68,7 +74,7 @@ export const POST: APIRoute = async ({ request }) => {
     await trackEvent(db, "plan_change_previewed", {
       userId: user.id,
       properties: {
-        fromPlan: context.currentPlanId,
+        fromPlan: lookup.context.currentPlanId,
         toPlan: parsed.data.planId,
         direction: preview.direction,
       },

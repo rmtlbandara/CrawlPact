@@ -8,12 +8,15 @@ import {
   getRecentWebhookFailureCount,
 } from "./health";
 import { getOperationalCapacitySnapshot } from "./capacity";
+import { findProblematicBillingAccounts } from "../billing/subscription-state";
 
 /**
  * First-party, deduplicated internal operational alerting (Phase 14 §26/
  * §32-34). Derives every candidate from signals that already exist —
  * `detectSchedulerAnomalies` (Phase 10/11), `getComponentHealth` (webhook/
- * auth), `getOperationalCapacitySnapshot` (Phase 11 monitoring backlog) —
+ * auth), `getOperationalCapacitySnapshot` (Phase 11 monitoring backlog),
+ * `findProblematicBillingAccounts` (Phase 3, the same canonical billing-state
+ * classifier the checkout guard and billing page use) —
  * this module computes nothing new about the system, it only decides
  * whether a condition is worth a persistent, deduplicated alert row. See
  * docs/operations/OPERATIONAL_ALERT_MODEL.md.
@@ -43,14 +46,21 @@ export async function computeAlertCandidates(
 ): Promise<AlertCandidate[]> {
   const candidates: AlertCandidate[] = [];
 
-  const [anomalies, componentHealth, capacity, webhookFailureCount, authFailureCount] =
-    await Promise.all([
-      detectSchedulerAnomalies(db),
-      getComponentHealth(db),
-      getOperationalCapacitySnapshot(db, rawDb, agencyLogos).catch(() => null),
-      getRecentWebhookFailureCount(db),
-      getRecentAuthFailureCount(db),
-    ]);
+  const [
+    anomalies,
+    componentHealth,
+    capacity,
+    webhookFailureCount,
+    authFailureCount,
+    problematicBillingAccounts,
+  ] = await Promise.all([
+    detectSchedulerAnomalies(db),
+    getComponentHealth(db),
+    getOperationalCapacitySnapshot(db, rawDb, agencyLogos).catch(() => null),
+    getRecentWebhookFailureCount(db),
+    getRecentAuthFailureCount(db),
+    findProblematicBillingAccounts(db),
+  ]);
 
   for (const anomaly of anomalies) {
     const severity: AlertSeverity =
@@ -78,6 +88,30 @@ export async function computeAlertCandidates(
       severity: "critical",
       source: "security_events (auth_failure, last 1 hour)",
       detail: `${authFailureCount} authentication failure(s) in the last hour.`,
+    });
+  }
+
+  // Phase 3 (Checkout & Paid Conversion Integrity): a billing customer with more than one
+  // simultaneously active/trialing/past_due subscription row, or with its one such row missing
+  // data needed to trust it, is never resolved automatically — every caller that would otherwise
+  // guess (checkout, plan-change, entitlement reconciliation) refuses instead and this is how that
+  // refusal becomes visible to an admin rather than silently persisting. One alert per condition
+  // regardless of how many accounts are affected, same as every other alert here — the `detail`
+  // carries the count.
+  if (problematicBillingAccounts.length > 0) {
+    const ambiguousCount = problematicBillingAccounts.filter((a) => a.kind === "ambiguous").length;
+    const incompleteCount = problematicBillingAccounts.filter(
+      (a) => a.kind === "incomplete",
+    ).length;
+    candidates.push({
+      alertKey: "billing.ambiguous_subscription_state",
+      severity: "critical",
+      source: "subscriptions (canonical billing state)",
+      detail:
+        `${problematicBillingAccounts.length} billing customer(s) have an ambiguous or ` +
+        `incomplete subscription state (${ambiguousCount} ambiguous, ${incompleteCount} ` +
+        `incomplete) — new checkout, plan-change and entitlement reconciliation are all refused ` +
+        `for these accounts until resolved. See /admin/subscriptions.`,
     });
   }
 

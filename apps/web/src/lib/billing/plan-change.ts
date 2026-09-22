@@ -4,6 +4,7 @@ import type { Database } from "@crawlpact/database";
 import type { PaidPlanId, BillingInterval, PaddleEnvironment } from "./plan-catalog";
 import { resolveCheckoutPrice } from "./plan-catalog";
 import { previewSubscriptionUpdate, updateSubscriptionItem } from "./paddle-api";
+import { resolveCanonicalBillingStateForUser } from "./subscription-state";
 
 /**
  * Upgrade/downgrade/billing-cycle-change policy (fixes RISK-017 — the old UI labelled every
@@ -39,35 +40,43 @@ export type ActiveSubscriptionContext = {
   currentPeriodEnd: string | null;
 };
 
-/** Loads the caller's own active/trialing/past_due paid subscription, or null if they don't have
- * one — every plan-change action requires an existing subscription to change (a Free user with
- * no subscription uses the ordinary new-purchase checkout instead, never this path). */
+/**
+ * "none" — the caller has no current paid subscription (never subscribed, or only
+ * cancelled/expired rows) — the ordinary new-purchase checkout is the right path, not this one.
+ * "ambiguous" — either the billing customer has more than one simultaneously active/trialing/
+ * past_due subscription row, or its one active-like row is missing data needed to trust it (both
+ * are data anomalies — see `subscription-state.ts`) — never resolved by guessing which one, or
+ * whether, to act on; the caller must refuse and say so explicitly.
+ * "found" — exactly one real, well-formed subscription, safe to change.
+ */
+export type ActiveSubscriptionLookup =
+  { kind: "none" } | { kind: "ambiguous" } | { kind: "found"; context: ActiveSubscriptionContext };
+
+/** Loads the caller's own canonical active/trialing/past_due paid subscription (see
+ * `resolveCanonicalBillingStateForUser` — the same definition the billing UI and new-checkout
+ * eligibility use, so none of the three can disagree about whether an account already has a paid
+ * subscription). Every plan-change action requires exactly one to act on. */
 export async function getActiveSubscriptionContext(
   db: Database,
   userId: string,
-): Promise<ActiveSubscriptionContext | null> {
-  const [billingCustomer] = await db
-    .select()
-    .from(schema.billingCustomers)
-    .where(eq(schema.billingCustomers.userId, userId))
-    .limit(1);
-  if (!billingCustomer) return null;
+): Promise<ActiveSubscriptionLookup> {
+  const state = await resolveCanonicalBillingStateForUser(db, userId);
+  if (state.kind === "no_subscription") return { kind: "none" };
+  // "incomplete" refuses identically to "ambiguous" here — a lone active-like row missing the
+  // data a plan-change needs to act on (target price comparison, direction) is exactly as unsafe
+  // to proceed against as a genuine multi-row conflict; see subscription-state.ts's docstring.
+  if (state.kind === "ambiguous" || state.kind === "incomplete") return { kind: "ambiguous" };
 
-  const [subscription] = await db
-    .select()
-    .from(schema.subscriptions)
-    .where(eq(schema.subscriptions.billingCustomerId, billingCustomer.id))
-    .limit(1);
-  if (!subscription) return null;
-  if (!["active", "trialing", "past_due"].includes(subscription.status)) return null;
-  if (!subscription.billingInterval || subscription.planId === "free") return null;
-
+  const subscription = state.subscription;
   return {
-    subscriptionRowId: subscription.id,
-    paddleSubscriptionId: subscription.paddleSubscriptionId,
-    currentPlanId: subscription.planId as PaidPlanId,
-    currentInterval: subscription.billingInterval,
-    currentPeriodEnd: subscription.currentPeriodEnd,
+    kind: "found",
+    context: {
+      subscriptionRowId: subscription.id,
+      paddleSubscriptionId: subscription.paddleSubscriptionId,
+      currentPlanId: subscription.planId as PaidPlanId,
+      currentInterval: subscription.billingInterval!,
+      currentPeriodEnd: subscription.currentPeriodEnd,
+    },
   };
 }
 
