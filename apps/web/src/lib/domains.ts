@@ -330,6 +330,85 @@ export async function setDomainMonitoring(
   };
 }
 
+export type ReconcileMonitoringForPlanChangeResult = {
+  /** Active domains paused because the new plan has no scheduled monitoring at all. */
+  pausedCount: number;
+  /** Active domains kept active but moved onto the new plan's own frequency. */
+  frequencyChangedCount: number;
+};
+
+/**
+ * The counterpart to `setDomainMonitoring` for the *other* time a domain's entitlement can
+ * change: not a manual toggle, but the owner's plan itself changing underneath already-active
+ * domains. Found live (Phase 3, 2026-09-21): a domain's `monitoring_frequency` is stamped once
+ * (at creation, or whenever `setDomainMonitoring` last turned it on) and nothing re-derives it
+ * when the owner upgrades or downgrades — an Agency owner (entitled `weekly`) whose domains were
+ * created back on Solo (`monthly`) keeps being scanned monthly forever, same defect class as the
+ * free-plan domain that stayed unmonitored after upgrading (see `setDomainMonitoring`'s docstring).
+ *
+ * Only touches domains currently `active`: a `paused` domain has no operational effect either
+ * way, and `setDomainMonitoring` already re-derives its frequency fresh from whatever plan
+ * applies at the moment it's turned back on, so there is nothing stale to fix on it here.
+ *
+ * A downgrade to a plan with no monitoring at all (`none`) pauses rather than deletes or
+ * reassigns the domain — mirroring the manual pause path, so `monitoring_frequency` is
+ * deliberately left as-is (inert while paused) rather than overwritten with a value the account
+ * isn't entitled to schedule against.
+ *
+ * Called only from the billing webhook handler, the sole place `users.plan_id` itself changes
+ * (see apps/web/src/pages/api/billing/AGENTS.md) — never from a client-facing route, so this can
+ * never be triggered by an unverified request.
+ */
+export async function reconcileMonitoringForPlanChange(
+  db: Database,
+  userId: string,
+  newPlanFrequency: MonitoringFrequency,
+  now: Date = new Date(),
+): Promise<ReconcileMonitoringForPlanChangeResult> {
+  const activeDomains = await db
+    .select()
+    .from(schema.domains)
+    .where(
+      and(
+        eq(schema.domains.ownerUserId, userId),
+        eq(schema.domains.monitoringState, "active"),
+        isNull(schema.domains.deletedAt),
+      ),
+    );
+
+  let pausedCount = 0;
+  let frequencyChangedCount = 0;
+
+  for (const domain of activeDomains) {
+    if (newPlanFrequency === "none") {
+      await db
+        .update(schema.domains)
+        .set({ monitoringState: "paused", updatedAt: now.toISOString() })
+        .where(eq(schema.domains.id, domain.id));
+      pausedCount += 1;
+      continue;
+    }
+
+    if (domain.monitoringFrequency === newPlanFrequency) continue;
+
+    const nextScanAt = domain.lastScanId
+      ? computeNextScanAt(newPlanFrequency, domain.lastScanAt ? new Date(domain.lastScanAt) : now)
+      : null;
+
+    await db
+      .update(schema.domains)
+      .set({
+        monitoringFrequency: newPlanFrequency,
+        nextScanAt,
+        updatedAt: now.toISOString(),
+      })
+      .where(eq(schema.domains.id, domain.id));
+    frequencyChangedCount += 1;
+  }
+
+  return { pausedCount, frequencyChangedCount };
+}
+
 export async function softDeleteDomain(
   db: Database,
   userId: string,
