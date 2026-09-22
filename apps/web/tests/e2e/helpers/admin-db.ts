@@ -165,3 +165,23 @@ export async function seedPublishedResearchPublication(page: Page): Promise<stri
 export async function expireContinuation(page: Page, continuationId: string): Promise<void> {
   await postTestOnly(page, "/api/test-only/expire-continuation", { continuationId });
 }
+
+export type SeedSubscriptionSpec = {
+  status: "active" | "trialing" | "past_due" | "paused" | "cancelled" | "expired";
+  planId?: "free" | "solo" | "pro" | "agency";
+  billingInterval?: "month" | "year" | null;
+  cancelAtPeriodEnd?: boolean;
+};
+
+/**
+ * Seeds one or more `subscriptions` rows for the calling session (Phase 3, Checkout & Paid
+ * Conversion Integrity) — the only way to reproduce, in a real browser, the exact live shape that
+ * caused the production defect: more than one simultaneously "active" row for one billing
+ * customer. `set-plan.ts` only sets `users.plan_id`, never a real subscription row.
+ */
+export async function seedSubscriptions(
+  page: Page,
+  subscriptions: SeedSubscriptionSpec[],
+): Promise<void> {
+  await postTestOnly(page, "/api/test-only/seed-subscription", { subscriptions });
+}

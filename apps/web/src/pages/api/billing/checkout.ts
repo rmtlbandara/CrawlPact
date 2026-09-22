@@ -5,6 +5,7 @@ import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../../lib/env";
 import { requireSession } from "../../../lib/auth/require-session";
 import { resolveCheckoutPrice } from "../../../lib/billing/plan-catalog";
+import { resolveCanonicalBillingStateForUser } from "../../../lib/billing/subscription-state";
 import { trackEvent } from "../../../lib/analytics";
 import { jsonErrorResponse, jsonResponse } from "../../../lib/json-response";
 import { isPaddleBillingConfigured } from "../../../lib/admin/environment";
@@ -32,6 +33,17 @@ const checkoutRequestSchema = z.object({
  * `active_for_new_checkout` in the caller's own runtime environment — a
  * legacy price, an archived price, or a price from the wrong environment
  * can never be resolved here, regardless of what a client requests.
+ *
+ * Phase 3 (Checkout & Paid Conversion Integrity, 2026-09-22): found live that this endpoint never
+ * checked existing billing state at all — only the billing *page's* own (buggy, unordered
+ * `LIMIT 1`) rendering decided whether a customer saw `CheckoutButton` or `PlanChangeButton`. A UI
+ * decision is never a security/correctness boundary; the account could still open a *brand-new*
+ * subscription checkout here regardless of what the page showed. This now re-derives the same
+ * canonical billing state the page uses (`subscription-state.ts`) and refuses server-side — a
+ * customer already on an active/trialing/past_due subscription (cancel-at-period-end or not) must
+ * use plan-change instead, and a customer whose billing state is genuinely ambiguous (more than
+ * one simultaneously "active" row — a data anomaly, not something to guess through) is refused
+ * outright rather than handed a fresh Paddle price that would create yet another one.
  */
 export const POST: APIRoute = async ({ request }) => {
   const requestId = crypto.randomUUID();
@@ -41,6 +53,20 @@ export const POST: APIRoute = async ({ request }) => {
 
     if (!isPaddleBillingConfigured()) {
       throw new ApiError("SERVICE_UNAVAILABLE", "Billing is not available in this environment.");
+    }
+
+    const billingState = await resolveCanonicalBillingStateForUser(db, user.id);
+    if (billingState.kind === "single") {
+      throw new ApiError(
+        "SUBSCRIPTION_ALREADY_ACTIVE",
+        "You already have an active subscription. Manage or change your plan from the billing page instead.",
+      );
+    }
+    if (billingState.kind === "ambiguous") {
+      throw new ApiError(
+        "BILLING_STATE_AMBIGUOUS",
+        "Your billing account has more than one active subscription on record. Contact support before subscribing again.",
+      );
     }
 
     const body = await request.json().catch(() => {

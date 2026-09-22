@@ -266,3 +266,167 @@ instruction to stop before any charge:**
   requested**, per the explicit instruction to stop before one. This will be observable the next
   time either a real customer completes a purchase, or the owner's own subscription naturally
   renews or is deliberately repurchased — at which point this section should be re-checked.
+
+## 10. Second defect, found by the owner's own zero-charge test (2026-09-22): split-brain checkout eligibility
+
+The owner performed exactly the recommended action from §9 (their own account, since it was the
+only one available at the time): open a plan's checkout, close it without paying. That surfaced a
+**more severe defect than the one this document already covers.**
+
+### What happened live
+
+The owner's account rendered, on the same page, at the same time:
+
+- "Current plan: Agency", "active", "Subscription scheduled to cancel", 4/100 saved domains,
+  weekly monitoring — all correct.
+- A **"Choose Solo" / "Choose Pro" / "Choose Agency"** row of fresh `CheckoutButton`s — as if the
+  account had no subscription at all. Clicking "Choose Agency" opened a genuine new Paddle
+  Checkout for **Agency — Monthly — $39.00 due today**. The overlay was closed without entering
+  payment information.
+
+### Root cause
+
+The owner's billing customer has **three** subscription rows, all `status = 'active'`:
+
+| Row        | Plan   | Interval | Cancel at period end | Current period end | Created    |
+| ---------- | ------ | -------- | -------------------- | ------------------ | ---------- |
+| `36b2d1fc` | solo   | **NULL** | true                 | 2027-07-28         | 2026-07-28 |
+| `bd0c3863` | agency | month    | false                | 2026-10-05         | 2026-08-05 |
+| `0c6bd69e` | agency | month    | true                 | 2026-10-11         | 2026-09-11 |
+
+`/app/billing/index.astro` selected its one `subscription` variable with
+`SELECT ... FROM subscriptions WHERE billing_customer_id = ? LIMIT 1` — **no `ORDER BY`, no check
+for more than one row.** SQLite/D1 gives no ordering guarantee for that query; in practice it
+returned the oldest row, `36b2d1fc`. That row's `billingInterval` is `NULL` (it predates full
+Phase 6 webhook field population), so `hasActiveSubscription` (`billingInterval !== null` was one
+of its conditions) evaluated **false** — the page concluded the account had no subscription at
+all and rendered `CheckoutButton` for every plan, while the separate "Current plan: Agency" text
+(read from `users.plan_id`, unaffected by this) showed the true state one paragraph above. The
+top-of-page "active" / "Subscription scheduled to cancel" banner was _also_ describing
+`36b2d1fc` — the Solo row's own flags, coincidentally similar-looking, not the Agency
+subscription the page's own heading named.
+
+This is not "an arbitrary/stale row happened to be selected" as the only finding: **two of the
+three rows (`bd0c3863` and `0c6bd69e`) are simultaneously well-formed and `active` right now** —
+both Agency/monthly, both with a real Paddle subscription ID, both within their current billing
+period. That is a genuine data ambiguity, not just a missing `ORDER BY` — even a "pick the newest"
+or "pick the most recently updated" heuristic would still be guessing between two subscriptions
+Paddle itself may consider equally real, and does not resolve the third row's independent
+malformed-data problem. The owner's own two Paddle subscriptions still need manual cleanup in
+Paddle, unrelated to this and untouched by it, per the owner's explicit instruction.
+
+`getActiveSubscriptionContext` (`lib/billing/plan-change.ts`, used by plan-change preview/confirm/
+cancel-scheduled) had the identical unordered-`LIMIT 1` shape — so routing an affected account to
+"use plan-change instead" would **not** have worked either; it would have hit the same malformed
+row and refused with "you don't have an active paid subscription," an equally wrong answer.
+`POST /api/billing/checkout` checked no billing state at all — a UI bug was the only thing standing
+between a real completed purchase there and a **genuine fourth, duplicate subscription**.
+
+### Confirmed: no charge, no subscription, no entitlement change resulted
+
+Re-queried Production read-only after the owner's test:
+
+- Exactly one new `webhook_events` row since this document's deploy: `transaction.created`,
+  `status = ignored` (Paddle's own "draft, no customer attached" state for an opened-then-abandoned
+  checkout) — no `transaction.paid`, no `subscription.created`.
+- All three subscription rows: unchanged `updated_at`, unchanged `status`.
+- `users.plan_id` / `updated_at`: unchanged.
+- Zero new `transactions` rows.
+- The admin account is categorically excluded from every external/commercial metric already
+  (`NOT_INTERNAL = is_admin = false AND is_internal_test = false`, `lib/admin/product-analytics.ts`)
+  — no additional flagging was needed for this interaction to stay out of external paid-conversion
+  reporting.
+
+**This also directly validates two items §9 could previously only confirm structurally.** The real
+event sequence, preserved exactly as recorded, not altered or backfilled:
+
+| Event                          | Time (UTC)   | Gap        |
+| ------------------------------ | ------------ | ---------- |
+| `billing_interval_selected`    | 08:15:28.737 | —          |
+| `plan_selected` (agency/month) | 08:15:30.179 | +1.4s      |
+| `checkout_started` (server)    | 08:15:30.219 | +40ms      |
+| `checkout_opened`              | 08:15:32.473 | **+2.25s** |
+| `checkout_canceled`            | 08:16:03.090 | +30.6s     |
+
+The 2.25-second gap between `checkout_started` and `checkout_opened` is real overlay-render time —
+direct, live confirmation that `checkout_opened` now genuinely fires from Paddle's `checkout.loaded`
+(§4/§9's "verified in code" is now also verified live; the pre-fix version of this same click would
+have shown a sub-300ms gap, since it fired before `Checkout.open()` was even called — see §2/§3).
+`checkout_canceled` fired correctly ~31 seconds later, from a genuine `checkout.closed` with no
+prior `checkout.completed` — exactly the lifecycle-evidence rule in §4, now also confirmed live, not
+just in the 20 unit tests. No `checkout_failed` (`no_lifecycle_signal`) fired, confirming the 10-
+second safety net does not false-trigger on a real, working checkout.
+
+### Fix
+
+One authoritative helper, used everywhere billing eligibility is decided — `lib/billing/
+subscription-state.ts`:
+
+- A row counts as a real, actionable subscription only if `status ∈ {active, trialing, past_due}`
+  **and** `billing_interval IS NOT NULL` **and** `plan_id != 'free'`. `cancel_at_period_end` does
+  **not** disqualify a row — SRS billing semantics keep current entitlement active until the period
+  genuinely ends.
+- Zero such rows → `no_subscription` (a Free account, or only cancelled/expired/malformed rows).
+- Exactly one → `single` — the canonical row, safe to act on. A stale malformed row never masks a
+  real one, in either insertion order.
+- **Two or more → `ambiguous`. Never resolved by guessing** — every caller must refuse explicitly.
+
+Wired into every place that needs to agree:
+
+- **`/api/billing/checkout`**: new server-side guard, before any Paddle price is ever handed back.
+  `single` → `409 SUBSCRIPTION_ALREADY_ACTIVE` ("use plan-change instead"). `ambiguous` →
+  `409 BILLING_STATE_AMBIGUOUS` ("contact support"). This is the fix that actually closes the
+  duplicate-subscription risk — the billing page's own rendering was never a security boundary.
+- **`getActiveSubscriptionContext`** (plan-change preview/confirm/cancel-scheduled): now returns
+  `{ kind: "none" | "ambiguous" | "found" }` from the same helper; `ambiguous` gets its own correct
+  error instead of the misleading "you don't have a subscription."
+- **`/app/billing/index.astro`**: uses the same helper for both the top summary card and
+  `BillingPlansSection`'s props. An `ambiguous` result renders an explicit
+  "Your billing account needs attention" banner and **hides the entire Plans section** (no
+  checkout, no plan-change) rather than picking a row silently.
+
+New error codes: `SUBSCRIPTION_ALREADY_ACTIVE` (409), `BILLING_STATE_AMBIGUOUS` (409) — see
+`docs/api/ERROR_CATALOGUE.md`. `PortalButton`/`/api/billing/portal-session` needed no change — it
+delegates subscription display entirely to Paddle's own hosted portal and never reads a local
+`subscriptions` row itself.
+
+### Tests added (would have caught this exact defect)
+
+- **`subscription-state.test.ts`** (11 unit tests): no rows, single well-formed row (every
+  paid-active status), a row scheduled to cancel is still canonical, cancelled/expired-only rows,
+  a malformed row alone, a malformed row plus a valid row in both insertion orders (valid always
+  wins), two simultaneously active rows (ambiguous), an active+trialing pair (ambiguous), the exact
+  three-row Production shape (ambiguous, malformed row excluded from the candidate set), a
+  `free`-plan active row is never treated as paid.
+- **`checkout-eligibility-guard.integration.test.ts`** (10 integration tests, real D1, the real
+  `POST /api/billing/checkout` and `POST /api/billing/plan-change/preview` routes): Free account
+  with no billing customer allowed; fully-cancelled account allowed again; active/cancel-at-
+  period-end-active/trialing/past_due all blocked with `SUBSCRIPTION_ALREADY_ACTIVE`; two
+  simultaneously active rows blocked with the distinct `BILLING_STATE_AMBIGUOUS`; a malformed row
+  plus a valid row still blocks (valid wins, not silently allowed); the same scenario in both row
+  insertion orders gives the identical result; plan-change preview also returns the ambiguous
+  error, not the generic one. **7 of the 10 fail against pre-fix code** (verified by temporarily
+  disabling the guard and reverting) — the 3 that pass are the two "should allow" cases plus the
+  plan-change test, which the checkout-only revert doesn't touch.
+- **`billing-subscription-state.spec.ts`** (new E2E, Chromium, real passkey sign-up): an active
+  subscriber sees plan-change controls and never a `CheckoutButton`; a genuinely ambiguous account
+  (two simultaneously active rows, seeded via a new `POST /api/test-only/seed-subscription` route)
+  sees the diagnostic banner and no checkout or plan-change controls at all. Both include a WCAG
+  2.2 AA axe scan. **Not run locally** — this machine's dev server bound only to IPv6 `::1` while
+  Chromium's navigation attempted IPv4 `127.0.0.1` (a local networking quirk unrelated to this
+  code, confirmed by inspecting the running server's actual bind address; the same class of
+  environment issue as the port-4321 conflict in the previous work package) — relies on this PR's
+  own CI browser job (an isolated Linux runner) instead.
+
+### Validation
+
+`pnpm run format:check` / `lint` / `typecheck` / `db:validate` / `docs:validate` all pass. Full
+`unit` + `integration` + `security` suite: **1411/1411** (up from 1390 — the 21 new tests above).
+`pnpm run build` succeeds.
+
+### Status
+
+Not yet deployed. This is a separate, focused PR per the instruction to report findings before
+merge/deploy. The free-tier checkout-lifecycle validation §9 was still working toward is paused
+until this ships and is validated in Production, per the explicit instruction not to resume it
+until then.

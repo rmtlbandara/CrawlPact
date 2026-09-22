@@ -68,11 +68,13 @@ Every error response has the shape:
 
 ## Billing
 
-| Code                                | HTTP status | Meaning                                                                                           |
-| ----------------------------------- | ----------: | ------------------------------------------------------------------------------------------------- |
-| `BILLING_WEBHOOK_SIGNATURE_INVALID` |         400 | The Paddle webhook signature did not verify.                                                      |
-| `BILLING_WEBHOOK_REPLAYED`          |         200 | A previously processed webhook event ID was received again; acknowledged as a no-op (idempotent). |
-| `BILLING_SYNC_ERROR`                |         409 | Local entitlement state could not be reconciled with Paddle's reported state.                     |
+| Code                                | HTTP status | Meaning                                                                                                                                                                                                  |
+| ----------------------------------- | ----------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BILLING_WEBHOOK_SIGNATURE_INVALID` |         400 | The Paddle webhook signature did not verify.                                                                                                                                                             |
+| `BILLING_WEBHOOK_REPLAYED`          |         200 | A previously processed webhook event ID was received again; acknowledged as a no-op (idempotent).                                                                                                        |
+| `BILLING_SYNC_ERROR`                |         409 | Local entitlement state could not be reconciled with Paddle's reported state.                                                                                                                            |
+| `SUBSCRIPTION_ALREADY_ACTIVE`       |         409 | The account already has an active/trialing/past_due paid subscription; use plan-change instead of opening a new checkout.                                                                                |
+| `BILLING_STATE_AMBIGUOUS`           |         409 | More than one simultaneously active/trialing/past_due subscription row exists for this billing customer — a data anomaly requiring manual/admin attention, not something the app resolves automatically. |
 
 ## Report sharing
 

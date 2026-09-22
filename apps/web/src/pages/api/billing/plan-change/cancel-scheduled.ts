@@ -20,12 +20,18 @@ export const POST: APIRoute = async ({ request }) => {
     const db = createDb(getEnv().DB);
     const { user } = await requireSession(request, db);
 
-    const context = await getActiveSubscriptionContext(db, user.id);
-    if (!context) {
+    const lookup = await getActiveSubscriptionContext(db, user.id);
+    if (lookup.kind === "none") {
       throw new ApiError("VALIDATION_FAILED", "You don't have an active paid subscription.");
     }
+    if (lookup.kind === "ambiguous") {
+      throw new ApiError(
+        "BILLING_STATE_AMBIGUOUS",
+        "Your billing account has more than one active subscription on record. Contact support before changing your plan.",
+      );
+    }
 
-    await cancelScheduledPlanChange(db, context.subscriptionRowId);
+    await cancelScheduledPlanChange(db, lookup.context.subscriptionRowId);
     return jsonResponse(ok({ cancelled: true }, requestId), 200);
   } catch (error) {
     return jsonErrorResponse(error, requestId);
