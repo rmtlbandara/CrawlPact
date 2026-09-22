@@ -96,6 +96,11 @@ export const PRODUCT_EVENT_NAMES = [
   "domain_rescan_failed",
   "domain_monitoring_enabled",
   "domain_monitoring_disabled",
+  // Emitted only from the billing webhook handler (never client-triggered) when a plan change
+  // silently changes what an already-active domain's monitoring does — see
+  // `reconcileMonitoringForPlanChange` in apps/web/src/lib/domains.ts (Phase 3, 2026-09-22). No
+  // domain name or ID is ever sent as a property, only aggregate counts for the account.
+  "domain_monitoring_reconciled",
   "domain_share_started",
   "domain_report_printed",
   "domain_retention_info_viewed",

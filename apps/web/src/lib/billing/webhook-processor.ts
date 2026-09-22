@@ -3,6 +3,8 @@ import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { resolvePriceToPlan } from "./plan-catalog";
 import { trackEvent } from "../analytics";
+import { reconcileMonitoringForPlanChange } from "../domains";
+import { getPlan } from "../plan";
 
 /**
  * Applies Paddle Billing webhook events to local state (SRS §27, Part 2
@@ -149,6 +151,7 @@ async function applyPlanFromStatus(
       .update(schema.users)
       .set({ planId, updatedAt: now })
       .where(eq(schema.users.id, userId));
+    await reconcileMonitoringAndTrack(db, userId, planId, now);
   } else if (status === "past_due") {
     // Grace period: a payment retry in progress does not revoke access —
     // deliberately leave the user's current plan untouched.
@@ -158,7 +161,40 @@ async function applyPlanFromStatus(
       .update(schema.users)
       .set({ planId: "free", updatedAt: now })
       .where(eq(schema.users.id, userId));
+    await reconcileMonitoringAndTrack(db, userId, "free", now);
   }
+}
+
+/**
+ * Re-derives every already-active domain's monitoring cadence to match `planId`'s actual
+ * entitlement (see `reconcileMonitoringForPlanChange`'s docstring for why this is needed), and
+ * records it — silently changing what a customer's domains do on their behalf is exactly the
+ * kind of thing this phase's event-model reconciliation is meant to make observable — but only
+ * when something genuinely changed, matching the `changed`-gated pattern already used for the
+ * manual monitoring toggle in `apps/web/src/pages/api/domains/[domainId]/index.ts`.
+ */
+async function reconcileMonitoringAndTrack(
+  db: Database,
+  userId: string,
+  planId: string,
+  now: string,
+): Promise<void> {
+  const plan = await getPlan(db, planId);
+  const result = await reconcileMonitoringForPlanChange(
+    db,
+    userId,
+    plan.monitoringFrequency,
+    new Date(now),
+  );
+  if (result.pausedCount === 0 && result.frequencyChangedCount === 0) return;
+  await trackEvent(db, "domain_monitoring_reconciled", {
+    userId,
+    properties: {
+      planId,
+      pausedCount: result.pausedCount,
+      frequencyChangedCount: result.frequencyChangedCount,
+    },
+  });
 }
 
 async function handleSubscriptionEvent(

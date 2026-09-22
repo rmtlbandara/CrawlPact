@@ -176,3 +176,56 @@ catalog. **Nothing about pricing or checkout was changed.**
   up front; whether it should change is a pricing/packaging decision deliberately not made here.
 - Owner-side: cancel the two stale `active` Paddle subscriptions on the admin account; confirm whether
   accounts A–D are internal (each you confirm becomes `is_internal_test`).
+
+## 9. Production validation (2026-09-21)
+
+Shipped as `54f14a8` / PR #223. Migrations 44/44 (latest `0044_users_internal_test_classification.sql`,
+none in this release), Production Worker `ea9acfa0-0881-401c-b6f7-d9f915159094` at 100%,
+`pnpm run smoke:production` 43/43, Preview real-passkey validation 14/14 before deploy. Re-queried
+Production read-only (aggregates only, no row-level detail retained here):
+
+| Metric                                            | Value                                    |
+| ------------------------------------------------- | ---------------------------------------- |
+| Continuations issued / consumed since deploy      | 0 / 0                                    |
+| Conversion-path events since deploy               | 0                                        |
+| Accounts (internal / external)                    | 6 total — 2 internal, 4 external         |
+| External accounts that ever had a domain          | 0                                        |
+| External accounts reaching a valid baseline       | 0                                        |
+| External accounts reaching monitored-domain value | 0                                        |
+| Time from account creation to baseline            | one data point only (owner, ~31 minutes) |
+
+All zeros are expected: there has been no anonymous-audit traffic at all since 2026-09-11 (§8), so
+the fix has had no real visitor to exercise it. This is not evidence the fix works or doesn't —
+only that it hasn't been exercised yet. Re-check once audit traffic resumes.
+
+Owner confirmed 2026-09-22: account A (created 2026-07-30; `account_created → landing_viewed →
+checkout_started` with no browsing between — a direct-buy-attempt shape, not organic exploration)
+is internal/test and is now flagged `is_internal_test`. Accounts B–D remain externally-sourced by
+exclusion. This does not change the §9 table above (all counts there were already 0 for external
+accounts either way) but does change the external-account denominator elsewhere in this baseline
+from 4 to 3 going forward.
+
+## 10. Stale monitoring frequency on plan change (found and fixed, 2026-09-22)
+
+A second instance of the same defect class as §4's free→paid domain (created before this document's
+first version; see `reconcileMonitoringForPlanChange` in `apps/web/src/lib/domains.ts`): a domain's
+`monitoring_frequency` is stamped once — at creation, or whenever a user manually toggles monitoring
+on — and nothing re-derived it when the owner's **plan itself** changed. Found live: the owner's 4
+Production domains were all still stamped `monthly` (Solo's cadence, from 2026-07-29) despite the
+account having been on Agency (`weekly`) since 2026-08-05/2026-09-11. The domains were correctly
+`active`, so this was silent under-scanning, not a visible mislabel like §4's.
+
+**Fix:** the billing webhook handler — the only place `users.plan_id` changes
+(`apps/web/src/pages/api/billing/AGENTS.md`) — now re-derives every already-_active_ domain's
+frequency (and `next_scan_at`) against the new plan on every grant or revocation. A downgrade to a
+plan with no monitoring pauses the domain rather than leaving it active on an entitlement it no
+longer has, mirroring the manual pause path. A `paused` domain is left untouched either way, since
+`setDomainMonitoring` already re-derives its frequency fresh whenever it's turned back on. A new
+`domain_monitoring_reconciled` event (aggregate counts only, no domain identifier) records it —
+never fired for a no-op. Regression coverage: 6 integration tests in
+`monitoring-frequency-reconciliation.integration.test.ts` against a real D1 database and a real
+signed webhook delivery (upgrade re-derives frequency; no-baseline domain gets a null next-scan;
+downgrade-to-free pauses without touching the stale frequency field; a paused domain is left alone;
+an already-correct domain produces no write and no event; cross-account isolation). 3 of the 6 fail
+against pre-fix code, proving they catch the regression. Not yet re-validated against Production
+(pending deploy).
