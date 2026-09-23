@@ -501,8 +501,125 @@ unit cases in `subscription-state.test.ts`, 3 more integration cases in
 `checkout-eligibility-guard.integration.test.ts`, and the new 6-test
 `webhook-aggregate-entitlement.integration.test.ts`). `pnpm run build` succeeds.
 
-### Status (updated)
+### Status (updated 2026-09-23)
 
-Still not deployed — same PR, same "report findings before merge/deploy" instruction. PR #226
-(docs-only, recording §9's Production validation) is superseded by this PR, which already contains
-that same commit; it will be closed once this PR is merged rather than merged separately.
+Deployed. PR #227 merged as `755d573`, deployed to Production (Worker
+`700bb876-080c-4ba5-bcd9-3a10a3b32237`, migrations unchanged, smoke 43/43). PR #226 closed as
+superseded. The owner then cleaned up the duplicate Paddle subscriptions this section's fix was
+built for — cancelled the stale Solo subscription and one of the two duplicate Agency
+subscriptions, then removed a scheduled cancellation from the one that should have kept renewing —
+all verified read-only afterward at each step: no unintended downgrade, no monitoring
+reconciliation, the aggregate state correctly tracked `ambiguous → single` through the whole
+sequence, and the account is back to a single well-formed Agency subscription with plan-change
+controls restored and new checkout correctly blocked. See §12 for the live checkout-lifecycle
+validation this then unblocked.
+
+## 12. Live Production zero-charge checkout-lifecycle validation (2026-09-23)
+
+With §10/§11 deployed and the owner's own billing state cleaned up, the free-tier validation
+deferred since §9 was run for real: a genuine Paddle overlay, opened and closed, on an internal/
+test Free account, with no payment information ever entered.
+
+### Account and setup
+
+Identified from the most recently active session in Production (created today, still live — by
+far the most recent activity in the system) rather than from an identifier the owner supplied
+directly. This is the account labelled **Account C** in the funnel baseline. It had never
+subscribed (zero `billing_customers` rows), so no active-like subscription or billing ambiguity
+was possible going in. `is_internal_test` was `0`; set to `1` via the same direct mechanism used
+for Account A, confirmed with a `changes: 1` write result, before any checkout activity — so this
+interaction was excluded from external/customer conversion reporting (`NOT_INTERNAL` in
+`lib/admin/product-analytics.ts`) from the start, not after the fact.
+
+### Test performed
+
+Free account, Monthly billing, "Choose Solo" clicked, the Paddle overlay allowed to fully load, no
+email/payment/card details entered, left open 71+ seconds, closed with the overlay's own close
+control. No second attempt.
+
+### Exact event sequence observed
+
+| Event                                                                   | Time (UTC)        | Gap from previous |
+| ----------------------------------------------------------------------- | ----------------- | ----------------- |
+| `billing_interval_selected` ×3 (month→year→month, exploring the toggle) | 02:11:17–02:11:18 | —                 |
+| `plan_selected` (solo/month)                                            | 02:13:28.460      | —                 |
+| `checkout_started` (solo/month)                                         | 02:13:28.691      | +231ms            |
+| `checkout_opened` (solo/month)                                          | 02:13:30.567      | **+1.876s**       |
+| `checkout_canceled` (solo/month)                                        | 02:14:42.020      | **+71.453s**      |
+
+Exactly one of each core event — no duplicates. The **1.876s** gap between `checkout_started` and
+`checkout_opened` is real overlay-render time: direct confirmation, on a second independent live
+interaction, that `checkout_opened` fires from Paddle's genuine `checkout.loaded`, not before
+`Checkout.open()` is called. The **71.453s** gap to `checkout_canceled` matches the 71+ seconds the
+overlay was deliberately left open, and confirms it corresponds to a real `checkout.closed` — not
+an inferred timeout: 71 seconds is well past the 10-second `no_lifecycle_signal` window, and no
+`checkout_failed` fired at any point, proving that safety net does not false-trigger on a
+genuinely-still-open, healthy checkout.
+
+### No false failure, no side effect
+
+- **Zero** `checkout_failed` events — confirms the 10-second no-lifecycle-signal timer correctly
+  stayed silent throughout the 71-second-open overlay.
+- **Zero** `checkout_payment_completed` events — correct; no payment was ever made.
+- **Zero** `billing_customers` rows created for this account, before or after.
+- **Zero** Paddle transactions or subscriptions created.
+- `users.plan_id` unchanged: **`free`**.
+- No entitlement granted, no domain or monitoring state touched (this account has no domains).
+- **One** webhook event was received: `transaction.created`, `status: ignored`,
+  `received_at` 02:13:30.681Z — 114ms after `checkout_opened`, with both
+  `related_billing_customer_id` and `related_subscription_id` null. This is not a webhook "from the
+  cancellation" — Paddle has no server-side webhook for an overlay closed without a payment
+  attempt; `checkout.closed` is a client-side Paddle.js callback only. It is Paddle's normal
+  behavior the instant any overlay renders: a draft transaction is created with no customer
+  attached yet, exactly as already documented in §2 for the original 9-checkout-open account and
+  now confirmed a third time on a live, deliberate, controlled interaction. Correctly `ignored`
+  (`ignored_no_customer_yet`), never touching any local billing state.
+- `is_internal_test` confirmed still `1` afterward; this activity is excluded from external/
+  customer paid-conversion reporting by the same `NOT_INTERNAL` filter already verified in §12's
+  setup.
+
+### Payment completion
+
+**LIVE PAYMENT-COMPLETION OBSERVATION DEFERRED UNTIL A NATURAL REAL PURCHASE OR AN EXPLICITLY
+AUTHORIZED TEST PURCHASE.** `checkout_payment_completed` and the "successful checkout" pending-state
+message (`CheckoutButton.tsx`, "Payment received — activating your plan") remain verified only by
+the 20 unit tests (`checkout-events.test.ts`) and by code inspection of the deployed bundle (§9) —
+never by a real charge, deliberately.
+
+### Work package status
+
+With this observation, every item on the original checkout-integrity checklist has now been
+verified live except payment completion, which is deliberately deferred rather than forced:
+
+| Checklist item                                                     | Status                                                                                       |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `checkout_opened` from `checkout.loaded`                           | **Verified live**, twice independently (§10's owner test, this test)                         |
+| Genuine overlay close → `checkout_canceled`                        | **Verified live**                                                                            |
+| Successful checkout → `checkout_payment_completed`                 | Verified in code + unit tests; live observation deliberately deferred                        |
+| Webhook-confirmed activation is the only entitlement path          | **Verified live** (§10/§11's full Paddle cleanup sequence) and in integration tests          |
+| `checkout_failed` captures genuine failures                        | Verified in code; no real failure has occurred live to observe (a good sign, not a gap)      |
+| 10s `no_lifecycle_signal` doesn't false-fire on a healthy checkout | **Verified live** — a 71-second-open overlay produced no false failure                       |
+| Plan selection survives auth, stays highlighted                    | Verified via real-browser E2E + axe scan (§9)                                                |
+| `PortalButton` failure handling                                    | Verified in code                                                                             |
+| No synthetic/internal/test checkout counted as external            | **Verified live** — flagged `is_internal_test` before the test ran, confirmed excluded after |
+| Split-brain checkout eligibility (§10/§11)                         | **Verified live** through the owner's real multi-subscription cleanup sequence               |
+
+**The Checkout & Paid Conversion Integrity work package is complete** on this basis. The one
+remaining gap — a live `checkout_payment_completed` observation — is a deliberate, documented
+deferral, not an open defect, and will be observable naturally whenever a real purchase next
+occurs.
+
+### Remaining non-blocking observations
+
+- The webhook-events audit-trail anomaly noted in §11 (two related events for the same
+  near-simultaneous change both recording final status `ignored` instead of one showing
+  `processed`) was investigated no further than logged; it did not recur for the single-event
+  "remove scheduled change" action, and never affected the correctness of the underlying data in
+  either case. Worth a bounded look separately, not blocking.
+- The deploy workflow's "artifact checksum" step (§9) still hashes only a static bindings
+  manifest, not the actual code. Still not fixed; still recommended as a small separate follow-up.
+- Free accounts still cannot reach a monitored domain by plan design (`ACTIVATION_CONTINUITY.md`
+  §8) — a pricing/packaging decision, not something this work package changes.
+- Whether/how to reverse the two now-cancelled duplicate Paddle subscriptions' local rows (they
+  correctly remain `cancelled` — this is not a suggestion to touch them) is not a live issue; noted
+  only for completeness.
