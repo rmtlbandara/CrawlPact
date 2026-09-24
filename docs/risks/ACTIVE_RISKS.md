@@ -448,6 +448,42 @@ extended platform guides), RISK-032 (no Search Console property connected), and 
 
 ---
 
+### RISK-038 — Elevated CI browser-smoke and Preview-Lighthouse flakiness observed during the Phase 3 stabilization release (2026-09-24)
+
+- **Category**: CI/CD reliability · **Severity**: P3
+- **Impact**: during the Phase 3 stabilization release, the exact same commit
+  (`5efa0fea2f4369cb2dacf310816b88ab0ee822e5`) required 4 attempts of the "Chromium E2E +
+  accessibility smoke" CI job before one came back fully green, and 2 attempts of the Preview
+  deploy's Lighthouse budget check. Each failing attempt hit a **different**, functionally
+  unrelated test/page (e2e: `responsive-smoke.spec.ts`, `saved-domain-timeline.spec.ts`,
+  `auth-and-account.spec.ts`; a11y: `notifications-monitoring-reliability.spec.ts`, several
+  `home.spec.ts` dashboard checks; Lighthouse: `/pricing/` and `/for/agencies/`, each with exactly
+  one catastrophic-outlier run — e.g. `/pricing/`'s 3 Lighthouse runs were 1393ms / 3407ms /
+  8109ms LCP — among otherwise-identical pages showing near-zero run-to-run variance). No code in
+  the release touched any of the affected areas, and the deterministic quality-gate job (format,
+  lint, typecheck, 1400+ unit/integration/security tests, build, doc/registry validators) passed
+  cleanly on every attempt. This is consistent with transient CI-runner/Cloudflare-edge resource
+  contention on that day, not a code regression — but the _rate_ (6/6 combined attempts needed a
+  retry before success) is well above the previously-documented occasional flake rate for the
+  known-recurring specs (`notifications-monitoring-reliability.spec.ts`,
+  `saved-domain-timeline.spec.ts`, `audit-conversion.spec.ts`).
+- **Evidence**: GitHub Actions run `35975459762` (browser-smoke, 4 attempts) and `35982575856`
+  (Preview deploy/Lighthouse, 2 attempts) against commit `5efa0fea2f4369cb2dacf310816b88ab0ee822e5`;
+  `docs/baseline/2026-09-21-activation-paid-growth-phase3/PHASE_3_COMPLETION_REPORT.md` §5.
+- **Current mitigation**: none beyond the existing bounded `smoke-retry.sh` (production smoke
+  only) and Lighthouse's own median-of-3 methodology, which this incident shows is not always
+  sufficient when 2 of 3 runs land as outliers. No test assertions, timeouts, or thresholds were
+  weakened to get a green run — every green result reflects the real, unmodified gate.
+- **Owner**: Engineering owner · **Trigger**: this flake rate recurring on a future release
+- **Review date**: 2026-09-24 · **Target phase**: revisit if the elevated rate recurs
+- **Status**: monitoring
+- **Acceptance criteria for closure**: either a root cause is identified in the CI runner or
+  Cloudflare Preview edge path (e.g. a specific resource-contention window, a runner sizing issue),
+  or a sustained period of releases pass browser-smoke/Lighthouse on the first attempt at the
+  previously-normal rate.
+
+---
+
 ## How to update this document
 
 Add a new risk here the moment it's found, using the next sequential `RISK-NNN` ID. Move a risk to
