@@ -95,11 +95,27 @@ jobs:
       - name: Build for production
         run: pnpm run build:production
 
+      # Corrected 2026-09-24: this used to hash only wrangler.json — a small static bindings
+      # manifest describing D1/R2/env bindings, not a single byte of the actual executable Worker
+      # code. Two deploys with materially different application code (PR #224 and #225) produced
+      # an *identical* checksum, because neither PR happened to change a binding — the exact
+      # failure mode the deployment-evidence tooling exists to catch was invisible to it. Found
+      # while independently verifying what was actually live after PR #225 deployed (had to fall
+      # back to pulling the live Worker's source and grepping for known strings instead — see
+      # docs/baseline/2026-09-21-activation-paid-growth-phase3/CHECKOUT_FUNNEL_INTEGRITY.md §9).
+      # See scripts/compute-deploy-artifact-checksum.mjs for what this now hashes and why
+      # (a deterministic manifest of every file under dist/server, with two empirically-found
+      # sources of build non-determinism normalized out first — verified by building unchanged
+      # source twice and diffing byte-for-byte, and confirmed still sensitive to a real code
+      # change; scripts/compute-deploy-artifact-checksum.test.mjs regression-tests the
+      # normalization itself).
       - name: Record build artifact checksum
+        env:
+          ARTIFACT_MANIFEST_PATH: /tmp/artifact-manifest.txt
         run: |
-          checksum=$(sha256sum apps/web/dist/server/wrangler.json | cut -d' ' -f1)
-          echo "Build artifact checksum: $checksum"
-          echo "artifact_checksum=$checksum" >> "$GITHUB_ENV"
+          output=$(node scripts/compute-deploy-artifact-checksum.mjs apps/web/dist/server)
+          echo "$output"
+          echo "$output" | grep -E '^artifact_(checksum|file_count)=' >> "$GITHUB_ENV"
 
       - name: Apply pending migrations to production D1
         run: >
@@ -139,7 +155,7 @@ jobs:
             echo "- Commit: \`${{ github.event.inputs.commit_sha }}\`"
             echo "- Worker version ID: \`${version_id:-unknown — see deploy-output.txt artifact}\`"
             echo "- Wrangler version: $(pnpm exec wrangler --version)"
-            echo "- Build artifact checksum: \`${artifact_checksum}\`"
+            echo "- Build artifact checksum: \`${artifact_checksum}\` (${artifact_file_count} files under dist/server)"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify deployed bindings match wrangler.jsonc
@@ -164,6 +180,7 @@ jobs:
           name: production-deploy-${{ github.event.inputs.commit_sha }}
           path: |
             /tmp/deploy-output.txt
+            /tmp/artifact-manifest.txt
             apps/web/dist/server/wrangler.json
           retention-days: 90
           if-no-files-found: ignore
