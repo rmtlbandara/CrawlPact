@@ -96,4 +96,45 @@ describe("scheduled_job_runs running -> completed lifecycle (real D1)", () => {
       anomalies.some((a) => a.type === "overlapping" && a.jobName === "overlap_test_job"),
     ).toBe(true);
   });
+
+  /**
+   * Regression test for a real bug found during the Phase 4 audit
+   * (2026-09-24): `EXPECTED_INTERVAL_MS` was hardcoded to 1 hour while every
+   * job tracked here actually runs on a once-daily cron (wrangler.jsonc:
+   * "0 3 * * *"), so a job that had completed normally just a few hours ago
+   * was incorrectly flagged "missed" for ~22 of every 24 hours — confirmed
+   * live in `operational_alerts` history recurring daily since at least
+   * 2026-08-11. This proves the fixed threshold no longer flags a job that
+   * ran well within its real once-daily cadence, while still catching one
+   * that has genuinely gone silent for more than 2x that interval.
+   */
+  it("a job that completed a few hours ago is NOT flagged as missed (once-daily cron)", async () => {
+    const recentStartedAt = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+    await rawDb
+      .prepare(
+        "INSERT INTO scheduled_job_runs (job_name, cron_expression, status, started_at, completed_at) VALUES (?, ?, 'completed', ?, ?)",
+      )
+      .bind("daily_job_recent", "0 3 * * *", recentStartedAt, recentStartedAt)
+      .run();
+
+    const anomalies = await detectSchedulerAnomalies(db);
+    expect(anomalies.some((a) => a.type === "missed" && a.jobName === "daily_job_recent")).toBe(
+      false,
+    );
+  });
+
+  it("a job silent for more than 2x its once-daily interval is still flagged as missed", async () => {
+    const staleStartedAt = new Date(Date.now() - 50 * 60 * 60 * 1000).toISOString();
+    await rawDb
+      .prepare(
+        "INSERT INTO scheduled_job_runs (job_name, cron_expression, status, started_at, completed_at) VALUES (?, ?, 'completed', ?, ?)",
+      )
+      .bind("daily_job_stale", "0 3 * * *", staleStartedAt, staleStartedAt)
+      .run();
+
+    const anomalies = await detectSchedulerAnomalies(db);
+    expect(anomalies.some((a) => a.type === "missed" && a.jobName === "daily_job_stale")).toBe(
+      true,
+    );
+  });
 });

@@ -6,9 +6,17 @@ import { getBoolConfig } from "../runtime-config";
 const STUCK_JOB_THRESHOLD_MS = 15 * 60 * 1000;
 const LONG_EXECUTION_THRESHOLD_MS = 5 * 60 * 1000;
 const HIGH_FAILURE_RATE_THRESHOLD = 0.3;
-/** Both jobs are declared on the same cron in wrangler.jsonc — "missed" means
- * no run at all in more than 2x that interval. */
-const EXPECTED_INTERVAL_MS = 60 * 60 * 1000;
+/** Every job tracked here is declared on the same cron in wrangler.jsonc
+ * (currently "0 3 * * *" — once daily) — "missed" means no run at all in
+ * more than 2x that interval. Found 2026-09-24 (Phase 4 audit): this had
+ * been hardcoded to 1 hour (a stale assumption from when the cron ran more
+ * frequently, per the old comment's "Both jobs" — there are 5 now), so
+ * every one of these once-daily jobs spent ~22 of every 24 hours past the
+ * old 2-hour "missed" threshold and was flagged critical daily — confirmed
+ * in real `operational_alerts` history going back to at least 2026-08-11,
+ * self-resolving each time the next day's run landed only to refire the day
+ * after. Update this if the cron's own interval ever changes. */
+const EXPECTED_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export async function listScheduledJobRuns(db: Database, limit = 100) {
   return db
