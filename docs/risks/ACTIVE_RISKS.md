@@ -477,6 +477,25 @@ extended platform guides), RISK-032 (no Search Console property connected), and 
 - **Owner**: Engineering owner · **Trigger**: this flake rate recurring on a future release
 - **Review date**: 2026-09-24 · **Target phase**: revisit if the elevated rate recurs
 - **Status**: monitoring
+
+**Update — 2026-09-24, same day (Phase 4 independent validation)**: the elevated rate recurred
+immediately, across 4 separate small/docs-only PRs opened later the same day (#232, #233, #234,
+#235) — every one of them needed at least one rerun before a green browser-smoke result, and PR
+#235's first attempt was the worst yet: 5 hard failures plus 5 flaky, the widest spread of the
+known-recurring a11y specs seen so far (`home.spec.ts` continuation-error-state,
+empty-saved-domain-list, saved-domain-detail, and Super-Admin-global-dashboard checks, plus
+`notifications-monitoring-reliability.spec.ts`), and the job itself ran unusually long (the
+accessibility-test step alone took 8+ minutes against a typical 4-6). All 4 PRs were exclusively
+documentation or, in one case, a 2-line constant-and-comment change to unrelated scheduler code —
+none could plausibly regress dashboard/notification rendering. This raises confidence that the
+trigger is genuinely environmental (CI runner or Cloudflare-edge resource contention) and that the
+elevated rate from the Phase 3 release was not a one-off — it is the new baseline rate until a root
+cause is found, not a single bad day. No test was weakened; every eventual green result reflects
+the same unmodified gate as before. Given `Trigger: this flake rate recurring on a future release`
+has now been met on the very same day, this should be looked at directly (CI runner sizing,
+whether GitHub Actions or Cloudflare Preview infrastructure show any incident/degradation on this
+date) rather than continuing to treat each occurrence as independent noise.
+
 - **Acceptance criteria for closure**: either a root cause is identified in the CI runner or
   Cloudflare Preview edge path (e.g. a specific resource-contention window, a runner sizing issue),
   or a sustained period of releases pass browser-smoke/Lighthouse on the first attempt at the
