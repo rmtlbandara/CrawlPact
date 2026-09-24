@@ -68,3 +68,12 @@ ever being cancelled) — a real billing-hygiene issue, not a measurement bug (t
 above already counts the owner as 1 account regardless). Flagged for the owner to clean up
 directly in Paddle (cancel the two stale rows) at their convenience; not done here, since this
 session does not act on live Paddle subscription state.
+
+**Resolved 2026-09-24** (Phase 3 closure segment): the owner cancelled both stale duplicate
+subscriptions directly in Paddle — see `docs/baseline/2026-09-21-activation-paid-growth-phase3/CHECKOUT_FUNNEL_INTEGRITY.md`
+§10-12 for the full sequence. Production now shows exactly 2 active subscriptions (both the
+owner's own — 1 admin account, 1 internal-test account), each on a distinct billing customer, with
+no ambiguous or duplicate-active state — independently reconfirmed by direct D1 query in
+`docs/baseline/2026-09-24-production-release-growth-phase4/PHASE_4_BASELINE.md` §3. The
+billing-hygiene issue is closed; the commercial answer below (0 external paid customers) is
+unaffected and unchanged.
