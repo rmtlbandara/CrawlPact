@@ -39,8 +39,10 @@ const browser = await chromium.launch();
 const context = await browser.newContext();
 const page = await context.newPage();
 
-const clarityCalls = [];
-await page.exposeFunction("__recordClarityCall", (call) => clarityCalls.push(call));
+// Calls are appended synchronously to sessionStorage: an async Playwright binding can lose the
+// last call when the revocation reload unloads the page.
+const readClarityCalls = () =>
+  page.evaluate(() => JSON.parse(sessionStorage.getItem("__clarityCalls") || "[]")).catch(() => []);
 await page.addInitScript(() => {
   let target;
   Object.defineProperty(window, "clarity", {
@@ -52,11 +54,13 @@ await page.addInitScript(() => {
           ? new Proxy(value, {
               apply(fn, thisArg, args) {
                 try {
-                  window.__recordClarityCall(
+                  const log = JSON.parse(sessionStorage.getItem("__clarityCalls") || "[]");
+                  log.push(
                     JSON.parse(
                       JSON.stringify(args.map((a) => (typeof a === "function" ? "[fn]" : a))),
                     ),
                   );
+                  sessionStorage.setItem("__clarityCalls", JSON.stringify(log));
                 } catch {
                   /* recording must never break the page */
                 }
@@ -91,6 +95,18 @@ async function cookieNames() {
 }
 const clarityTagCount = () => page.locator(`script[src^="https://www.clarity.ms/tag/"]`).count();
 const gaTagCount = () => page.locator('script[src*="googletagmanager.com/gtag/js"]').count();
+// A click on the server-rendered consent buttons before React hydrates the island is a no-op.
+const hydrated = () =>
+  page.waitForFunction(
+    () => {
+      const island = [...document.querySelectorAll("astro-island")].find((el) =>
+        (el.getAttribute("component-url") ?? "").includes("AnalyticsConsent"),
+      );
+      return island !== undefined && !island.hasAttribute("ssr");
+    },
+    null,
+    { timeout: 20000 },
+  );
 const settle = async (ms = 4000) => {
   await page.mouse.move(120, 320);
   await page.mouse.wheel(0, 600);
@@ -124,6 +140,7 @@ if (expectDisabled) {
   check("non-production: no analytics request on an SSR page either", network.length === 0);
 } else {
   // 2. Accept on a prerendered page (client-side loader path).
+  await hydrated();
   await page.getByRole("button", { name: "Accept analytics" }).click();
   await settle(8000);
   check("after accept: exactly one Clarity tag script", (await clarityTagCount()) === 1);
@@ -131,7 +148,7 @@ if (expectDisabled) {
     "after accept: the tag is project yf18yfb8m9",
     (await page.locator(`script[src="${CLARITY_TAG}"]`).count()) === 1,
   );
-  const grants = clarityCalls.filter((c) => c[0] === "consentv2");
+  const grants = (await readClarityCalls()).filter((c) => c[0] === "consentv2");
   check(
     "after accept: Consent V2 grant sent, ad storage denied",
     grants.length > 0 &&
@@ -159,18 +176,18 @@ if (expectDisabled) {
   check("GA loaded exactly once", (await gaTagCount()) === 1);
   check(
     "no Clarity identify/custom-tag calls from CrawlPact",
-    !clarityCalls.some((c) => c[0] === "identify"),
+    !(await readClarityCalls()).some((c) => c[0] === "identify"),
   );
 
   // 3. SSR page with the consent cookie now present (server-rendered snippet path).
-  const grantsBeforeSsr = clarityCalls.filter((c) => c[0] === "consentv2").length;
+  const grantsBeforeSsr = (await readClarityCalls()).filter((c) => c[0] === "consentv2").length;
   await page.goto(`${base}/pricing/`, { waitUntil: "load" });
   await settle();
   check("SSR page with consent: exactly one Clarity tag script", (await clarityTagCount()) === 1);
   check("SSR page with consent: exactly one gtag.js script", (await gaTagCount()) === 1);
   check(
     "SSR page with consent: Consent V2 grant sent by the server-rendered installation",
-    clarityCalls.filter((c) => c[0] === "consentv2").length > grantsBeforeSsr,
+    (await readClarityCalls()).filter((c) => c[0] === "consentv2").length > grantsBeforeSsr,
   );
 
   // 4. Excluded routes never load Clarity, even with consent.
@@ -183,9 +200,15 @@ if (expectDisabled) {
     );
   }
 
-  // 5. Revoke on a page where Clarity is running.
-  await page.goto(`${base}/guides/`, { waitUntil: "load" });
+  // 5. Revoke on a page where Clarity is running. It must be an eligible page: hub pages such as
+  // /guides/ itself are not on the analytics allowlist, so nothing runs there to revoke.
+  await page.goto(`${base}/guides/should-you-block-ccbot/`, { waitUntil: "load" });
+  await hydrated();
   await settle();
+  check("revoke page: Clarity is running before revoke", (await clarityTagCount()) === 1);
+  await page.evaluate(() => {
+    window.__beforeRevoke = true;
+  });
   const sessionKeyBefore = await page.evaluate(() => sessionStorage.getItem("_cltk") !== null);
   const cookiesBefore = await cookieNames();
   check(
@@ -194,15 +217,11 @@ if (expectDisabled) {
     cookiesBefore.join(","),
   );
   await page.getByRole("button", { name: "Analytics preferences" }).click();
-  const navigation = page
-    .waitForEvent("framenavigated", { timeout: 15000 })
-    .then(() => true)
-    .catch(() => false);
   await page.getByRole("button", { name: "Decline analytics" }).click();
-  const reloaded = await navigation;
+  await page.waitForTimeout(4000);
   await page.waitForLoadState("load");
-  await page.waitForTimeout(3000);
-  const denials = clarityCalls.filter(
+  const reloaded = await page.evaluate(() => window.__beforeRevoke !== true);
+  const denials = (await readClarityCalls()).filter(
     (c) => c[0] === "consentv2" && c[1]?.analytics_Storage === "denied",
   );
   check(

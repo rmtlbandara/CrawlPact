@@ -144,7 +144,7 @@ consentState === "granted"`, not consent alone.
   `scripts/verify-analytics-consent.mjs <origin>` drives the real banner on a production deploy.
   The banner only mounts when `PUBLIC_APP_ENV === "production"`, so the local e2e harness
   (`PUBLIC_APP_ENV=local`) structurally cannot. It records every `window.clarity(...)` call
-  through a transparent Proxy and checks 26 things:
+  through a transparent Proxy and checks 27 things:
   - no analytics before consent;
   - Accept loads exactly one Clarity loader for `yf18yfb8m9`, the Consent V2 grant is sent, the
     recorder loads, `collect` returns 2xx, and there are no CSP violations;

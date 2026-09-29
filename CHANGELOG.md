@@ -14,9 +14,22 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
-### 2026-09-29 — Bing Site Scan remediation, Microsoft Clarity Consent V2 hardening
+_Nothing pending._
 
-Evidence and before/after records: `docs/baseline/2026-09-29-bing-seo-clarity/`.
+## Production deployment (2026-09-29) — Bing Site Scan remediation, Microsoft Clarity Consent V2 hardening
+
+PR #238 was squash-merged as `2cb9098`. CI on `main` (run `36584298255`) succeeded on attempt 4;
+attempts 1–3 failed only on the RISK-038 authenticated-fixture and Miniflare-hang flake. The same
+tree passed in full on the PR. Preview deployed via run `36584302639`, and its smoke and Lighthouse
+budget checks passed. Production deployed via `deploy-production.yml` run `36595447760`:
+
+- Worker version `da93ea29-7e68-4ae7-ab7b-21872f1fa845`;
+- artifact checksum `20b7c7a814f2…`;
+- no D1 migrations;
+- in-workflow smoke 43/43.
+
+Rollback target: Worker `f7976db4-dbb7-4479-8dc4-c0368b5ae40d` (`1fb0b32`). Post-production
+verification is in `docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md`.
 
 #### Fixed
 

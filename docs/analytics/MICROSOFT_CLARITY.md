@@ -48,7 +48,9 @@ sets `shouldRenderClarity = shouldRenderGa`) and only runs in production.
 
 - **Eligible**: `/`, `/audit/` (landing), `/pricing/`, `/about/`, `/methodology/`, `/limitations/`,
   `/scoring/`, `/changelog/`, `/scanner/`, `/sample-report/`, `/for/*`, `/platforms/*`,
-  `/crawlers/*`, `/guides/*`, `/tools/*`.
+  `/crawlers/*`, `/guides/*`, `/tools/*`. These are the detail pages under each prefix: the hub pages
+  themselves (`/guides/`, `/crawlers/`, `/tools/`, `/platforms/`) are not on the allowlist
+  (`isGaEligibleRoute`, which is pre-existing policy), so nothing loads there, even with consent.
 - **Never**:
   - app, admin, `/sign-in` and every auth route;
   - `/pay` (billing recovery), `/shared/*` (private reports), `/audit/<id>` (results);
@@ -95,7 +97,7 @@ mirrored in `public/_headers` (parity asserted by `security-headers.test.ts`).
 - `apps/web/src/lib/analytics-loaders.test.ts` checks the runtime contract (one loader, grant
   first, deny, cookie scopes, session storage).
 - `scripts/verify-analytics-consent.mjs <origin>` runs the real-browser journey on a deployed
-  origin (26 checks), or `--expect-disabled` for Preview. Results are in
+  origin (27 checks), or `--expect-disabled` for Preview. Results are in
   `docs/baseline/2026-09-29-bing-seo-clarity/`.
 
 ## Owner-only settings (Clarity dashboard; no API access from this repository)

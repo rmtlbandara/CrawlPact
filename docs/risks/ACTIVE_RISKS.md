@@ -501,6 +501,20 @@ date) rather than continuing to treat each occurrence as independent noise.
   or a sustained period of releases pass browser-smoke/Lighthouse on the first attempt at the
   previously-normal rate.
 
+**Update — 2026-09-29 (Bing/Clarity release, PR #238)**: the rate recurred, and one failure
+signature was new.
+
+- The PR's CI needed 2 attempts. `main`'s CI for the merge commit `2cb9098` needed **4**.
+- Every failure was in authenticated flows (passkey fixture sign-up, app/admin pages), in e2e or
+  the accessibility suite. The failing set changed on every attempt.
+- The failure diagnostics showed the page body was Miniflare's own error: _"The Workers runtime
+  canceled this request because it detected that your Worker's code had hung"_ (dev runtime
+  `miniflare@5.20260811.1-alpha`). The axe "no `<title>`/`lang`" violations were axe scanning that
+  error body, not a CrawlPact page.
+- The identical tree passed every suite in full on the PR rerun, and `5efa0fe` needed 5 attempts on
+  2026-09-24. This is a runner/dev-runtime capacity problem, not a code signal. The hung-Worker
+  message is the most specific lead so far toward the root cause this risk asks for.
+
 ---
 
 ### RISK-039 — Bing "Alt attribute for images is missing" on the decorative BrandMark (accepted scanner mismatch) and Clarity dashboard settings not verifiable from the repo
