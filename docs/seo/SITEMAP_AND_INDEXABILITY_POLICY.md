@@ -62,3 +62,52 @@ under `/research`, which post-deploy verification showed to be wrong once the fi
 was published. `apps/web/tests/e2e/research-sitemap.spec.ts` publishes a real publication through
 the admin workflow's own library functions and asserts exactly one sitemap entry at an indexable,
 self-canonical URL.
+
+## 2026-09-29 addendum: `/audit/` robots correction and the sitemap ⇔ robots ⇔ noindex invariant
+
+**Trigger.** Bing Webmaster Tools Site Scan of `/sitemap.xml` (81 pages): 1 error, "Blocked by
+robots.txt", on `https://crawlpact.com/audit/`. Root cause: production `robots.txt` carried
+`Disallow: /audit/`, meant for `/audit/<auditId>` result pages. Robots matching is prefix-based, so
+the rule also blocked the indexable, sitemap-listed `/audit/` landing page. Evidence:
+`docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md`.
+
+**Policy.**
+
+| Route              | Crawlable | Indexable                                                                          | Sitemap |
+| ------------------ | --------- | ---------------------------------------------------------------------------------- | ------- |
+| `/audit/`          | Yes       | Yes (self-canonical, no meta/header noindex)                                       | Listed  |
+| `/audit/<auditId>` | Yes       | **No**: `X-Robots-Tag: noindex, nofollow, noarchive` plus meta `noindex, nofollow` | Never   |
+
+Result pages stay crawlable on purpose. Google documents that a robots-blocked page's `noindex` is
+never seen, and the bare URL can still be indexed from links. `noindex`, not robots.txt, is the
+deindexing mechanism (the same reasoning as the app-host robots file, ADR-0010). A wildcard
+`Allow: /audit/$` exception was rejected because it would keep result pages unobservable.
+`/audit/<id>` no longer counts `result_viewed` for self-identifying crawler user agents
+(`isCrawlerUserAgent`, `lib/analytics.ts`), so crawl traffic cannot inflate the funnel.
+
+**One classifier.** `isNonIndexablePath` / `isAuditResultPath` (`apps/web/src/lib/route-registry.ts`)
+replace the scattered `startsWith` chain in `middleware.ts`. `startsWith("/audit/")` also matched
+the landing page. Production escaped only because `/audit/` is served from assets, but under
+`astro dev`, or any future middleware path, it stamped `noindex` on the landing page.
+
+**Invariant, enforced three ways.**
+
+- `apps/web/src/lib/indexability-invariant.test.ts` (unit, `pnpm quality`): every route the sitemap
+  lists is `allowed` for `*`, `Googlebot` and `bingbot` under the real production robots.txt,
+  evaluated by CrawlPact's own RFC 9309 parser (`@crawlpact/robots`), and is never noindex-classified.
+  Every private family (`/audit/<id>`, `/shared/`, `/app*`, `/admin*`, `/api/`, `/dev/`, `/sign-in`)
+  is classified and absent. Re-adding `Disallow: /audit/` was confirmed to fail it.
+- `apps/web/tests/e2e/seo-metadata.spec.ts` (CI `browser-smoke`): walks the **served**
+  `/sitemap.xml` and, for every URL, checks all of the following:
+  - HTTP 200 with no redirect, and a self-canonical;
+  - exactly one H1, a unique title and a unique description;
+  - no meta `noindex` and no `X-Robots-Tag: noindex`;
+  - no `nocache`/`noarchive`/`nosnippet` on public pages (Bing/Copilot grounding eligibility);
+  - robots.txt `allowed` for `*`, Googlebot and bingbot, evaluated against the served robots.txt;
+  - the title passes the title rules, images the alt rules, and JSON-LD the structural rules;
+  - guides: Article `headline` and `og:title` equal the H1.
+
+  A dedicated test pins the `/audit/` landing-vs-result behaviour end to end.
+
+- `scripts/seo-rendered-validate.ts` (`pnpm quality` and CI after `build`): the same title, alt and
+  JSON-LD rules applied to every prerendered page in the build output.

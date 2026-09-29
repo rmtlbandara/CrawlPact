@@ -1,4 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { evaluateRobots, parseRobotsTxt } from "@crawlpact/robots";
+import { assessRenderedTitle } from "../../src/lib/seo-title";
+import {
+  auditImages,
+  auditJsonLd,
+  extractH1Text,
+  extractJsonLdNodes,
+  extractTitle,
+} from "../../src/lib/rendered-html-audit";
 
 /**
  * Automated technical SEO validation (SRS §30.3, Part 3 Step 16). Drives
@@ -30,6 +39,12 @@ test.describe("Sitemap-listed pages carry correct, unique SEO metadata", () => {
     const locs = extractLocs(await sitemapResponse.text());
     expect(locs.length).toBeGreaterThan(40); // sanity check the sitemap itself isn't empty/broken
 
+    // 2026-09-29 (Bing Site Scan): the sitemap listed /audit/ while robots.txt
+    // blocked it. Evaluate the robots.txt this same server actually serves,
+    // with CrawlPact's own RFC 9309 parser, for every listed URL.
+    const robots = parseRobotsTxt(await (await request.get("/robots.txt")).text());
+    const reviewWarnings: string[] = [];
+
     const seenTitles = new Map<string, string>();
     const seenDescriptions = new Map<string, string>();
     const failures: string[] = [];
@@ -43,7 +58,7 @@ test.describe("Sitemap-listed pages carry correct, unique SEO metadata", () => {
       }
       const html = await response.text();
 
-      const title = extractTag(html, /<title>([^<]*)<\/title>/);
+      const title = extractTitle(html);
       const description = extractTag(html, /<meta name="description" content="([^"]*)"/);
       const canonical = extractTag(html, /<link rel="canonical" href="([^"]*)"/);
       const ogTitle = extractTag(html, /<meta property="og:title" content="([^"]*)"/);
@@ -58,6 +73,45 @@ test.describe("Sitemap-listed pages carry correct, unique SEO metadata", () => {
       if (!ogImage) failures.push(`${path}: missing og:image`);
       if (isNoindex) failures.push(`${path}: is noindex but listed in the public sitemap`);
       if (h1Count !== 1) failures.push(`${path}: has ${h1Count} <h1> elements, expected exactly 1`);
+
+      const robotsHeader = response.headers()["x-robots-tag"] ?? "";
+      if (/noindex|none/i.test(robotsHeader)) {
+        failures.push(`${path}: X-Robots-Tag "${robotsHeader}" but listed in the public sitemap`);
+      }
+      if (/nocache|noarchive|nosnippet/i.test(html.match(/<meta name="robots"[^>]*>/)?.[0] ?? "")) {
+        failures.push(
+          `${path}: robots meta restricts caching/snippets on a public page (Bing/Copilot grounding)`,
+        );
+      }
+      for (const token of ["*", "Googlebot", "bingbot"]) {
+        const trace = evaluateRobots(robots, token, path);
+        if (trace.result !== "allowed") {
+          failures.push(`${path}: robots.txt ${trace.result} for ${token} — ${trace.explanation}`);
+        }
+      }
+
+      if (title) {
+        const assessment = assessRenderedTitle(title);
+        failures.push(...assessment.errors.map((error) => `${path}: ${error} — "${title}"`));
+        reviewWarnings.push(...assessment.warnings.map((warning) => `${path}: ${warning}`));
+      }
+
+      const images = auditImages(html);
+      failures.push(...images.issues.map((issue) => `${path}: ${issue}`));
+      failures.push(...auditJsonLd(html, canonical).map((issue) => `${path}: ${issue}`));
+
+      if (path.startsWith("/guides/") && path !== "/guides/") {
+        const article = extractJsonLdNodes(html).find((node) => node["@type"] === "Article");
+        const h1 = extractH1Text(html);
+        if (article?.headline !== h1) {
+          failures.push(
+            `${path}: Article headline "${String(article?.headline)}" is not the H1 "${h1}"`,
+          );
+        }
+        const ogTitleText = ogTitle?.replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+        if (ogTitleText !== h1)
+          failures.push(`${path}: og:title "${ogTitle}" is not the H1 "${h1}"`);
+      }
 
       if (canonical) {
         // Phase 20 canonical URL contract: every sitemap-listed URL IS the
@@ -92,7 +146,41 @@ test.describe("Sitemap-listed pages carry correct, unique SEO metadata", () => {
       }
     }
 
+    if (reviewWarnings.length > 0)
+      console.warn(`Title length review:\n${reviewWarnings.join("\n")}`);
     expect(failures, `${failures.length} SEO issue(s) found:\n${failures.join("\n")}`).toEqual([]);
+  });
+
+  test("/audit/ is the indexable landing page; /audit/<id> results are crawlable, noindex, and never listed", async ({
+    request,
+  }) => {
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    const paths = extractLocs(sitemap).map((loc) => new URL(loc).pathname);
+    expect(paths).toContain("/audit/");
+    expect(paths.filter((path) => /^\/audit\/.+/.test(path))).toEqual([]);
+
+    const bare = await request.get("/audit", { maxRedirects: 0 });
+    expect(bare.status()).toBe(301);
+    expect(new URL(bare.headers()["location"]!, "http://x").pathname).toBe("/audit/");
+
+    const landing = await request.get("/audit/", { maxRedirects: 0 });
+    expect(landing.status()).toBe(200);
+    expect(landing.headers()["x-robots-tag"]).toBeUndefined();
+    const landingHtml = await landing.text();
+    expect(landingHtml).not.toMatch(/<meta name="robots"/);
+    expect(new URL(/<link rel="canonical" href="([^"]*)"/.exec(landingHtml)![1]!).pathname).toBe(
+      "/audit/",
+    );
+
+    const robots = parseRobotsTxt(await (await request.get("/robots.txt")).text());
+    for (const token of ["*", "Googlebot", "bingbot"]) {
+      expect(evaluateRobots(robots, token, "/audit/").result).toBe("allowed");
+      expect(evaluateRobots(robots, token, "/audit/some-result-id").result).toBe("allowed");
+    }
+
+    const result = await request.get("/audit/nonexistent-id-for-seo-test");
+    expect(result.headers()["x-robots-tag"]).toBe("noindex, nofollow, noarchive");
+    expect(await result.text()).toContain('<meta name="robots" content="noindex, nofollow"');
   });
 });
 

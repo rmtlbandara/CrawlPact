@@ -6,6 +6,16 @@ import {
   parseConsentCookieValue,
   type AnalyticsConsentState,
 } from "../lib/consent";
+import {
+  clearClarityCookies,
+  clearGaCookies,
+  denyClarityIfLoaded,
+  denyGaIfLoaded,
+  isClarityLoaded,
+  isGaLoaded,
+  loadGoogleAnalytics,
+  loadMicrosoftClarity,
+} from "../lib/analytics-loaders";
 
 type Props = {
   /** Computed server-side (apps/web/src/lib/consent.ts's isGaEligibleRoute)
@@ -47,103 +57,6 @@ function writeConsentCookie(state: AnalyticsConsentState) {
   document.cookie = parts.join("; ");
 }
 
-/** Best-effort: GA's own `_ga`/`_ga_*` cookies are set by gtag.js on this
- * domain, so a Max-Age=0 write for the same name/path clears them. This
- * cannot reach cookies on other domains, and cannot delete data Google has
- * already received — see docs/analytics/CONSENT_AND_ANALYTICS_PREFERENCE_MODEL.md
- * "Consent revocation" for what this can and cannot guarantee. */
-function clearGaCookies() {
-  const names = document.cookie
-    .split(";")
-    .map((c) => c.split("=")[0]?.trim())
-    .filter((name): name is string => typeof name === "string" && name.startsWith("_ga"));
-  for (const name of names) {
-    document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
-  }
-}
-
-/**
- * Phase 22 addendum: Microsoft Clarity's project snippet, copied verbatim
- * (see MicrosoftClarity.astro's doc comment) — this is the client-side
- * equivalent of that same server-rendered component, needed because a
- * first-time visitor who clicks "Accept" during the current page view has no
- * consent cookie yet on this request, so the SSR component never rendered;
- * without this, Clarity would only start on that visitor's *next* page load,
- * not the one where they actually granted consent. Guarded by checking for
- * `window.clarity` first, matching `loadGoogleAnalytics()`'s own
- * already-injected guard.
- */
-type ClarityQueue = { (...args: unknown[]): void; q?: unknown[] };
-
-function loadMicrosoftClarity() {
-  const w = window as unknown as { clarity?: ClarityQueue };
-  if (typeof w.clarity !== "undefined") return;
-
-  const queue: ClarityQueue = (...args: unknown[]) => {
-    queue.q = queue.q || [];
-    queue.q.push(args);
-  };
-  w.clarity = queue;
-
-  const script = document.createElement("script");
-  script.async = true;
-  script.src = "https://www.clarity.ms/tag/yf18yfb8m9";
-  const existingScript = document.getElementsByTagName("script")[0];
-  if (existingScript?.parentNode) {
-    existingScript.parentNode.insertBefore(script, existingScript);
-  } else {
-    document.head.appendChild(script);
-  }
-}
-
-/** Best-effort, mirroring clearGaCookies() above: Clarity's own documented
- * cookies (learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-csp)
- * are `_clck` and `_clsk`. */
-function clearClarityCookies() {
-  const names = document.cookie
-    .split(";")
-    .map((c) => c.split("=")[0]?.trim())
-    .filter((name): name is string => name === "_clck" || name === "_clsk");
-  for (const name of names) {
-    document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
-  }
-}
-
-function loadGoogleAnalytics() {
-  if (document.getElementById("ga-gtag-script")) return;
-  const loader = document.createElement("script");
-  loader.id = "ga-gtag-script";
-  loader.async = true;
-  loader.src = "https://www.googletagmanager.com/gtag/js?id=G-1W5HP7S561";
-  document.head.appendChild(loader);
-
-  const inline = document.createElement("script");
-  inline.text = `
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag("consent", "default", {
-      analytics_storage: "granted",
-      ad_storage: "denied",
-      ad_user_data: "denied",
-      ad_personalization: "denied",
-    });
-    gtag("js", new Date());
-    gtag("config", "G-1W5HP7S561", {
-      page_location: window.location.origin + window.location.pathname,
-    });
-  `;
-  document.head.appendChild(inline);
-}
-
-/** Fires if gtag is already loaded on this page (SSR-granted case) — a
- * client-side decline still needs to tell an already-running tag to stop. */
-function denyGaIfLoaded() {
-  const w = window as unknown as { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void };
-  if (typeof w.gtag === "function") {
-    w.gtag("consent", "update", { analytics_storage: "denied" });
-  }
-}
-
 /**
  * Phase 13 (RISK-021): global, first-party, non-geographic analytics
  * opt-in. Rendered once per MarketingLayout page — see
@@ -178,10 +91,12 @@ export function AnalyticsConsent({ gaEligible, initialConsentState }: Props) {
     // Best-effort, fire-and-forget aggregate counter — never blocks the
     // consent decision itself on network success. No visitor identifier is
     // sent (see PRODUCT_EVENT_REGISTRY.md).
+    // `keepalive` so a decline that reloads the page (below) doesn't cancel this request.
     void fetch("/api/analytics/track", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ eventName }),
+      keepalive: true,
     }).catch(() => {});
   }
 
@@ -200,14 +115,23 @@ export function AnalyticsConsent({ gaEligible, initialConsentState }: Props) {
 
   function decline() {
     const wasDecided = hasDecided;
+    // Checked before anything is torn down: was analytics actually running on this page?
+    const analyticsWasRunning = isClarityLoaded() || isGaLoaded();
     writeConsentCookie("denied");
     setConsent("denied");
     setHasDecided(true);
     setPanelOpen(false);
+    denyClarityIfLoaded();
     denyGaIfLoaded();
     clearGaCookies();
     clearClarityCookies();
     record(wasDecided ? "analytics_consent_changed" : "analytics_consent_declined");
+    // Neither vendor can be fully stopped in-page. Clarity restarts in cookieless "no-consent
+    // mode" after a denied signal (Microsoft Consent V2 docs), and gtag keeps sending cookieless
+    // pings after `analytics_storage: denied`. A reload is the only honest way to stop both: the
+    // denied cookie is already written, so neither the server-rendered tags nor this island load
+    // anything on the reloaded page.
+    if (analyticsWasRunning) window.location.reload();
   }
 
   const showPanel = !hasDecided || panelOpen;
@@ -233,10 +157,14 @@ export function AnalyticsConsent({ gaEligible, initialConsentState }: Props) {
             <div>
               <p className="text-body font-semibold text-neutral-950">Analytics preferences</p>
               <p className="mt-1 max-w-2xl text-supporting text-neutral-600">
-                CrawlPact uses optional Google Analytics and Microsoft Clarity on public marketing
-                pages to understand which content is useful and how visitors actually use it.
-                Neither is used in the authenticated app or admin areas. You can accept or decline
-                analytics without affecting the service.
+                CrawlPact uses optional Google Analytics and Microsoft Clarity on public pages to
+                learn which content is useful. Clarity records clicks and scrolling (session
+                replay), with anything you type masked. Neither runs in the app or admin areas, and
+                CrawlPact works the same whether you accept or decline. See the{" "}
+                <a href="/privacy/" className="text-brand-700 underline underline-offset-2">
+                  privacy policy
+                </a>
+                .
               </p>
               {hasDecided && (
                 <p className="mt-1 text-metadata text-neutral-500">

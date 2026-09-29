@@ -1,5 +1,6 @@
 ---
 title: "My RSL or Content Signals declaration isn't being detected — troubleshooting"
+seoTitle: "RSL or Content Signals not detected? Troubleshooting"
 description: "Common causes when CrawlPact reports 'not found' for a published RSL declaration or Content-Signal header, and how to check each one."
 category: "troubleshooting"
 publishedDate: "2026-07-24"

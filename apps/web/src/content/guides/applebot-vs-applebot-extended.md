@@ -1,5 +1,6 @@
 ---
 title: "Applebot vs. Applebot-Extended: Search/Siri vs. Apple Intelligence"
+seoTitle: "Applebot vs. Applebot-Extended: Siri vs. AI training"
 description: "Apple separates its long-standing search crawler from a newer, generative-AI-specific opt-out token. A decision guide for telling them apart."
 category: "decision"
 publishedDate: "2026-07-24"

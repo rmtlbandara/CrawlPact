@@ -72,6 +72,42 @@ export const PRERENDERED_COLLECTION_PREFIXES = ["/crawlers/", "/guides/", "/plat
 /** Every static indexable route, canonical form (trailing slash, "/" excepted). */
 export const ALL_STATIC_INDEXABLE_ROUTES = ["/", ...PRERENDERED_ROUTES, ...SSR_INDEXABLE_ROUTES];
 
+/**
+ * A specific audit result page, `/audit/<auditId>` — never the public `/audit/` landing page,
+ * which shares the `/audit/` prefix but is an indexable, sitemap-listed product page. A bare
+ * `startsWith("/audit/")` matches the landing page too; that exact prefix collision is what put
+ * `/audit/` behind robots.txt (Bing Site Scan, 2026-09-29 — see
+ * docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md). Static-asset aliases of the landing
+ * page (`/audit/index.html`) are not results either — `worker.ts` 301s them to `/audit/`.
+ */
+export function isAuditResultPath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/audit/") &&
+    pathname.length > "/audit/".length &&
+    resolveStaticAssetAlias(pathname) === null
+  );
+}
+
+/**
+ * SRS §30.3: path families that must never be indexed — private, admin, authenticated-app,
+ * developer-only, and arbitrary-report routes. `middleware.ts` stamps
+ * `X-Robots-Tag: noindex, nofollow, noarchive` on every SSR response this matches (the only
+ * noindex mechanism that reaches JSON API responses). `route-registry.test.ts` asserts no
+ * sitemap route is ever classified here, so the sitemap and the header cannot contradict each
+ * other.
+ */
+export function isNonIndexablePath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/app") || // also covers the public /app-shell landing page
+    isAuditResultPath(pathname) ||
+    pathname.startsWith("/shared/") ||
+    pathname.startsWith("/dev/") ||
+    pathname === "/sign-in"
+  );
+}
+
 export function canonicalStaticPath(path: string): string {
   return path === "/" ? "/" : `${path}/`;
 }

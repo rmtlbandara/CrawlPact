@@ -35,7 +35,14 @@ const crawlers = defineCollection({
 const guides = defineCollection({
   loader: glob({ pattern: "**/*.md", base: "./src/content/guides" }),
   schema: z.object({
+    /** Editorial headline: the H1, breadcrumb, Article JSON-LD `headline`, and `og:title`. */
     title: z.string(),
+    /**
+     * Optional, hand-written search title (the `<title>` element, before the ` | CrawlPact`
+     * suffix) for a guide whose editorial headline would render above the 70-character ceiling
+     * — see apps/web/src/lib/seo-title.ts. Never a truncation of `title`.
+     */
+    seoTitle: z.string().min(1).optional(),
     description: z.string(),
     category: z.enum(["decision", "implementation", "troubleshooting"]),
     publishedDate: z.string(),

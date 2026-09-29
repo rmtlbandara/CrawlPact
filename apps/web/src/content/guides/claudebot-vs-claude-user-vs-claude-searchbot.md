@@ -1,5 +1,6 @@
 ---
 title: "ClaudeBot vs. Claude-User vs. Claude-SearchBot: which should you block?"
+seoTitle: "ClaudeBot vs. Claude-User vs. Claude-SearchBot"
 description: "Anthropic operates three separate crawler tokens for training, user-triggered retrieval, and search. A decision guide for configuring each independently."
 category: "decision"
 publishedDate: "2026-07-24"

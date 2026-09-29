@@ -14,3 +14,7 @@ docs/product/CRAWLPACT_FINAL_SRS.md
 # and its formatting isn't ours to fix. Excluding it here is what actually
 # keeps `pnpm format:check` green — see chore/release-pipeline-hardening.
 results.sarif
+
+# Microsoft-supplied Clarity installation snippet must stay byte-for-byte as the
+# owner supplied it (asserted by apps/web/src/lib/clarity.test.ts).
+apps/web/src/components/MicrosoftClarity.astro

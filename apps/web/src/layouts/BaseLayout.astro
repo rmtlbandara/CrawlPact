@@ -8,7 +8,15 @@ import WebVitalsRUM from "../components/WebVitalsRUM.astro";
 export type Breadcrumb = { name: string; url: string };
 
 export type Props = {
+  /** The `<title>` element — the search title, brand suffix included. */
   title: string;
+  /**
+   * The editorial headline (the page's H1, without any brand suffix). Used for the Article
+   * JSON-LD `headline`, `og:title`, and `twitter:title` — social cards carry the brand in
+   * `og:site_name`, and an Article's headline is the article's own name, not its search title.
+   * Omit it and all three fall back to `title` (the pre-2026-09-29 behaviour).
+   */
+  headline?: string;
   description: string;
   canonicalPath?: string;
   noindex?: boolean;
@@ -32,6 +40,7 @@ export type Props = {
 
 const {
   title,
+  headline,
   description,
   canonicalPath,
   noindex = false,
@@ -66,6 +75,7 @@ const canonicalUrl = new URL(canonicalPath ?? Astro.url.pathname, siteUrl).toStr
 // component's own markup — see its doc comment for why).
 const isProduction = getEnv().PUBLIC_APP_ENV === "production";
 const ogImageUrl = new URL(ogImage, siteUrl).toString();
+const socialTitle = headline ?? title;
 
 const jsonLdGraph: Record<string, unknown>[] = [
   {
@@ -101,7 +111,7 @@ const jsonLdGraph: Record<string, unknown>[] = [
 if (ogType === "article" && publishedDate) {
   jsonLdGraph.push({
     "@type": "Article",
-    headline: title,
+    headline: headline ?? title,
     description,
     url: canonicalUrl,
     datePublished: publishedDate,
@@ -136,7 +146,7 @@ if (extraJsonLd && extraJsonLd.length > 0) {
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
-    <meta property="og:title" content={title} />
+    <meta property="og:title" content={socialTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content={ogType} />
     <meta property="og:url" content={canonicalUrl} />
@@ -156,7 +166,7 @@ if (extraJsonLd && extraJsonLd.length > 0) {
       )
     }
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
+    <meta name="twitter:title" content={socialTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
     <link rel="icon" href="/favicon.png" type="image/png" />

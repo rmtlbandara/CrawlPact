@@ -1,5 +1,6 @@
 ---
 title: "My Policy Health Score dropped between scans — troubleshooting"
+seoTitle: "Policy Health Score dropped? Troubleshooting"
 description: "What causes a saved domain's score to change on a scheduled re-scan, and how to find exactly what changed."
 category: "troubleshooting"
 publishedDate: "2026-07-24"

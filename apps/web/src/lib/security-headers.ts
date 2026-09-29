@@ -21,7 +21,18 @@ export const CSP_HEADER_VALUE = [
   // load-balances data collection across lettered subdomains
   // (a.clarity.ms..z.clarity.ms), so the wildcard is Microsoft's own
   // documented minimum, not a broad shortcut chosen locally.
-  "script-src 'self' 'unsafe-inline' https://cdn.paddle.com https://www.googletagmanager.com https://accounts.google.com/gsi/client https://www.clarity.ms",
+  // 2026-09-29: `https://scripts.clarity.ms` added to script-src. The tag
+  // loader at www.clarity.ms loads the real recorder from
+  // https://scripts.clarity.ms/<version>/clarity.js, which this policy had
+  // been blocking, so Clarity never recorded a single session in production
+  // (docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md). The two exact
+  // script hosts were verified empirically against live pages with this
+  // policy swapped in: 0 CSP violations, collect POSTs to i.clarity.ms
+  // returned 204. That is narrower than Microsoft's suggested
+  // `https://*.clarity.ms` for scripts. connect-src keeps the documented
+  // `*.clarity.ms` wildcard because collection really does rotate across
+  // lettered hosts.
+  "script-src 'self' 'unsafe-inline' https://cdn.paddle.com https://www.googletagmanager.com https://accounts.google.com/gsi/client https://www.clarity.ms https://scripts.clarity.ms",
   "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
   "img-src 'self' data: https:",
   "font-src 'self' data:",

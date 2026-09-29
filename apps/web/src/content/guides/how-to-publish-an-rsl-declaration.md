@@ -1,5 +1,6 @@
 ---
 title: "How to publish an RSL (Really Simple Licensing) declaration"
+seoTitle: "Publish an RSL (Really Simple Licensing) declaration"
 description: "A step-by-step implementation guide for declaring permitted and prohibited AI uses of your content via RSL."
 category: "implementation"
 publishedDate: "2026-07-24"

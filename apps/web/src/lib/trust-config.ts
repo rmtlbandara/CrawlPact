@@ -58,6 +58,12 @@ export const TRUST_CONFIG = {
   // by parsing page content. A review date may only change when the relevant document receives
   // a substantive review — never bumped automatically during an unrelated build.
   policyEffectiveDate: "2026-09-08",
+  // Privacy policy only (privacy.astro): substantive revision 2026-09-29 — accurate Microsoft
+  // Clarity disclosure (session replay actually live, Consent V2, Microsoft-domain cookies,
+  // session storage, masking, revocation reload). Terms/AUP were not revised and keep the date
+  // above.
+  privacyPolicyEffectiveDate: "2026-09-29",
+  microsoftPrivacyStatementUrl: "https://privacy.microsoft.com/privacystatement",
   methodologyLastSubstantiveUpdate: "2026-07-31",
   securityPolicyLastReviewed: "2026-08-03",
 

@@ -19,10 +19,19 @@
  * unfiltered `location.href`) so query strings, hashes, and any continuation/
  * report/audit token that might appear in a URL are never sent to Google —
  * see docs/analytics/GOOGLE_ANALYTICS_SCOPE_POLICY.md §"Query-string privacy".
+ *
+ * `id="ga-gtag-script"` is the exact id AnalyticsConsent.tsx's client loader checks before
+ * injecting its own copy. Without it, an SSR page rendered with consent already granted
+ * (/pricing/, /changelog/, /for/*) loaded gtag.js twice — confirmed live 2026-09-29
+ * (docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md).
  */
 ---
 
-<script async is:inline src="https://www.googletagmanager.com/gtag/js?id=G-1W5HP7S561"></script>
+<script
+  id="ga-gtag-script"
+  async
+  is:inline
+  src="https://www.googletagmanager.com/gtag/js?id=G-1W5HP7S561"></script>
 <script is:inline>
   window.dataLayer = window.dataLayer || [];
   function gtag() {

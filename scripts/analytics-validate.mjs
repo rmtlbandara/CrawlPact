@@ -34,6 +34,10 @@ function walk(dir, extensions) {
 const ALLOWED_GA_FILES = new Set([
   "apps/web/src/components/GoogleAnalytics.astro",
   "apps/web/src/components/AnalyticsConsent.tsx",
+  // 2026-09-29: the consent island's loader/revocation functions, extracted so they can be
+  // unit-tested (analytics-loaders.test.ts). Only AnalyticsConsent.tsx may import it — checked
+  // below — so this does not widen where GA can load from.
+  "apps/web/src/lib/analytics-loaders.ts",
   "apps/web/src/layouts/MarketingLayout.astro",
   // Declares which Google domains CSP *permits* — not a load site itself.
   "apps/web/src/lib/security-headers.ts",
@@ -79,6 +83,16 @@ if (!existsSync(consentLibPath)) {
     "apps/web/src/lib/consent.ts is missing — the consent architecture's shared source of truth.",
   );
 }
+for (const file of layoutAndComponentFiles) {
+  const rel = path.relative(REPO_ROOT, file).split(path.sep).join("/");
+  if (rel === "apps/web/src/components/AnalyticsConsent.tsx" || /\.test\.tsx?$/.test(rel)) continue;
+  if (/from ["'][./]*(lib\/)?analytics-loaders["']/.test(readFileSync(file, "utf8"))) {
+    errors.push(
+      `${rel}: imports lib/analytics-loaders — only the consent island (AnalyticsConsent.tsx) may load or revoke GA/Clarity.`,
+    );
+  }
+}
+
 const consentComponentPath = path.join(REPO_ROOT, "apps/web/src/components/AnalyticsConsent.tsx");
 if (!existsSync(consentComponentPath)) {
   errors.push("apps/web/src/components/AnalyticsConsent.tsx is missing.");

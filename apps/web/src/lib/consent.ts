@@ -15,11 +15,17 @@ export const ANALYTICS_CONSENT_COOKIE = "crawlpact_analytics_consent";
  * material change to what analytics does or which third party is involved —
  * never for a copy-only edit to the consent banner text.
  */
-export const ANALYTICS_CONSENT_VERSION = 1;
+export const ANALYTICS_CONSENT_VERSION = 2;
+// v2 (2026-09-29): Microsoft Clarity actually starts recording sessions. It
+// was disclosed under v1 but never ran — its script was CSP-blocked (see
+// docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md) — and v1 consents
+// given before Phase 22 never mentioned Clarity at all. Session replay by a
+// second third party going live is a material change, so everyone is asked
+// again under the corrected disclosure.
 
 export type AnalyticsConsentState = "granted" | "denied";
 
-/** Cookie value format: "<state>.v<version>", e.g. "granted.v1". */
+/** Cookie value format: "<state>.v<version>", e.g. "granted.v2". */
 export function encodeConsentCookieValue(state: AnalyticsConsentState): string {
   return `${state}.v${ANALYTICS_CONSENT_VERSION}`;
 }

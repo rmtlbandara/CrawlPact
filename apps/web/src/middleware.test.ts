@@ -215,3 +215,41 @@ describe("public cache policy opt-ins are present in source (docs/performance/PU
     );
   });
 });
+
+/**
+ * Bing Site Scan, 2026-09-29 (docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md): the
+ * `/audit/` landing page shares the `/audit/` prefix with private result pages. A bare
+ * `startsWith("/audit/")` stamped noindex on the landing page too whenever it reached this
+ * middleware (always under `astro dev`; production served it from assets and escaped by luck).
+ */
+describe("middleware X-Robots-Tag: /audit/ landing vs. /audit/<id> result", () => {
+  async function robotsHeaderFor(pathname: string): Promise<string | null> {
+    const next = async () => new Response("ok", { headers: { "Content-Type": "text/html" } });
+    // @ts-expect-error minimal fake context, only .url is read by this middleware
+    const response = (await onRequest(fakeContext(pathname), next)) as Response;
+    return response.headers.get("X-Robots-Tag");
+  }
+
+  it("never stamps noindex on the public /audit/ landing page", async () => {
+    expect(await robotsHeaderFor("/audit/")).toBeNull();
+  });
+
+  it("stamps noindex, nofollow, noarchive on an arbitrary audit result", async () => {
+    for (const path of ["/audit/8b0e1c3a-5a55-4c1e-9f55-1a2b3c4d5e6f", "/audit/abc/"]) {
+      expect(await robotsHeaderFor(path)).toBe("noindex, nofollow, noarchive");
+    }
+  });
+
+  it("keeps every other private family noindex", async () => {
+    for (const path of [
+      "/admin",
+      "/api/audit",
+      "/app/domains",
+      "/shared/tok",
+      "/dev/x",
+      "/sign-in",
+    ]) {
+      expect(await robotsHeaderFor(path), path).toBe("noindex, nofollow, noarchive");
+    }
+  });
+});

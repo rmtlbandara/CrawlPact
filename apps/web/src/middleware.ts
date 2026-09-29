@@ -8,7 +8,7 @@ import {
   X_CONTENT_TYPE_OPTIONS_VALUE,
   X_FRAME_OPTIONS_VALUE,
 } from "./lib/security-headers";
-import { needsTrailingSlashRedirect } from "./lib/route-registry";
+import { isNonIndexablePath, needsTrailingSlashRedirect } from "./lib/route-registry";
 
 export { needsTrailingSlashRedirect };
 
@@ -63,16 +63,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // carry a meta tag at all, so this header is the only mechanism that
   // covers them. It's also a second, content-type-independent guarantee
   // for the HTML routes that already set the meta tag (defence in depth).
-  const path = context.url.pathname;
-  const isNonIndexableRoute =
-    path.startsWith("/admin") ||
-    path.startsWith("/api/") ||
-    path.startsWith("/app") || // also covers the new public /app-shell landing page
-    path.startsWith("/audit/") ||
-    path.startsWith("/shared/") ||
-    path.startsWith("/dev/") ||
-    path === "/sign-in";
-  if (isNonIndexableRoute) {
+  // `isNonIndexablePath` deliberately excludes the public `/audit/` landing
+  // page, which shares the `/audit/` prefix with private result pages.
+  if (isNonIndexablePath(context.url.pathname)) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   }
 

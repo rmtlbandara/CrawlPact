@@ -1,5 +1,6 @@
 ---
 title: "robots.txt vs. meta robots tag vs. X-Robots-Tag: which mechanism to use"
+seoTitle: "robots.txt vs. meta robots vs. X-Robots-Tag"
 description: "Three different mechanisms can restrict crawler access, at different scopes and for different content types. A decision guide for choosing between them."
 category: "decision"
 publishedDate: "2026-07-24"

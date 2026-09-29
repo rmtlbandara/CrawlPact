@@ -15,9 +15,13 @@ export const prerender = false;
  * Hand-written sitemap covering only reviewed public pages (SRS §30.3:
  * "XML sitemaps shall contain only reviewed public pages... Thin
  * programmatic pages shall not be generated."). Deliberately excludes
- * /audit/, /shared/*, /app, /sign-in, /admin, and /dev/* — see
- * robots.txt.ts for the matching Disallow rules and middleware.ts for the
- * matching X-Robots-Tag header on those routes.
+ * /audit/<auditId> results, /shared/*, /app, /sign-in, /admin, /api/ and
+ * /dev/* — the path families `route-registry.ts`'s `isNonIndexablePath`
+ * classifies, which `middleware.ts` stamps with `X-Robots-Tag: noindex`.
+ * The public `/audit/` landing page IS listed (it is in PRERENDERED_ROUTES).
+ * `route-registry.test.ts` asserts no listed route is robots-disallowed or
+ * noindex-classified, so the three can never contradict each other again
+ * (the 2026-09-29 Bing Site Scan found exactly that for `/audit/`).
  *
  * Route list (and the canonical trailing slash appended below) comes from
  * `lib/route-registry.ts` — the same source `middleware.ts` and
