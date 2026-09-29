@@ -101,3 +101,110 @@ With `https://scripts.clarity.ms` added to `script-src` and nothing else changed
 `pnpm seo:rendered:validate` passed on 70 indexable prerendered pages (142 reviewed-decorative
 images, 0 missing alt, 0 title/JSON-LD errors). The 17 flagged guides now render at 53–65
 characters, and each Article `headline` equals its H1.
+
+## Release
+
+| Item            | Value                                                                                                |
+| --------------- | ---------------------------------------------------------------------------------------------------- |
+| PR              | #238, squash-merged as `2cb9098a28e08632f1eec53277d0a233533df0b8`                                    |
+| CI on `main`    | run 36584298255, success on attempt 4 (attempts 1–3: RISK-038 Miniflare "Worker hung" flake only)    |
+| Preview         | run 36584302639: deploy, smoke and Lighthouse budget all passed                                      |
+| Production      | `deploy-production.yml` run 36595447760: all gates passed; D1 "No migrations to apply!"; smoke 43/43 |
+| Worker version  | `da93ea29-7e68-4ae7-ab7b-21872f1fa845` (artifact checksum `20b7c7a814f2c5e2…`, 358 files)            |
+| Rollback target | `f7976db4-dbb7-4479-8dc4-c0368b5ae40d` (`1fb0b32`)                                                   |
+
+## Preview verification (2026-09-29)
+
+- robots.txt is `Disallow: /`, with the preview `X-Robots-Tag: noindex, …, nosnippet` on every
+  response. Search isolation is unchanged.
+- `scripts/verify-analytics-consent.mjs https://preview.crawlpact.com --expect-disabled`: **5/5**.
+  No banner, no GA/Clarity script, no request, no cookie, SSR included.
+- The new CSP (`… https://www.clarity.ms https://scripts.clarity.ms`) is served. Guide titles and
+  headlines are as built. `/audit/<id>` returns 200 with `noindex`, and the audit form carries
+  `data-clarity-mask="true"`.
+
+## Post-production verification (live `https://crawlpact.com`, 2026-09-29)
+
+**robots.txt**: `Disallow: /audit/` is gone. `/api/`, `/app`, `/sign-in`, `/dev/` are still
+disallowed, the Sitemap line is intact, and there is no AI-crawler-specific block.
+
+**`/audit/`**:
+
+- `GET /audit` returns 301 to `/audit/`.
+- `/audit/` returns 200 with title "Free AI Crawler Policy Audit | CrawlPact", a self-canonical,
+  no robots meta and no `X-Robots-Tag`.
+- `/audit/<id>` returns 200 with `X-Robots-Tag: noindex, nofollow, noarchive` and meta
+  `noindex, nofollow`.
+
+**Sitemap-wide rendered audit (all 81 live URLs, same rules as CI): 0 failures.** Every URL:
+
+- returns 200 with no redirect and a self-canonical;
+- has no noindex/nocache/noarchive/nosnippet in either header or meta;
+- is robots-`allowed` for `*`, Googlebot and bingbot (`@crawlpact/robots`);
+- has exactly one H1 and a unique title of 70 characters or fewer (the longest is 67: the research
+  page, unchanged, a review-level warning only);
+- passes the image-alt and JSON-LD checks;
+- if it's a guide, has an Article `headline` equal to its H1.
+
+`/audit/` is listed, and no private URL is. Images: 164, all reviewed-decorative, **0 missing
+alt**.
+
+**The 17 flagged guides** render at 53–65 characters, with H1s, slugs and canonicals unchanged.
+The full list is in the post-change section above.
+
+**Clarity and GA: `scripts/verify-analytics-consent.mjs https://crawlpact.com` passed 27/27**
+
+- No script, request or cookie before consent.
+- Accept loads exactly one loader for `yf18yfb8m9` and sends Consent V2
+  `{"ad_Storage":"denied","analytics_Storage":"granted"}`. `clarity.js` loads, `collect`
+  requests return 204, and there are 0 CSP violations. GA loads once.
+- On SSR `/pricing/` with consent: one gtag.js, one Clarity tag, and the Consent V2 grant from the
+  server-rendered installation.
+- `/privacy/`, `/audit/<id>` and `/pay` load nothing.
+- Revoke on a running page sends Consent V2 denied and reloads. `_clck`, `_clsk`, `_ga`,
+  `_ga_1W5HP7S561` and `_cltk` are all gone, and the next SSR page loads nothing.
+
+The first post-deploy run scored 24/26. Investigation showed three verifier defects, not product
+defects, all fixed in the follow-up PR:
+
+- it revoked on the `/guides/` hub, which is not analytics-eligible (pre-existing allowlist policy);
+- it recorded calls through an async binding that loses the last call on unload;
+- it clicked before the island hydrated.
+
+A pre-hydration click on the server-rendered consent buttons is ignored. That is pre-existing
+behaviour, unchanged by this release; the button works once hydrated.
+
+**Security headers**: the CSP is identical on static (`/`) and SSR (`/pricing/`) responses. HSTS,
+X-Frame-Options, Referrer-Policy and Permissions-Policy are unchanged.
+
+**Lighthouse (production, `lighthouse:check`, median of 3, analytics not yet accepted)**: every
+page passes its budgets.
+
+| Page                     | Perf | A11y | Best practices | SEO | LCP    |
+| ------------------------ | ---- | ---- | -------------- | --- | ------ |
+| `/`                      | 100  | 100  | 92             | 100 | 1.54 s |
+| `/pricing/`              | 100  | 100  | 92             | 100 | 1.53 s |
+| `/sample-report/`        | 99   | 100  | 92             | 100 | 1.61 s |
+| `/crawlers/amazonbot/`   | 100  | 100  | 92             | 100 | 1.52 s |
+| `/for/agencies/`         | 100  | 100  | 92             | 100 | 1.54 s |
+| `/platforms/cloudflare/` | 99   | 100  | 92             | 100 | 1.61 s |
+
+CLS is about 0.0001 everywhere. Best-practices 92 matches the 2026-09-17 baseline; the only
+console error on these pages is the pre-existing Cloudflare Web Analytics beacon, which the CSP
+blocks.
+
+## External owner actions (not performed; no account access from this session)
+
+1. **Bing Webmaster Tools**: run the robots.txt Tester and URL Inspection on
+   `https://crawlpact.com/audit/`, then re-run Site Scan on the sitemap and record the counts. The
+   80 BrandMark ALT warnings may persist; they are accepted as RISK-039.
+2. **Google Search Console**: URL Inspection on `/audit/`, then a live test, then request indexing
+   for that URL only. Let normal crawling pick up the guide title changes.
+3. **Clarity dashboard**: keep masking on Balanced or Strict with no unmask rules, and keep ads
+   integrations off (RISK-039). Expect the first real sessions from this release onward.
+4. **Cloudflare dashboard**: remove the zone's Web Analytics site. Its beacon is CSP-blocked on
+   every page (pre-existing, `docs/status/KNOWN_RISKS.md`).
+5. **Note:** during investigation on 2026-09-29, one IndexNow request for `/audit/` was sent to
+   Bing by mistake, with a made-up key. It returned 202, and Bing will discard it because the key
+   can't be validated. CrawlPact's IndexNow coverage remains Cloudflare Crawler Hints; no second
+   integration was added.
