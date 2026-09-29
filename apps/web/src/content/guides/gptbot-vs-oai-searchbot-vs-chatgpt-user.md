@@ -1,5 +1,6 @@
 ---
 title: "GPTBot vs. OAI-SearchBot vs. ChatGPT-User: which should you block?"
+seoTitle: "GPTBot vs. OAI-SearchBot vs. ChatGPT-User"
 description: "OpenAI operates three separate crawler tokens for three separate purposes. A decision guide for choosing which, if any, to disallow."
 category: "decision"
 publishedDate: "2026-07-24"

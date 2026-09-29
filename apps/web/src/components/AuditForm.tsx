@@ -82,9 +82,14 @@ export function AuditForm({
     }
   }
 
+  // `data-clarity-mask`: Microsoft Clarity (consented visitors, public pages only) always masks the
+  // input itself, but server messages rendered below it can echo the submitted domain. Masking the
+  // whole form keeps "no domain is ever sent to either analytics provider" (privacy policy §7)
+  // literally true.
   return (
     <form
       onSubmit={handleSubmit}
+      data-clarity-mask="true"
       className="flex w-full max-w-xl flex-col gap-3 sm:flex-row sm:items-start"
     >
       <div className="flex-1">

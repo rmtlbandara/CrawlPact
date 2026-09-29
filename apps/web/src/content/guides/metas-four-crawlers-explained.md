@@ -1,5 +1,6 @@
 ---
 title: "Meta's four crawlers explained: ExternalAgent, WebIndexer, ExternalAds, ExternalFetcher"
+seoTitle: "Meta's crawlers: ExternalAgent, WebIndexer & more"
 description: "Meta documents four separate crawler tokens with four separate purposes. A decision guide for telling them apart before writing a robots.txt rule."
 category: "decision"
 publishedDate: "2026-07-24"

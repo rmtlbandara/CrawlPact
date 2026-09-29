@@ -180,6 +180,20 @@ export const PRODUCT_EVENT_NAMES = [
 
 export type ProductEventName = (typeof PRODUCT_EVENT_NAMES)[number];
 
+/**
+ * Self-identifying crawler user agents (Googlebot, bingbot, Applebot, ClaudeBot, AhrefsBot,
+ * Baiduspider, Slurp...). Used to keep page-view-driven product events (`result_viewed` on
+ * `/audit/<auditId>`) a count of people, not search-engine fetches: those result pages became
+ * crawlable on 2026-09-29 (they stay `noindex`; robots.txt no longer blocks them — see
+ * `pages/robots.txt.ts`). Best-effort on purpose: a crawler that spoofs a browser UA is counted,
+ * exactly as it already was before.
+ */
+const CRAWLER_USER_AGENT = /bot\b|bot\/|crawler|spider|slurp|bingpreview|mediapartners-google/i;
+
+export function isCrawlerUserAgent(userAgent: string | null | undefined): boolean {
+  return CRAWLER_USER_AGENT.test(userAgent ?? "");
+}
+
 export function isProductEventName(value: string): value is ProductEventName {
   return (PRODUCT_EVENT_NAMES as readonly string[]).includes(value);
 }

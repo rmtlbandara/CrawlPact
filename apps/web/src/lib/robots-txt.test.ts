@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { evaluateRobots, parseRobotsTxt } from "@crawlpact/robots";
 
 const PUBLIC_ORIGIN = "https://crawlpact.com";
 const APP_ORIGIN = "https://app.crawlpact.com";
@@ -19,19 +20,30 @@ mockEnv = {
  * Asserts on the actual content served by `apps/web/src/pages/robots.txt.ts`
  * (Phase 20: converted from a static `public/robots.txt` file to an SSR
  * endpoint so preview and production can serve different content — see that
- * file's doc comment). Exists specifically to catch two real regressions
- * this repo has already had: (1) the non-standard `/audit/*` wildcard form
- * instead of the standard `/audit/` path-prefix form, and (2) an
- * AI-crawler-specific `Disallow` block being added to the production
+ * file's doc comment). Exists specifically to catch three real regressions
+ * this repo has already had: (1) the non-standard `/audit/*` wildcard form,
+ * (2) an AI-crawler-specific `Disallow` block being added to the production
  * content (CrawlPact's own product audits exactly these crawlers — the site
- * must not block them from crawling its own content).
+ * must not block them from crawling its own content), and (3) `Disallow:
+ * /audit/` itself, which prefix-matched and blocked the indexable,
+ * sitemap-listed `/audit/` landing page (Bing Site Scan ERROR, 2026-09-29 —
+ * docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md). Result pages under
+ * `/audit/<id>` stay out of search via noindex, which they must stay
+ * crawlable for a crawler to see.
  */
 describe("production robots.txt", () => {
   const content = PRODUCTION_ROBOTS_TXT;
 
-  it("uses the standard path-prefix form for excluding /audit/, not a wildcard", () => {
-    expect(content).toContain("Disallow: /audit/\n");
-    expect(content).not.toContain("Disallow: /audit/*");
+  it("does not block /audit/ in any form — the landing page is indexable and sitemap-listed", () => {
+    expect(content).not.toMatch(/^Disallow: \/audit/m);
+    const parsed = parseRobotsTxt(content);
+    for (const token of ["*", "Googlebot", "bingbot"]) {
+      expect(evaluateRobots(parsed, token, "/audit/").result).toBe("allowed");
+      // Result pages stay crawlable so their X-Robots-Tag/meta noindex is actually observed.
+      expect(
+        evaluateRobots(parsed, token, "/audit/8b0e1c3a-5a55-4c1e-9f55-1a2b3c4d5e6f").result,
+      ).toBe("allowed");
+    }
   });
 
   it("keeps public marketing pages crawlable (wildcard user-agent allows /)", () => {
@@ -39,8 +51,8 @@ describe("production robots.txt", () => {
   });
 
   it("excludes the expected non-marketing paths", () => {
-    for (const path of ["/api/", "/audit/", "/app", "/sign-in", "/dev/"]) {
-      expect(content).toContain(`Disallow: ${path}`);
+    for (const path of ["/api/", "/app", "/sign-in", "/dev/"]) {
+      expect(content).toContain(`Disallow: ${path}\n`);
     }
   });
 

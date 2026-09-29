@@ -1,5 +1,6 @@
 ---
 title: "My robots.txt rule isn't blocking a crawler — troubleshooting"
+seoTitle: "robots.txt not blocking a crawler? Troubleshooting"
 description: "Common causes when a Disallow rule doesn't appear to take effect against a specific AI crawler, and how to check each one."
 category: "troubleshooting"
 publishedDate: "2026-07-24"

@@ -12,12 +12,24 @@ export const prerender = false;
  * would shadow this endpoint under Cloudflare's default asset-first
  * routing, and would be served verbatim on preview with no way to vary its
  * content).
+ *
+ * No `/audit/` rule, deliberately (removed 2026-09-29, Bing Site Scan — see
+ * docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md). robots.txt
+ * matching is prefix-based, so `Disallow: /audit/` also blocked the public,
+ * indexable, sitemap-listed `/audit/` landing page. The `/audit/<auditId>`
+ * result pages it was meant for stay out of search through `noindex`
+ * instead: the `X-Robots-Tag` header (`middleware.ts`, via
+ * `isAuditResultPath`) plus the page's own robots meta tag. Google's own
+ * guidance is that a robots-blocked page's `noindex` is never seen (and the
+ * bare URL can still be indexed from links), so staying crawlable is what
+ * lets that `noindex` actually work. A wildcard `Allow: /audit/$` exception
+ * was rejected — it would keep result pages unobservable, the same problem
+ * the app-host file below already hit.
  */
 export const PRODUCTION_ROBOTS_TXT = `User-agent: *
 Allow: /
 
 Disallow: /api/
-Disallow: /audit/
 Disallow: /app
 Disallow: /sign-in
 Disallow: /dev/

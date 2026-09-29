@@ -8,7 +8,7 @@ import { ShareReportDialog } from "../../components/app/ShareReportDialog";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../lib/env";
 import { loadReportViewData } from "../../lib/report-view-data";
-import { trackEvent } from "../../lib/analytics";
+import { isCrawlerUserAgent, trackEvent } from "../../lib/analytics";
 import { getPageSession } from "../../lib/auth/page-session";
 import { getPlan } from "../../lib/plan";
 import { findOwnedDomainByOrigin } from "../../lib/domains";
@@ -27,7 +27,10 @@ const { report, diffLines, proposedRobotsText } = auditId
   ? await loadReportViewData(db, auditId)
   : { report: null, diffLines: null, proposedRobotsText: null };
 
-if (report) await trackEvent(db, "result_viewed");
+// Crawlable since 2026-09-29 (still noindex) — never count a search-engine fetch as a view.
+if (report && !isCrawlerUserAgent(Astro.request.headers.get("user-agent"))) {
+  await trackEvent(db, "result_viewed");
+}
 
 // Sharing requires an owned, saved domain — anonymous audit results have no
 // owner to authorise a share, so the dialog only appears for signed-in

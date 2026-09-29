@@ -22,7 +22,7 @@ and, for the public ones, live production behavior.
 | `/`                                             | Yes                                                                         | Prerendered                                                                                                                            |
 | `/about`                                        | Yes                                                                         | Prerendered                                                                                                                            |
 | `/audit`                                        | Yes                                                                         | Prerendered                                                                                                                            |
-| `/audit/[auditId]`                              | No (meta+header)                                                            | SSR                                                                                                                                    |
+| `/audit/[auditId]`                              | No (meta+header); crawlable, so noindex is seen                             | SSR                                                                                                                                    |
 | `/shared/[token]`                               | No (meta+header)                                                            | SSR                                                                                                                                    |
 | `/pricing`                                      | Yes                                                                         | SSR (corrected, Phase 20 — was "Prerendered")                                                                                          |
 | `/crawlers`, `/crawlers/[slug]` (×20)           | Yes                                                                         | Prerendered (content collection)                                                                                                       |
@@ -52,6 +52,14 @@ and, for the public ones, live production behavior.
 | `/api/*` (all)                                  | No (header only — no HTML `<head>`)                                         | SSR                                                                                                                                    |
 | `/sitemap.xml`                                  | N/A                                                                         | SSR endpoint (Phase 2 closure — was prerendered; reads D1 for published research)                                                      |
 | `/robots.txt`                                   | N/A                                                                         | SSR endpoint (Phase 20 — was a static file; now environment-aware, see `docs/baseline/2026-09-07-phase20/PREVIEW_SEARCH_ISOLATION.md`) |
+
+**robots.txt vs. noindex (2026-09-29).** Production robots.txt no longer disallows `/audit/`. That
+prefix rule was blocking the indexable `/audit/` landing page (Bing Site Scan error). Result pages
+under `/audit/<id>` are kept out of search by `noindex`, which they must stay crawlable for a
+crawler to see. Every noindex path family is classified in one place, `isNonIndexablePath`
+(`apps/web/src/lib/route-registry.ts`), and `indexability-invariant.test.ts` asserts that no
+sitemap route is ever robots-blocked or noindex-classified. See
+`docs/seo/SITEMAP_AND_INDEXABILITY_POLICY.md` (2026-09-29 addendum).
 
 ## Sitemap accuracy
 

@@ -1,5 +1,6 @@
 ---
 title: "A crawler shows 'Resource unavailable' — troubleshooting"
+seoTitle: "Crawler shows 'Resource unavailable'? Troubleshooting"
 description: "What it means when CrawlPact can't determine a crawler's access result because robots.txt itself couldn't be fetched, and how to fix it."
 category: "troubleshooting"
 publishedDate: "2026-07-24"

@@ -15,6 +15,7 @@ import {
 
 export type Props = {
   title: string;
+  headline?: string;
   description: string;
   canonicalPath?: string;
   noindex?: boolean;
@@ -28,6 +29,7 @@ export type Props = {
 
 const {
   title,
+  headline,
   description,
   canonicalPath,
   noindex,
@@ -58,6 +60,7 @@ const shouldRenderClarity = shouldRenderGa;
 
 <BaseLayout
   title={title}
+  headline={headline}
   description={description}
   canonicalPath={canonicalPath}
   noindex={noindex}

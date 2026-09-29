@@ -30,6 +30,7 @@ const content = row ? parsePublicationContent(row) : null;
 
 <MarketingLayout
   title={row ? `${row.title} | CrawlPact Research` : "Not found | CrawlPact"}
+  headline={row?.title}
   description={content?.summary ?? "This research publication could not be found."}
   canonicalPath={row ? `/research/${row.slug}/` : undefined}
   noindex={!row || row.status === "withdrawn"}

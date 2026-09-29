@@ -29,3 +29,76 @@ title/description-uniqueness check exists to catch — see the Phase 7 addendum 
 `apps/web/tests/e2e/seo-metadata.spec.ts` (unchanged mechanism) fetches the live sitemap and checks
 every listed page, including every Phase 7 page once published — so this isn't a separate,
 unverified claim.
+
+## Title length and the search-title / editorial-headline split (2026-09-29)
+
+**Trigger.** The Bing Site Scan flagged 17 guides with "Title too long". Each rendered as the full
+editorial H1 plus ` | CrawlPact Guides`, which is over 70 characters. The 17 were exactly the
+guides above 70. `llms-txt-not-validating`, at exactly 70, was not flagged. Evidence:
+`docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md`.
+
+**Threshold.** Google prescribes no fixed title length: it truncates by pixel width and may rewrite
+titles. Bing warns above 70 characters. CrawlPact therefore uses **70 rendered characters as a
+compatibility ceiling** (fail) and **65 as a review line** (warning). This is not a claim about a
+Google ranking rule.
+
+**Architecture.** One page now has two distinct names:
+
+| Surface                                                                 | Value                                                                    |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `<title>`                                                               | search title: `seoTitle ?? title` + ` \| CrawlPact` (`lib/seo-title.ts`) |
+| H1, breadcrumb, Article JSON-LD `headline`, `og:title`, `twitter:title` | editorial headline: frontmatter `title`, no brand suffix                 |
+
+- `BaseLayout.astro` takes an optional `headline` prop. Article JSON-LD `headline`, `og:title` and
+  `twitter:title` use it, falling back to `title`, which is the old behaviour for pages that don't
+  pass it. Before this change, every article page (guides, crawlers, platforms, `/for/*`,
+  research; 53 live pages) put the brand-suffixed search title into its Article `headline`, and
+  all five templates now pass their own editorial headline. `og:title` drops the brand because
+  `og:site_name` carries it (Facebook sharing guidance).
+- Guide frontmatter gains an optional, **hand-written** `seoTitle` (`content.config.ts`). It is used
+  only where the editorial title would render above 65 characters, and it is never a truncation.
+  16 guides have one. `should-you-block-ccbot` keeps its full editorial title at exactly 65.
+- The guide suffix changed from ` | CrawlPact Guides` to ` | CrawlPact` for all guides. The
+  section context is already in the breadcrumb, and the shorter suffix leaves room for crawler
+  names. Crawler, platform and research pages keep their section suffixes: all are within limits.
+- Slugs, canonicals, H1s and `publishedDate`/`updatedDate` are unchanged. A search-title edit is
+  not a content update under `EDITORIAL_SOURCE_AND_CONTENT_POLICY.md`, so nothing was re-dated.
+  Every crawler and entity name kept in each title was chosen against the persisted GSC query data
+  (entity-name queries dominate).
+- `/about/` rendered "About CrawlPact | CrawlPact". It is now "About CrawlPact", caught by the new
+  double-branding rule.
+
+**Guards.** `assessRenderedTitle` / `assessSeoTitleSource` (`apps/web/src/lib/seo-title.ts`) run on
+the **final rendered** `<title>`:
+
+- the title is non-empty and unique;
+- it is 70 characters or fewer, with a warning above 65;
+- the brand appears only once, with no stacked ` | CrawlPact Guides | CrawlPact`;
+- it has no ellipsis or dangling-punctuation truncation artefacts;
+- no meaningful word appears three or more times (keyword stuffing);
+- a `seoTitle` never cuts the editorial title mid-token (e.g. `OAI-Sea…`).
+
+They are enforced by `seo-title.test.ts` (every guide), `scripts/seo-rendered-validate.ts` (every
+prerendered page) and `seo-metadata.spec.ts` (every served sitemap URL, SSR included).
+
+## Image alt text (2026-09-29)
+
+The same Bing scan reported "Alt attribute for images is missing" on 80 pages: every sitemap page
+except the then robots-blocked `/audit/`. A rendered audit of all 81 live pages found **0 images
+without an `alt` attribute**. The warning is Bing's heuristic treating the intentionally empty
+`alt=""` on the decorative BrandMark as "missing". The BrandMark sits beside the visible
+"CrawlPact" wordmark: inside the header home link (which also has `aria-label="CrawlPact home"`)
+and in the footer. Under WCAG 2.2 SC 1.1.1 and the W3C WAI "Decorative Images" guidance, `alt=""`
+is correct there, and adding text would make screen readers announce "CrawlPact" twice. It is kept.
+
+Rule (`apps/web/src/lib/rendered-html-audit.ts`), enforced on every rendered sitemap page:
+
+- a missing `alt` attribute → **fail**;
+- `alt=""` → allowed only if marked decorative (`aria-hidden="true"` or `role="presentation"`/`"none"`)
+  **and** the `src` is a reviewed entry in `DECORATIVE_IMAGE_SOURCES`, so any new image shipped
+  with an empty alt fails until someone reviews it;
+- informative alt text on an `aria-hidden` image → fail;
+- a link wrapping an image must still have an accessible name.
+
+Remaining Bing ALT warnings for the BrandMark are an **accepted, documented scanner mismatch**
+(`docs/status/KNOWN_RISKS.md`), not an accessibility defect.

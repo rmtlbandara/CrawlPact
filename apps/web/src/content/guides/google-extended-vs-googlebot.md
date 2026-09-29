@@ -1,5 +1,6 @@
 ---
 title: "Google-Extended vs. Googlebot: what each one actually controls"
+seoTitle: "Google-Extended vs. Googlebot: what each controls"
 description: "A decision guide for separating AI-training opt-out from Search indexing when configuring robots.txt for Google's crawlers."
 category: "decision"
 publishedDate: "2026-07-01"

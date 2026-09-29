@@ -17,12 +17,17 @@ disclosed simplification, not a legal conclusion.
 consent script), `SameSite=Lax`, `Secure` in production, `Path=/`, `Max-Age` ≈ 182 days (~6
 months — a privacy-minimising duration; no current approved policy specifies a different one).
 
-Value format: `"<granted|denied>.v<version>"`, e.g. `"granted.v1"`. Never stores a user ID, email,
+Value format: `"<granted|denied>.v<version>"`, e.g. `"granted.v2"`. Never stores a user ID, email,
 domain, IP, GA client ID, or advertising ID — only the choice and the policy version it applies to.
 
 ## Consent versioning
 
-`ANALYTICS_CONSENT_VERSION` (`apps/web/src/lib/consent.ts`) = `1` at launch. A cookie whose
+`ANALYTICS_CONSENT_VERSION` (`apps/web/src/lib/consent.ts`) = `1` at launch, **`2` since
+2026-09-29**. The bump is material: Microsoft Clarity was disclosed under v1 but never actually
+recorded a session, because its recorder script was CSP-blocked
+(`docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md`), and consents given before Phase 22
+never mentioned Clarity at all. Once the fix ships, session replay by a second third party is
+live, so every visitor is asked again under the corrected disclosure. A cookie whose
 version doesn't match the current constant is treated as "no decision made" and the visitor is
 re-prompted — this only happens when the constant is deliberately bumped for a material change to
 what analytics does or which third party is involved, never for a copy-only edit to the consent
@@ -37,12 +42,33 @@ banner text.
   own `<script>` tags do not exist in the DOM at all pre-consent, not merely "a cookie says no
   while gtag.js still loads."
 - **Accept**: cookie set to `granted`; if the current route is GA-eligible
-  (`docs/analytics/GOOGLE_ANALYTICS_SCOPE_POLICY.md`), GA is loaded immediately client-side
-  without a page reload.
-- **Decline**: cookie set to `denied`; GA remains unloaded. If GA was somehow already loaded on
-  this page (e.g. a returning visitor whose SSR-rendered page had it, then declines via the
-  preferences panel), `gtag("consent", "update", { analytics_storage: "denied" })` is called and
-  any `_ga*`-prefixed cookie on this domain is cleared.
+  (`docs/analytics/GOOGLE_ANALYTICS_SCOPE_POLICY.md`), GA and Microsoft Clarity load immediately
+  client-side, without a page reload. Clarity's first queued call is the Consent V2 grant
+  `clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "granted" })`
+  (`apps/web/src/lib/clarity.ts`). Microsoft requires a consent signal for EEA/UK/CH traffic
+  from 2025-10-31. `ad_Storage` is always `denied`: CrawlPact has no advertising purpose. On
+  later SSR pages the server-rendered `MicrosoftClarity.astro` sends the same grant straight
+  after the owner-supplied snippet.
+- **Exactly one loader per page**: the client loaders (`apps/web/src/lib/analytics-loaders.ts`)
+  skip injection when the server-rendered tag already exists: `window.clarity` or a
+  `www.clarity.ms/tag/` script for Clarity, `#ga-gtag-script` for GA. Before 2026-09-29 the SSR GA
+  tag carried no `id`, so SSR pages loaded gtag.js twice (confirmed live).
+- **Decline**: cookie set to `denied`; nothing is loaded. If GA or Clarity was already running on
+  this page (a returning visitor who accepted, then declines via the preferences panel), CrawlPact
+  does the following, in order:
+  1. sends `clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "denied" })` and
+     `gtag("consent", "update", { analytics_storage: "denied" })`;
+  2. expires `_ga*`, `_clck` and `_clsk` in **both** cookie scopes (host-only and
+     `Domain=.crawlpact.com`) and removes Clarity's `_cltk` session-storage key;
+  3. **reloads the page**.
+
+  The reload is required. Microsoft documents, and it was verified live, that a denied Consent V2
+  signal deletes Clarity's cookies but then restarts Clarity in cookieless "no-consent mode": five
+  more `collect` POSTs were observed after the deny. gtag likewise keeps sending cookieless pings.
+  Only a reload with the `denied` cookie already written stops both. The cookie-scope fix matters
+  too: gtag.js writes `_ga` on `.crawlpact.com`, and the pre-2026-09-29 host-only `Max-Age=0` write
+  never removed it (confirmed live).
+
 - **Declining has no effect on using CrawlPact** — no consent wall, no feature gating tied to this
   cookie.
 - **Reload**: the SSR path re-reads the cookie on every request, so the choice is respected
@@ -62,9 +88,10 @@ banner text.
 
 ## What revocation can and cannot guarantee
 
-Clearing `_ga*` cookies and sending `gtag("consent", "update", ...)` stops **future** collection on
-this domain. It cannot delete data already transmitted to Google in a prior session, and it cannot
-reach cookies scoped to a different domain. This is stated plainly rather than implied to be a
+The decline sequence above stops **future** collection on this domain. It cannot delete data already transmitted to Google in a prior session, and it cannot
+reach cookies scoped to a different domain. Clarity's tag also syncs Microsoft-domain cookies
+(`MUID` and similar on `clarity.ms`/`bing.com`) once it loads, and CrawlPact cannot clear those.
+This is stated plainly rather than implied to be a
 full erasure — see the privacy policy's own wording.
 
 ## Consent UI
@@ -106,17 +133,25 @@ consentState === "granted"`, not consent alone.
   Chromium tests) — proves no `googletagmanager.com` script tag and no consent banner render on
   the homepage, an authenticated `/app` page, `/admin/analytics`, or the excluded `/sign-in` route,
   in the environment `browser-smoke`'s CI job actually runs (`PUBLIC_APP_ENV=local`).
-- **Disclosed limitation — interactive accept/decline/revoke journeys**: `AnalyticsConsent`'s
-  banner only mounts when `MarketingLayout.astro`'s `isProduction` check is true
-  (`PUBLIC_APP_ENV === "production"`). The e2e harness (`playwright.config.ts`,
-  `browser-smoke` in `ci.yml`) always runs at `PUBLIC_APP_ENV=local`, so the banner cannot be
-  clicked through in that harness — this is the same architectural gate that has kept the
-  pre-existing `GoogleAnalytics` component itself untested end-to-end since it was first added,
-  not a new gap introduced this phase. The banner's click handlers (`accept`/`decline`, cookie
-  read/write, `loadGoogleAnalytics`/`denyGaIfLoaded`/`clearGaCookies`) are ordinary, non-Astro
-  TypeScript functions covered by direct code review rather than a browser harness; a full
-  interactive verification (click Accept, confirm the GA script tag appears; click Decline,
-  confirm it does not; reload, confirm the choice persists; reopen via the "Analytics
-  preferences" button, confirm the choice can be changed) should be performed manually against a
-  real `PUBLIC_APP_ENV=production` deploy before or immediately after this phase's own production
-  release, and is not claimed as automated end-to-end coverage.
+- **Clarity/GA runtime contract (2026-09-29)**: `apps/web/src/lib/analytics-loaders.test.ts`
+  (fake DOM with a two-scope cookie jar). It proves nothing loads until a loader is called,
+  exactly one Clarity/GA loader per page (including when the SSR tag already ran), the Consent V2
+  grant is queued first with ad storage denied, deny sends Consent V2 denied, and cookies are
+  expired in the domain scope (the `_ga` regression). `apps/web/src/lib/clarity.test.ts` pins the
+  owner-supplied snippet verbatim, the single project ID, route scope, masking, and CSP
+  narrowness.
+- **Interactive accept/decline/revoke journeys, real browser, deployed origin**:
+  `scripts/verify-analytics-consent.mjs <origin>` drives the real banner on a production deploy.
+  The banner only mounts when `PUBLIC_APP_ENV === "production"`, so the local e2e harness
+  (`PUBLIC_APP_ENV=local`) structurally cannot. It records every `window.clarity(...)` call
+  through a transparent Proxy and checks 26 things:
+  - no analytics before consent;
+  - Accept loads exactly one Clarity loader for `yf18yfb8m9`, the Consent V2 grant is sent, the
+    recorder loads, `collect` returns 2xx, and there are no CSP violations;
+  - SSR pages with consent load one GA and one Clarity tag;
+  - excluded routes load nothing;
+  - Decline sends Consent V2 denied, reloads, removes the cookies and session storage, and the
+    next page loads nothing.
+
+  Run with `--expect-disabled` against Preview to prove it loads nothing there. Before and after
+  results are recorded in `docs/baseline/2026-09-29-bing-seo-clarity/`.

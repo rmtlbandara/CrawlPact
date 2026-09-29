@@ -31,6 +31,7 @@ const relatedGuides = allGuides.filter((guide) =>
 
 <MarketingLayout
   title={`${crawler.data.name} (${crawler.data.operator}) | CrawlPact Crawler Directory`}
+  headline={`${crawler.data.name} (${crawler.data.operator})`}
   description={crawler.data.summary}
   canonicalPath={`/crawlers/${crawler.id}/`}
   ogImage="/og/crawlers.png"

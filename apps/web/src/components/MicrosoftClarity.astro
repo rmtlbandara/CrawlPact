@@ -1,36 +1,37 @@
 ---
 /**
- * Phase 22 addendum: Microsoft Clarity, behavioural UX evidence supporting
- * content/SEO interpretation — not a Google-ranking mechanism, not a
- * replacement for GA4 or the first-party `product_events` funnel (see
- * apps/web/src/lib/analytics.ts). Mirrors GoogleAnalytics.astro's own gating
- * exactly (see that file's doc comment): only ever rendered by
- * MarketingLayout.astro, and only when ALL of: `PUBLIC_APP_ENV ===
- * "production"`, the visitor has granted analytics consent
- * (docs/analytics/CONSENT_AND_ANALYTICS_PREFERENCE_MODEL.md), and the
- * current route is on the same GA/Clarity marketing-page allowlist
- * (apps/web/src/lib/consent.ts's `isGaEligibleRoute` — never app/admin/
- * billing/private-report/private-audit-result/auth routes). Never on Preview
- * (production-only, matching GoogleAnalytics.astro, so Preview traffic never
- * contaminates real Clarity session data).
+ * Microsoft Clarity (project `yf18yfb8m9`): behavioural UX evidence supporting content/SEO
+ * interpretation. It is not a Google-ranking mechanism and doesn't replace GA4 or the first-party
+ * `product_events` funnel (apps/web/src/lib/analytics.ts). Rendered only by MarketingLayout.astro,
+ * and only when ALL of these hold:
+ * - `PUBLIC_APP_ENV === "production"`;
+ * - the visitor has granted current-version analytics consent
+ *   (docs/analytics/CONSENT_AND_ANALYTICS_PREFERENCE_MODEL.md);
+ * - the route is on the GA/Clarity marketing allowlist (lib/consent.ts `isGaEligibleRoute`),
+ *   which excludes app/admin/billing/auth/private-report/audit-result routes.
+ * Never on Preview or local.
  *
- * The script tag below is Microsoft's supplied project snippet, copied
- * verbatim per the Phase 22 prompt's explicit "the supplied script itself
- * must not be altered" instruction — do not reformat, minify, or edit it.
+ * The first `<script>` is Microsoft's owner-supplied installation snippet, kept VERBATIM:
+ * whitespace and line breaks as supplied, not reformatted or minified. This file is in
+ * `.prettierignore` for that reason, and `lib/clarity.test.ts` asserts the exact text.
+ * The second `<script>` is the Consent V2 grant (lib/clarity.ts): Clarity only ever loads here
+ * after consent, so it is told so immediately. The call is queued by the snippet's stub and
+ * processed once the tag starts. It is a separate script so the owner snippet stays untouched.
+ *
+ * Duplicate loading: AnalyticsConsent.tsx's client loader skips injecting when `window.clarity`
+ * already exists (which this snippet sets synchronously, before hydration). Clarity's own tag also
+ * refuses a second start for the same page.
  */
+import { CLARITY_CONSENT_GRANTED } from "../lib/clarity";
 ---
 
 <script type="text/javascript">
-  (function (c, l, a, r, i, t, y) {
-    c[a] =
-      c[a] ||
-      function () {
-        (c[a].q = c[a].q || []).push(arguments);
-      };
-    t = l.createElement(r);
-    t.async = 1;
-    t.src = "https://www.clarity.ms/tag/" + i;
-    y = l.getElementsByTagName(r)[0];
-    y.parentNode.insertBefore(t, y);
-  })(window, document, "clarity", "script", "yf18yfb8m9");
+(function(c,l,a,r,i,t,y){
+c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+})(window, document, "clarity", "script", "yf18yfb8m9");
+</script>
+<script is:inline define:vars={{ consent: CLARITY_CONSENT_GRANTED }}>
+  window.clarity("consentv2", consent);
 </script>

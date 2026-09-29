@@ -3,12 +3,15 @@ export const prerender = true;
 import MarketingLayout from "../layouts/MarketingLayout.astro";
 import { TRUST_CONFIG } from "../lib/trust-config";
 
-const effectiveDate = new Date(TRUST_CONFIG.policyEffectiveDate).toLocaleDateString("en-GB", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const effectiveDate = new Date(TRUST_CONFIG.privacyPolicyEffectiveDate).toLocaleDateString(
+  "en-GB",
+  {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  },
+);
 ---
 
 <MarketingLayout
@@ -126,38 +129,68 @@ const effectiveDate = new Date(TRUST_CONFIG.policyEffectiveDate).toLocaleDateStr
       </li>
       <li>
         A non-essential <code>crawlpact_analytics_consent</code> cookie recording your accept/decline
-        choice for {TRUST_CONFIG.analyticsProvider} on public marketing pages, and the policy version
-        that choice applies to. It contains only that preference and a version number — never an identifier,
-        email, or IP address. It is set for around six months and is not required to use CrawlPact.
+        choice for {TRUST_CONFIG.analyticsProvider} and {TRUST_CONFIG.behavioralAnalyticsProvider} on
+        public marketing pages, and the policy version that choice applies to. It contains only that preference
+        and a version number — never an identifier, email, or IP address. It is set for around six months
+        and is not required to use CrawlPact.
       </li>
     </ul>
     <p class="mt-3 text-body text-neutral-700">
-      CrawlPact does not use local storage or session storage. {TRUST_CONFIG.analyticsProvider} and
-      {TRUST_CONFIG.behavioralAnalyticsProvider} each set their own analytics cookies (e.g. <code
-        >_ga</code
-      >
-      for {TRUST_CONFIG.analyticsProvider}, <code>_clck</code>/<code>_clsk</code> for {
+      CrawlPact's own code does not use local storage or session storage. Only after you accept
+      analytics, and only on the public pages listed in the next section, {
+        TRUST_CONFIG.analyticsProvider
+      }
+      sets its own cookies (<code>_ga</code>, <code>_ga_*</code>) and {
         TRUST_CONFIG.behavioralAnalyticsProvider
-      }) on public marketing pages, and only after you accept — never before, and never on the
-      authenticated app or admin areas.
+      } sets its own cookies (<code>_clck</code>, <code>_clsk</code>) and a session-storage entry (<code
+        >_cltk</code
+      >) on crawlpact.com. When {TRUST_CONFIG.behavioralAnalyticsProvider} loads, Microsoft may also set
+      or read its own cookies on Microsoft domains (for example clarity.ms and bing.com). Those cookies
+      are governed by Microsoft, not CrawlPact. None of this happens before you accept, or on the authenticated
+      app or admin areas.
     </p>
 
     <h2 class="mt-8 text-h2 text-neutral-950">7. Analytics and your choice</h2>
     <p class="mt-3 text-body text-neutral-700">
       {TRUST_CONFIG.analyticsProvider} and {TRUST_CONFIG.behavioralAnalyticsProvider} are optional and
-      off by default, controlled by a single choice. {TRUST_CONFIG.behavioralAnalyticsProvider} records
-      anonymised session behaviour (e.g. clicks, scrolling, and page navigation) to help CrawlPact understand
-      how visitors actually use public content and tools — it does not affect, and is not used for, search-engine
-      ranking. Both only load on a public marketing page (this page, the homepage, pricing, guides, and
-      similar content pages — never the authenticated app, admin, billing, private shared reports, or
-      a specific audit result page) after you explicitly accept, and never in local or preview environments.
-      You can accept, decline, or change your choice at any time using the "Analytics preferences" control
-      available on every public page — declining has no effect on your ability to use CrawlPact. When
-      accepted, the page address sent to {TRUST_CONFIG.analyticsProvider} excludes query strings and any
-      token; no account, domain, or report identifier is ever sent to either provider. This is a disclosed,
-      deliberate deviation from a general no-external-analytics preference, made by CrawlPact's product
-      owner. CrawlPact's own first-party product analytics (see the next section) remains the authoritative
-      measurement of how the product itself is used, independent of this choice.
+      off by default. One choice controls both, and neither loads until you explicitly accept. They load
+      only on public marketing and content pages: the homepage, the audit start page, pricing, guides,
+      the crawler directory, tools, and similar pages. They never load on the authenticated app, admin,
+      sign-in, billing, private shared reports, a specific audit result, or legal pages such as this one,
+      and never in local or preview environments. You can accept, decline, or change your choice at any
+      time using the "Analytics preferences" control on those pages. Declining has no effect on your ability
+      to use CrawlPact.
+    </p>
+    <ul class="mt-3 ml-5 list-disc space-y-2 text-body text-neutral-700">
+      <li>
+        <strong>{TRUST_CONFIG.analyticsProvider}</strong> measures page visits. The page address sent
+        to it excludes query strings and any token.
+      </li>
+      <li>
+        <strong>{TRUST_CONFIG.behavioralAnalyticsProvider}</strong> records how visitors use a page (clicks,
+        scrolling, mouse movement, and navigation). CrawlPact uses it to produce behavioural metrics,
+        heatmaps, and session replays that help it improve its public content, tools, and website experience.
+        It is not used for advertising, and it does not affect search-engine ranking. CrawlPact tells
+        {TRUST_CONFIG.behavioralAnalyticsProvider} that you have consented to analytics storage and that
+        advertising storage is denied. Text typed into form fields and dropdown selections are always
+        masked before anything is sent, and CrawlPact does not unmask passwords, sign-in or payment details,
+        account data, or API keys. Microsoft processes this data as described in the <a
+          href={TRUST_CONFIG.microsoftPrivacyStatementUrl}
+          class="text-brand-700 underline underline-offset-2"
+          rel="noopener noreferrer">Microsoft Privacy Statement</a
+        >.
+      </li>
+    </ul>
+    <p class="mt-3 text-body text-neutral-700">
+      No account, email, domain, or report identifier is ever sent to either provider, and CrawlPact
+      does not use {TRUST_CONFIG.behavioralAnalyticsProvider}'s user-identification features. If you
+      decline after accepting, CrawlPact tells both providers that consent is withdrawn, deletes
+      their cookies on crawlpact.com, and reloads the page so that neither keeps running.
+      Withdrawing consent does not delete data already sent before you withdrew it. Using these
+      providers is a disclosed, deliberate deviation from a general no-external-analytics
+      preference, made by CrawlPact's product owner. CrawlPact's own first-party product analytics
+      (see the next section) remains the authoritative measure of how the product itself is used,
+      independent of this choice.
     </p>
     <p class="mt-3 text-body text-neutral-700">
       Separately, CrawlPact records a small number of first-party product-usage events (e.g. that an
@@ -166,8 +199,7 @@ const effectiveDate = new Date(TRUST_CONFIG.policyEffectiveDate).toLocaleDateStr
       token — see CrawlPact's <a
         href="/security/"
         class="text-brand-700 underline underline-offset-2">security page</a
-      > for more detail. This first-party analytics is not affected by your
-      {TRUST_CONFIG.analyticsProvider} preference above.
+      > for more detail. This first-party analytics is not affected by your analytics preference above.
     </p>
 
     <h2 class="mt-8 text-h2 text-neutral-950">8. Billing and Paddle</h2>
@@ -188,7 +220,8 @@ const effectiveDate = new Date(TRUST_CONFIG.policyEffectiveDate).toLocaleDateStr
       <li>{TRUST_CONFIG.billingProvider} — billing and payment processing</li>
       <li>{TRUST_CONFIG.analyticsProvider} — public-page visit analytics</li>
       <li>
-        {TRUST_CONFIG.behavioralAnalyticsProvider} — public-page behavioural analytics (session recordings/heatmaps)
+        {TRUST_CONFIG.behavioralAnalyticsProvider} (Microsoft) — public-page behavioural analytics (session
+        replays, heatmaps), only after you accept
       </li>
       <li>Legal authorities, where required by law</li>
     </ul>

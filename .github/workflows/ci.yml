@@ -183,6 +183,11 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Rendered-output SEO/accessibility gate (titles, image alt, JSON-LD) —
+      # see scripts/seo-rendered-validate.ts. Needs the build output above.
+      - name: Validate rendered SEO metadata, image alt, and JSON-LD
+        run: pnpm seo:rendered:validate
+
       - name: Validate repository privacy posture (post-build source-map check)
         run: pnpm repo-privacy:validate
 

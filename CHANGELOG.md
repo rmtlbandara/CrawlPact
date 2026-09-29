@@ -14,7 +14,64 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
-_Nothing pending._
+### 2026-09-29 — Bing Site Scan remediation, Microsoft Clarity Consent V2 hardening
+
+Evidence and before/after records: `docs/baseline/2026-09-29-bing-seo-clarity/`.
+
+#### Fixed
+
+- **`/audit/` blocked by robots.txt** (Bing Site Scan ERROR). Production robots.txt dropped its
+  `Disallow: /audit/` rule, which prefix-matched the indexable, sitemap-listed landing page.
+  `/audit/<id>` results remain `noindex` (header plus meta), are never in the sitemap, and are now
+  crawlable, so that `noindex` is actually observed. `middleware.ts` uses a single
+  `isNonIndexablePath`/`isAuditResultPath` classifier. The old `startsWith("/audit/")` also
+  stamped noindex on the landing page whenever it reached middleware. Crawler fetches of a result
+  page no longer count as `result_viewed`.
+- **17 guide titles over 70 characters** (Bing WARNING). A hand-written `seoTitle` was added to
+  16 guides, and the guide suffix changed from ` | CrawlPact Guides` to ` | CrawlPact`. All 17
+  now render at 53–65 characters. Slugs, canonicals, H1s and dates are unchanged. `/about/`
+  lost a doubled brand ("About CrawlPact | CrawlPact").
+- **Article JSON-LD `headline` and `og:title` carried the brand-suffixed search title** on 53
+  article pages. `BaseLayout` now takes a separate editorial `headline`, and all five article
+  templates pass it.
+- **Microsoft Clarity never recorded a session in production.** CSP `script-src` blocked
+  `https://scripts.clarity.ms/<v>/clarity.js`, so `https://scripts.clarity.ms` was added, and
+  nothing broader. This was proven live before the change.
+- **GA loaded twice on SSR pages with consent.** The SSR gtag tag now carries the
+  `#ga-gtag-script` id the client guard checks.
+- **Revocation left `_ga` cookies in place.** The cookies are written on `.crawlpact.com`, and the
+  host-only delete missed them. Cookies are now expired in both scopes.
+
+#### Added
+
+- Clarity Consent V2: a grant with `ad_Storage: "denied"` is sent on load, and a deny is sent on
+  revocation, followed by a page reload. Microsoft restarts Clarity in cookieless mode after a
+  deny, so only a reload stops it. `_cltk` session storage is cleared. The owner-supplied snippet
+  is restored verbatim with a single project-ID source (`lib/clarity.ts`), and the loader logic
+  moved to the unit-tested `lib/analytics-loaders.ts`. The audit form is `data-clarity-mask`ed.
+- Analytics consent version 2. Everyone is re-prompted, because Clarity recording actually goes
+  live (RISK-040).
+- Regression gates:
+  - `indexability-invariant.test.ts`: every sitemap route is robots-allowed (evaluated with
+    `@crawlpact/robots`) and never noindex-classified;
+  - `seo-title.ts` and `rendered-html-audit.ts`: title, alt and JSON-LD rules;
+  - `scripts/seo-rendered-validate.ts`: post-build, in `pnpm quality` and CI;
+  - an extended `seo-metadata.spec.ts`: every served sitemap URL, including header noindex,
+    robots, titles, alt, JSON-LD and the `/audit/` landing-vs-result behaviour;
+  - `clarity.test.ts` and `analytics-loaders.test.ts`;
+  - `scripts/verify-analytics-consent.mjs`: the real-browser consent journey on a deployed
+    origin.
+- `docs/analytics/MICROSOFT_CLARITY.md` (current Clarity integration). RISK-039 records the
+  accepted Bing decorative-alt scanner warning and the owner-only Clarity settings.
+
+#### Changed
+
+- Privacy policy §3, §6, §7 and §9 now accurately disclose Clarity: session replay, heatmaps and
+  behavioural metrics, the Consent V2 signal, masking, Microsoft-domain cookies, session storage,
+  the revocation reload, and a Microsoft Privacy Statement link. They also drop the inaccurate
+  "this page" eligibility claim and the "anonymised" wording. The privacy policy has its own
+  effective date (2026-09-29). The consent banner copy mentions session replay and links the
+  policy.
 
 ## Production deployment (2026-09-07) — Google Sign-In cross-site POST transport correction
 

@@ -8,7 +8,7 @@ below rather than duplicated. Do not maintain a third active-risk list anywhere 
 
 Statuses: `open` · `mitigating` · `accepted` · `blocked` · `monitoring`.
 
-Last reviewed: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
+Last reviewed: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
 RISK-036: severity reduced P2→P3, impact/mitigation corrected to reflect that origin-pinned
 WebAuthn, self-referential CSRF, and the Cloudflare host boundary are now implemented and
 live-attached (Phase 2/3), not merely designed — closure still gated on Phase 4's remaining live
@@ -500,6 +500,53 @@ date) rather than continuing to treat each occurrence as independent noise.
   Cloudflare Preview edge path (e.g. a specific resource-contention window, a runner sizing issue),
   or a sustained period of releases pass browser-smoke/Lighthouse on the first attempt at the
   previously-normal rate.
+
+---
+
+### RISK-039 — Bing "Alt attribute for images is missing" on the decorative BrandMark (accepted scanner mismatch) and Clarity dashboard settings not verifiable from the repo
+
+- **Category**: SEO tooling / privacy configuration · **Severity**: P4
+- **Impact**: Bing Webmaster Tools' Site Scan (2026-09-29) reported 80 pages "Alt attribute for
+  images is missing". The cause is the intentionally empty `alt=""` on the decorative BrandMark next
+  to the visible "CrawlPact" wordmark. The rendered audit found 0 images with no `alt` attribute. Bing
+  may keep reporting this after the fix. Adding alt text would make screen readers announce
+  "CrawlPact" twice (W3C WAI decorative-image guidance), so the warning is deliberately not
+  "fixed". Separately, Clarity's dashboard-side masking mode, cookie-consent setting and ad
+  integrations can only be checked by the owner. CrawlPact's code never unmasks anything and
+  always signals `ad_Storage: denied`.
+- **Evidence**: `docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md`;
+  `docs/seo/STRUCTURED_DATA_AND_METADATA_POLICY.md` "Image alt text";
+  `docs/analytics/MICROSOFT_CLARITY.md` "Owner-only settings".
+- **Current mitigation**: every rendered sitemap page is gated by `rendered-html-audit.ts`: a
+  missing alt fails, and an empty alt passes only on reviewed, `aria-hidden` decorative assets.
+  `clarity.test.ts` fails on any `data-clarity-unmask`.
+- **Owner**: Product owner · **Trigger**: next Bing Site Scan; any Clarity settings change
+- **Review date**: 2026-09-29 · **Target phase**: ongoing
+- **Status**: accepted
+- **Acceptance criteria for closure**: Bing stops flagging decorative empty alts, or the owner
+  confirms Clarity masking is Balanced/Strict with no unmask rules and no ads integration (which
+  closes the Clarity half).
+
+---
+
+### RISK-040 — Analytics consent re-prompt (consent version 2) temporarily lowers GA/Clarity coverage
+
+- **Category**: Data quality (growth measurement) · **Severity**: P4
+- **Impact**: `ANALYTICS_CONSENT_VERSION` moved 1 → 2 on 2026-09-29, when Clarity session replay
+  actually went live (it had been CSP-blocked, so it never ran). Every earlier consent is now
+  treated as "no decision", and returning visitors see the banner again. GA4 sessions and
+  landing-page metrics will dip until visitors re-decide. This is not a real traffic change, and
+  it must not be read as one in growth reviews.
+- **Evidence**: `apps/web/src/lib/consent.ts`; `docs/analytics/CONSENT_AND_ANALYTICS_PREFERENCE_MODEL.md`
+  "Consent versioning".
+- **Current mitigation**: first-party `product_events` (consent-independent) remain the
+  authoritative funnel. Consent grant/decline counts are visible in Super Admin "Measurement
+  health".
+- **Owner**: Product owner · **Trigger**: any GA4 week-over-week comparison spanning 2026-09-29
+- **Review date**: 2026-09-29 · **Target phase**: self-resolving
+- **Status**: monitoring
+- **Acceptance criteria for closure**: four weeks after release, or once the consent grant rate
+  stabilises.
 
 ---
 
