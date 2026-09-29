@@ -127,3 +127,33 @@ describe("extractTitle / extractH1Text", () => {
     );
   });
 });
+
+describe("auditJsonLd — BreadcrumbList origin", () => {
+  const page = (itemUrl: string) =>
+    `<script type="application/ld+json">${JSON.stringify({
+      "@graph": [
+        { "@type": "Organization" },
+        { "@type": "WebSite" },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [{ "@type": "ListItem", position: 1, name: "Guides", item: itemUrl }],
+        },
+      ],
+    })}</script>`;
+
+  it("accepts breadcrumbs on the canonical origin in any environment (CI builds on http://localhost)", () => {
+    expect(
+      auditJsonLd(page("http://localhost:4321/guides/"), "http://localhost:4321/guides/x/"),
+    ).toEqual([]);
+    expect(
+      auditJsonLd(page("https://crawlpact.com/guides/"), "https://crawlpact.com/guides/x/"),
+    ).toEqual([]);
+  });
+
+  it("rejects relative and cross-origin breadcrumb URLs", () => {
+    expect(auditJsonLd(page("/guides/"), "https://crawlpact.com/guides/x/")).toHaveLength(1);
+    expect(
+      auditJsonLd(page("https://evil.example/guides/"), "https://crawlpact.com/guides/x/"),
+    ).toHaveLength(1);
+  });
+});

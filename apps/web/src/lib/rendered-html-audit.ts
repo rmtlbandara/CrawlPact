@@ -165,8 +165,14 @@ export function auditJsonLd(html: string, canonicalUrl: string | null): string[]
           if (item.position !== index + 1) issues.push("BreadcrumbList positions are not 1..n");
           if (typeof item.name !== "string" || !item.name)
             issues.push("BreadcrumbList item has no name");
-          if (typeof item.item !== "string" || !item.item.startsWith("https://")) {
+          // Absolute http(s) URL on the page's own origin. The origin comes from the build's
+          // `site` (https://crawlpact.com in production, http://localhost:4321 in CI), so
+          // comparing against the canonical's origin, not a hard-coded scheme, is the real rule.
+          const url = typeof item.item === "string" ? URL.parse(item.item) : null;
+          if (!url || !/^https?:$/.test(url.protocol)) {
             issues.push("BreadcrumbList item has no absolute URL");
+          } else if (canonicalUrl && url.origin !== URL.parse(canonicalUrl)?.origin) {
+            issues.push(`BreadcrumbList item "${url.href}" is not on the canonical origin`);
           }
         });
       }
