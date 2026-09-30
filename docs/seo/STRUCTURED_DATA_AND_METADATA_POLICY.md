@@ -104,3 +104,23 @@ The post-release Bing Site Scan (2026-09-30) reported 81 pages, 0 errors and 81 
 them this alt warning (80 plus the now-crawlable `/audit/`). Remaining Bing ALT warnings for the
 BrandMark are an **accepted, documented scanner mismatch**
 (`docs/status/KNOWN_RISKS.md`), not an accessibility defect.
+
+## Insights (`/insights/*`, 2026-09-30)
+
+- **Type.** `BlogPosting`, only on Insight articles (`articleType` prop on `BaseLayout`); every
+  other article page keeps `Article`, byte-for-byte unchanged. Exactly one article node per page —
+  `auditJsonLd` fails a page carrying both.
+- **Properties.** `headline` (= H1 = `og:title`), `description`, `url` and `mainEntityOfPage`
+  (canonical), `datePublished`, `dateModified` (`updatedDate ?? publishedDate`), `author` and
+  `publisher` = Organization "CrawlPact" (no invented people), `image` = the article's 16x9, 4x3
+  and 1x1 diagram cards (Google's Article guidance). `BreadcrumbList` = Insights → title, matching
+  the visible breadcrumb. No FAQPage, no AI-specific schema.
+- **Titles.** Same model as guides via `editorialDocumentTitle` (`lib/seo-title.ts`): editorial
+  `title` owns H1/`og:title`/`headline`; a hand-written `seoTitle` keeps the rendered title within
+  70 characters. All five launch titles render at 56–64 characters.
+- **Robots meta.** Articles send `max-image-preview:large` (permissive; Google Discover's
+  large-image requirement). Never `noindex`, `nosnippet`, `nocache` or `noarchive`.
+- **Images.** `og:image` is the article's own 1200×630 card (`/og/insights/<slug>.png`); the hub
+  uses `/og/insights.png`. `seo-rendered-validate` fails an Insight whose `og:image` or any
+  `BlogPosting.image` file is missing from the build, and warns for any other page — which surfaced
+  the pre-existing missing `/og/platforms.png` (see `docs/status/KNOWN_RISKS.md`).

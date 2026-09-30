@@ -41,6 +41,7 @@ const SITEMAP_PATHS = [
   ...collectionSlugs("guides").map((slug) => `/guides/${slug}/`),
   ...collectionSlugs("verticals").map((slug) => `/for/${slug}/`),
   ...collectionSlugs("platforms").map((slug) => `/platforms/${slug}/`),
+  ...collectionSlugs("insights").map((slug) => `/insights/${slug}/`),
   // Research slugs live in D1; the prefix rule is what matters here.
   "/research/example-publication/",
 ];
@@ -70,6 +71,14 @@ describe("every sitemap route is crawlable and indexable", () => {
   it("covers a realistically-sized route set (sanity check the derivation itself)", () => {
     expect(SITEMAP_PATHS.length).toBeGreaterThan(70);
     expect(SITEMAP_PATHS).toContain("/audit/");
+  });
+
+  it("includes the Insights hub and every Insight (Insights Phase 1)", () => {
+    expect(SITEMAP_PATHS).toContain("/insights/");
+    expect(collectionSlugs("insights").length).toBeGreaterThan(0);
+    for (const slug of collectionSlugs("insights")) {
+      expect(SITEMAP_PATHS).toContain(`/insights/${slug}/`);
+    }
   });
 
   for (const path of SITEMAP_PATHS) {
@@ -102,6 +111,22 @@ describe("private and non-indexable route families stay excluded", () => {
   it("no sitemap route is an audit result page", () => {
     expect(SITEMAP_PATHS.filter(isAuditResultPath)).toEqual([]);
   });
+});
+
+/**
+ * Page-view product events (Insights `insight_viewed`, `landing_viewed`, ...) are written by
+ * `POST /api/analytics/track`. A search crawler that renders JavaScript would fire them too, so
+ * the endpoint must stay robots-disallowed for the crawlers that render pages — the reason
+ * Googlebot/bingbot article views can't inflate product metrics (Insights Phase 1,
+ * docs/analytics/PRODUCT_EVENT_REGISTRY.md "Insights").
+ */
+describe("the analytics beacon endpoint is closed to compliant crawlers", () => {
+  const robots = parseRobotsTxt(PRODUCTION_ROBOTS_TXT);
+  for (const token of SEARCH_CRAWLER_TOKENS) {
+    it(`${token} may not fetch /api/analytics/track`, () => {
+      expect(evaluateRobots(robots, token, "/api/analytics/track").result).toBe("blocked");
+    });
+  }
 });
 
 describe("isAuditResultPath — landing page vs. result page", () => {

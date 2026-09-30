@@ -1,0 +1,176 @@
+/* Shared visual system for Insights diagram cards (scripts/generate-insight-images.mjs). Matches the
+   existing /og/*.png section cards: #101820 ground, system sans, brand icon top-left. */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html,
+body {
+  width: var(--w);
+  height: var(--h);
+  background: #101820;
+  color: #f7f9fa;
+  font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--u) * 3) calc(var(--u) * 4);
+  gap: calc(var(--u) * 1.4);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(30, 136, 168, 0.22), transparent 42%),
+    radial-gradient(circle at 0% 100%, rgba(92, 201, 138, 0.1), transparent 38%), #101820;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.9);
+  font-size: calc(var(--u) * 1.15);
+  color: #c8d0d6;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.top img {
+  width: calc(var(--u) * 2.6);
+  height: calc(var(--u) * 2.6);
+}
+.pill {
+  margin-left: auto;
+  border: 1px solid rgba(200, 208, 214, 0.35);
+  border-radius: 999px;
+  padding: calc(var(--u) * 0.35) calc(var(--u) * 0.9);
+  font-size: calc(var(--u) * 0.95);
+  color: #9fb3c0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+h1 {
+  font-size: calc(var(--u) * 2.75);
+  line-height: 1.12;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  max-width: 28ch;
+}
+.diagram {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: calc(var(--u) * 1.2);
+  min-height: 0;
+}
+.tall .diagram {
+  flex-direction: column;
+  justify-content: center;
+}
+.tall .diagram .box {
+  flex: 0 0 auto;
+}
+/* Flat ground for the PNG social card: gradients inflate PNG size ~5x for no information. */
+body.flat {
+  background: #101820;
+}
+.box {
+  flex: 1;
+  border: 1.5px solid rgba(200, 208, 214, 0.28);
+  border-radius: calc(var(--u) * 0.8);
+  background: rgba(255, 255, 255, 0.04);
+  padding: calc(var(--u) * 1.1) calc(var(--u) * 1.2);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.5);
+  min-width: 0;
+}
+.box.accent {
+  border-color: rgba(59, 180, 214, 0.75);
+  background: rgba(59, 180, 214, 0.1);
+}
+.box.good {
+  border-color: rgba(92, 201, 138, 0.7);
+  background: rgba(92, 201, 138, 0.08);
+}
+.box.warn {
+  border-color: rgba(240, 160, 75, 0.75);
+  background: rgba(240, 160, 75, 0.08);
+}
+.label {
+  font-size: calc(var(--u) * 0.85);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #9fb3c0;
+  font-weight: 700;
+}
+.big {
+  font-size: calc(var(--u) * 1.7);
+  font-weight: 750;
+  line-height: 1.12;
+}
+.body {
+  font-size: calc(var(--u) * 1.05);
+  line-height: 1.35;
+  color: #c8d0d6;
+}
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  /* URL paths are case-sensitive: never let an uppercase label rewrite "/audit/" as "/AUDIT/". */
+  text-transform: none;
+  letter-spacing: 0;
+}
+.op {
+  align-self: center;
+  font-size: calc(var(--u) * 2.4);
+  font-weight: 800;
+  color: #3bb4d6;
+  flex: 0 0 auto;
+}
+.tall .op {
+  font-size: calc(var(--u) * 1.8);
+  line-height: 1;
+}
+.tall .op.arrow {
+  transform: rotate(90deg);
+}
+.foot {
+  font-size: calc(var(--u) * 1.05);
+  color: #9fb3c0;
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--u) * 1);
+}
+.foot strong {
+  color: #f7f9fa;
+}
+.grid .box {
+  padding: calc(var(--u) * 0.9) calc(var(--u) * 1.1);
+  gap: calc(var(--u) * 0.35);
+}
+.grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(var(--u) * 0.9);
+}
+.tall .grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+.tag {
+  display: inline-block;
+  font-size: calc(var(--u) * 0.72);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #101820;
+  background: #3bb4d6;
+  border-radius: 999px;
+  padding: 0.15em 0.6em;
+  vertical-align: middle;
+}
+.ok {
+  color: #5cc98a;
+  font-weight: 700;
+}
+.no {
+  color: #f0a04b;
+  font-weight: 700;
+}

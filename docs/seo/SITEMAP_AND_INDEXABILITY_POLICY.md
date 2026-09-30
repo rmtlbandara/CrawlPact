@@ -111,3 +111,29 @@ the landing page. Production escaped only because `/audit/` is served from asset
 
 - `scripts/seo-rendered-validate.ts` (`pnpm quality` and CI after `build`): the same title, alt and
   JSON-LD rules applied to every prerendered page in the build output.
+
+## 2026-09-30 addendum: CrawlPact Insights (`/insights/`)
+
+| Route               | Crawlable | Indexable                           | Sitemap | `lastmod`                                                                                    |
+| ------------------- | --------- | ----------------------------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `/insights/`        | Yes       | Yes                                 | Listed  | Newest Insight `publishedDate` (the hub's listing changes only when an Insight is published) |
+| `/insights/<slug>/` | Yes       | Yes, plus `max-image-preview:large` | Listed  | `updatedDate ?? publishedDate`                                                               |
+
+- **One sitemap.** Insights join the existing `/sitemap.xml`; a separate Insights sitemap is only
+  worth adding when volume makes segmented diagnostics useful.
+- **No taxonomy URLs.** No category, tag, date, author, pagination, feed, AMP or print variants
+  exist; the four categories are editorial labels only.
+- **robots.txt unchanged.** `/insights/` matches no `Disallow` prefix; the invariant test covers
+  every Insight automatically (collection directory → sitemap route set).
+- **`lastmod` precision.** Bing's July 2025 sitemap guidance recommends a full ISO 8601 date and
+  time; Google's own example uses a plain date, and the sitemaps protocol accepts one. Editorial
+  dates are day-granular, so a date alone is the truthful value; no invented time is added.
+- **Discovery.** Crawlable internal links + the sitemap for every engine; IndexNow for
+  participating engines through Cloudflare Crawler Hints (zone flag `crawlhints_enabled`, verified
+  2026-09-30 — reports first-fetch cache MISSes). No direct IndexNow client and no use of Google's
+  Indexing API (restricted to `JobPosting`/`BroadcastEvent` pages).
+- **Enforcement.** `indexability-invariant.test.ts` (sitemap route set incl. every Insight),
+  `route-registry.test.ts` (`/insights` + `/insights/:slug` one-hop 301s and Static Assets
+  aliases), `seo-metadata.spec.ts` (served sitemap walk, now also rejecting `nocache`/`noarchive`/
+  `nosnippet` in the `X-Robots-Tag` header), `insights.spec.ts` (hub `lastmod`, exact Insights URL
+  count, redirects), `seo-rendered-validate.ts` (per-article rendered checks).

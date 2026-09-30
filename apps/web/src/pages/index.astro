@@ -10,6 +10,7 @@ import CrawlerPurposeSection from "../components/homepage/CrawlerPurposeSection.
 import VerticalsSection from "../components/homepage/VerticalsSection.astro";
 import AgencySection from "../components/homepage/AgencySection.astro";
 import PricingPreviewSection from "../components/homepage/PricingPreviewSection.astro";
+import LatestInsightsSection from "../components/homepage/LatestInsightsSection.astro";
 import { Accordion } from "@crawlpact/ui";
 import { CRAWLER_PURPOSE_LABELS } from "@crawlpact/registry";
 import { BRAND } from "../config/brand";
@@ -251,6 +252,9 @@ const faqItems = [
       </div>
     </div>
   </section>
+
+  <!-- Insights Phase 1 — latest three Insights (static, build-time) -->
+  <LatestInsightsSection />
 
   <!-- Section 8 — Supported signals -->
   <section class="mx-auto max-w-[1240px] px-4 py-16 sm:px-6">

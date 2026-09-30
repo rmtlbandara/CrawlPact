@@ -4,6 +4,7 @@ seoTitle: "robots.txt vs. meta robots vs. X-Robots-Tag"
 description: "Three different mechanisms can restrict crawler access, at different scopes and for different content types. A decision guide for choosing between them."
 category: "decision"
 publishedDate: "2026-07-24"
+updatedDate: "2026-09-30"
 ---
 
 Three separate, standard mechanisms can express a crawling or indexing restriction, and they
@@ -38,3 +39,12 @@ Adding a meta robots or `X-Robots-Tag` "noindex" directive to a page that's also
 [Content Signals checker](/tools/content-signals-checker/) surfaces the meta robots tag,
 `X-Robots-Tag` header, and canonical URL together, alongside the `robots.txt` result, so you can
 see whether they actually agree.
+
+## A real-world example
+
+CrawlPact hit a version of this on its own site in September 2026: a `Disallow: /audit/` rule
+meant for audit-result pages also blocked the public `/audit/` landing page — and hid the result
+pages' own `noindex` from crawlers. The
+[Bing Site Scan case study](/insights/robots-txt-noindex-bing-site-scan-case-study/) walks through
+the root cause, why the fix was `noindex` on crawlable pages rather than a narrower block, and the
+test that now guards against it.

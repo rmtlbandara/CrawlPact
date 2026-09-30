@@ -140,8 +140,15 @@ export function auditJsonLd(html: string, canonicalUrl: string | null): string[]
   if (!types.includes("Organization")) issues.push("JSON-LD graph has no Organization node");
   if (!types.includes("WebSite")) issues.push("JSON-LD graph has no WebSite node");
 
+  const articleNodes = nodes.filter(isArticleNode);
+  if (articleNodes.length > 1) {
+    issues.push(
+      `JSON-LD graph has ${articleNodes.length} article nodes (${articleNodes.map((node) => String(node["@type"])).join(", ")}) — exactly one is allowed`,
+    );
+  }
+
   for (const node of nodes) {
-    if (node["@type"] === "Article") {
+    if (isArticleNode(node)) {
       const headline = node.headline;
       if (typeof headline !== "string" || headline.trim() === "") {
         issues.push("Article has no headline");
@@ -179,6 +186,16 @@ export function auditJsonLd(html: string, canonicalUrl: string | null): string[]
     }
   }
   return issues;
+}
+
+/**
+ * `Article` (guides, crawlers, platforms) or `BlogPosting` (Insights, since 2026-09-30) — both are
+ * schema.org article types Google's Article structured data supports, and both get the same rules.
+ */
+export const ARTICLE_TYPES = ["Article", "BlogPosting"] as const;
+
+export function isArticleNode(node: JsonLdNode): boolean {
+  return (ARTICLE_TYPES as readonly unknown[]).includes(node["@type"]);
 }
 
 /** The H1's text content, entities decoded for the few the templates emit. */

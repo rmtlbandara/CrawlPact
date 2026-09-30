@@ -39,6 +39,11 @@ const ROUTES = [
   "/research",
   "/guides",
   "/guides/applebot-vs-applebot-extended",
+  // Insights Phase 1: the hub, and articles with scrollable comparison tables (each wrapped in a
+  // focusable, labelled region — axe scrollable-region-focusable) and a long sources list.
+  "/insights",
+  "/insights/robots-txt-noindex-bing-site-scan-case-study",
+  "/insights/google-vs-bing-ai-search-visibility",
   "/for/agencies",
   "/for/publishers",
   "/for/saas-and-documentation",

@@ -115,6 +115,32 @@ describe("auditJsonLd", () => {
     ]);
     expect(auditJsonLd(html, "https://crawlpact.com/guides/x/")).toEqual([]);
   });
+
+  const post = {
+    "@type": "BlogPosting",
+    headline: "IndexNow vs XML Sitemaps: What Each One Does for Search Discovery",
+    datePublished: "2026-09-30",
+    url: "https://crawlpact.com/insights/x/",
+  };
+
+  it("applies the same article rules to an Insights BlogPosting", () => {
+    expect(auditJsonLd(graph([...base, post]), "https://crawlpact.com/insights/x/")).toEqual([]);
+    const branded = { ...post, headline: `${post.headline} | CrawlPact` };
+    expect(
+      auditJsonLd(graph([...base, branded]), "https://crawlpact.com/insights/x/"),
+    ).toHaveLength(1);
+    const noDate = { ...post, datePublished: undefined };
+    expect(auditJsonLd(graph([...base, noDate]), "https://crawlpact.com/insights/x/")).toContain(
+      "Article has no datePublished",
+    );
+  });
+
+  it("fails a page carrying both an Article and a BlogPosting node for the same article", () => {
+    const html = graph([...base, post, { ...post, "@type": "Article" }]);
+    expect(auditJsonLd(html, "https://crawlpact.com/insights/x/").join(" ")).toContain(
+      "exactly one is allowed",
+    );
+  });
 });
 
 describe("extractTitle / extractH1Text", () => {

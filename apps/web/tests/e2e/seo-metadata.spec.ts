@@ -78,6 +78,11 @@ test.describe("Sitemap-listed pages carry correct, unique SEO metadata", () => {
       if (/noindex|none/i.test(robotsHeader)) {
         failures.push(`${path}: X-Robots-Tag "${robotsHeader}" but listed in the public sitemap`);
       }
+      if (/nocache|noarchive|nosnippet/i.test(robotsHeader)) {
+        failures.push(
+          `${path}: X-Robots-Tag "${robotsHeader}" restricts caching/snippets on a public page (Bing/Copilot grounding)`,
+        );
+      }
       if (/nocache|noarchive|nosnippet/i.test(html.match(/<meta name="robots"[^>]*>/)?.[0] ?? "")) {
         failures.push(
           `${path}: robots meta restricts caching/snippets on a public page (Bing/Copilot grounding)`,
@@ -99,6 +104,24 @@ test.describe("Sitemap-listed pages carry correct, unique SEO metadata", () => {
       const images = auditImages(html);
       failures.push(...images.issues.map((issue) => `${path}: ${issue}`));
       failures.push(...auditJsonLd(html, canonical).map((issue) => `${path}: ${issue}`));
+
+      if (path.startsWith("/insights/") && path !== "/insights/") {
+        const posts = extractJsonLdNodes(html).filter(
+          (node) => node["@type"] === "BlogPosting" || node["@type"] === "Article",
+        );
+        const h1 = extractH1Text(html);
+        const ogTitleText = ogTitle?.replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+        if (posts.length !== 1 || posts[0]!["@type"] !== "BlogPosting") {
+          failures.push(`${path}: expected exactly one BlogPosting node`);
+        } else if (posts[0]!.headline !== h1) {
+          failures.push(`${path}: BlogPosting headline is not the H1 "${h1}"`);
+        }
+        if (ogTitleText !== h1)
+          failures.push(`${path}: og:title "${ogTitle}" is not the H1 "${h1}"`);
+        if (!/<section[^>]*aria-labelledby="sources"/.test(html)) {
+          failures.push(`${path}: no rendered Sources section`);
+        }
+      }
 
       if (path.startsWith("/guides/") && path !== "/guides/") {
         const article = extractJsonLdNodes(html).find((node) => node["@type"] === "Article");

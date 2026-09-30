@@ -9,22 +9,137 @@
 //   - JSON-LD parses; Organization/WebSite present; Article headline has no brand suffix and
 //     equals the page H1 on guides; BreadcrumbList well-formed
 //
+//   - og:image resolves to a real file in the build (error on Insights, warning elsewhere)
+//   - Insights (2026-09-30): one BlogPosting whose headline, og:title and H1 agree; dates equal the
+//     frontmatter and are visible; Organization author; every image file exists; the Sources list
+//     matches the frontmatter; max-image-preview:large; breadcrumbs match
+//
 // SSR pages (pricing, status, /for/*, research...) aren't in the build output; the e2e spec
 // apps/web/tests/e2e/seo-metadata.spec.ts applies the same rules to every URL the served
 // /sitemap.xml lists, SSR included. Read-only, no network.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { parse as parseYaml } from "yaml";
 import { assessRenderedTitle } from "../apps/web/src/lib/seo-title.ts";
 import {
   auditImages,
   auditJsonLd,
+  decodeEntities,
   extractH1Text,
   extractJsonLdNodes,
   extractTitle,
+  isArticleNode,
 } from "../apps/web/src/lib/rendered-html-audit.ts";
 
 const DIST = path.resolve(import.meta.dirname, "../apps/web/dist/client");
+const INSIGHTS_CONTENT = path.resolve(import.meta.dirname, "../apps/web/src/content/insights");
+
+type InsightFrontmatter = {
+  title: string;
+  publishedDate: string;
+  updatedDate?: string;
+  sources: { url: string }[];
+};
+
+function loadInsightFrontmatter(): Map<string, InsightFrontmatter> {
+  const map = new Map<string, InsightFrontmatter>();
+  for (const file of readdirSync(INSIGHTS_CONTENT).filter((name) => name.endsWith(".md"))) {
+    const raw = readFileSync(path.join(INSIGHTS_CONTENT, file), "utf8");
+    const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(raw)?.[1] ?? "";
+    map.set(file.slice(0, -3), parseYaml(frontmatter) as InsightFrontmatter);
+  }
+  return map;
+}
+
+function metaContent(html: string, attribute: string, value: string): string | null {
+  const pattern = new RegExp(`<meta ${attribute}="${value}" content="([^"]*)"`);
+  return pattern.exec(html)?.[1] ?? null;
+}
+
+/** Maps an absolute or root-relative asset URL to its file in the build output. */
+function distFileFor(url: string): string {
+  return path.join(DIST, decodeURIComponent(new URL(url, "https://crawlpact.com").pathname));
+}
+
+function checkInsightArticle(
+  route: string,
+  html: string,
+  frontmatter: InsightFrontmatter,
+  errors: string[],
+): void {
+  const nodes = extractJsonLdNodes(html);
+  const articles = nodes.filter(isArticleNode);
+  const post = articles.find((node) => node["@type"] === "BlogPosting");
+  const h1 = extractH1Text(html);
+  const ogTitle = metaContent(html, "property", "og:title");
+  if (articles.length !== 1 || !post) {
+    errors.push(
+      `${route}: expected exactly one BlogPosting node, found ${articles.map((n) => n["@type"]).join(", ") || "none"}`,
+    );
+    return;
+  }
+  if (post.headline !== h1)
+    errors.push(`${route}: BlogPosting headline "${String(post.headline)}" != H1 "${h1}"`);
+  if (h1 !== frontmatter.title) errors.push(`${route}: H1 "${h1}" != frontmatter title`);
+  if (ogTitle === null || decodeEntities(ogTitle) !== h1)
+    errors.push(`${route}: og:title "${ogTitle}" != H1 "${h1}"`);
+  if (post.datePublished !== frontmatter.publishedDate) {
+    errors.push(
+      `${route}: datePublished "${String(post.datePublished)}" != publishedDate "${frontmatter.publishedDate}"`,
+    );
+  }
+  const expectedModified = frontmatter.updatedDate ?? frontmatter.publishedDate;
+  if (post.dateModified !== expectedModified) {
+    errors.push(`${route}: dateModified "${String(post.dateModified)}" != "${expectedModified}"`);
+  }
+  const author = post.author as { "@type"?: string; name?: string } | undefined;
+  if (author?.["@type"] !== "Organization" || author.name !== "CrawlPact") {
+    errors.push(`${route}: author must be the Organization "CrawlPact" (no invented people)`);
+  }
+  const images = Array.isArray(post.image) ? (post.image as string[]) : [];
+  if (images.length !== 3)
+    errors.push(`${route}: BlogPosting.image should list the 16x9, 4x3 and 1x1 cards`);
+  for (const image of images) {
+    if (!existsSync(distFileFor(image)))
+      errors.push(`${route}: BlogPosting.image "${image}" is not in the build`);
+  }
+  if (!html.includes(`<time datetime="${frontmatter.publishedDate}"`)) {
+    errors.push(
+      `${route}: no visible <time datetime="${frontmatter.publishedDate}"> publication date`,
+    );
+  }
+  if (!/By CrawlPact/.test(html)) errors.push(`${route}: no visible "By CrawlPact" attribution`);
+  if (metaContent(html, "name", "robots") !== "max-image-preview:large") {
+    errors.push(`${route}: expected <meta name="robots" content="max-image-preview:large">`);
+  }
+  const sourcesSection = /<section[^>]*aria-labelledby="sources"[^>]*>([\s\S]*?)<\/section>/.exec(
+    html,
+  )?.[1];
+  if (!sourcesSection) {
+    errors.push(`${route}: no rendered Sources section`);
+  } else {
+    const rendered = [...sourcesSection.matchAll(/<a href="([^"]*)"/g)].map((m) =>
+      decodeEntities(m[1]!),
+    );
+    const expected = frontmatter.sources.map((source) => source.url);
+    if (rendered.join("\n") !== expected.join("\n")) {
+      errors.push(`${route}: rendered Sources list does not match the frontmatter sources`);
+    }
+  }
+  const crumbs = nodes.find((node) => node["@type"] === "BreadcrumbList")?.itemListElement as
+    { name?: string }[] | undefined;
+  if (crumbs?.map((crumb) => crumb.name).join(" / ") !== `Insights / ${frontmatter.title}`) {
+    errors.push(`${route}: BreadcrumbList is not "Insights / <title>"`);
+  }
+  const visibleCrumb =
+    /<nav[^>]*aria-label="Breadcrumb"[^>]*>[\s\S]*?aria-current="page"[^>]*>([^<]+)</
+      .exec(html)?.[1]
+      ?.trim();
+  if (visibleCrumb === undefined || decodeEntities(visibleCrumb) !== frontmatter.title) {
+    errors.push(`${route}: visible breadcrumb does not end in the article title`);
+  }
+}
 
 function htmlFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -44,6 +159,8 @@ try {
 
 const errors: string[] = [];
 const warnings: string[] = [];
+const insightFrontmatter = loadInsightFrontmatter();
+const insightRoutesSeen = new Set<string>();
 const titles = new Map<string, string>();
 let checked = 0;
 let decorativeImages = 0;
@@ -75,6 +192,21 @@ for (const file of files) {
   const canonical = /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1] ?? null;
   errors.push(...auditJsonLd(html, canonical).map((issue) => `${route}: ${issue}`));
 
+  const ogImage = metaContent(html, "property", "og:image");
+  if (ogImage && !existsSync(distFileFor(ogImage))) {
+    (route.startsWith("/insights/") ? errors : warnings).push(
+      `${route}: og:image "${new URL(ogImage).pathname}" does not exist in the build`,
+    );
+  }
+
+  if (route.startsWith("/insights/") && route !== "/insights/") {
+    const slug = route.split("/")[2]!;
+    const frontmatter = insightFrontmatter.get(slug);
+    if (!frontmatter) errors.push(`${route}: rendered page has no matching Insight source file`);
+    else checkInsightArticle(route, html, frontmatter, errors);
+    insightRoutesSeen.add(slug);
+  }
+
   if (route.startsWith("/guides/") && route !== "/guides/") {
     const article = extractJsonLdNodes(html).find((node) => node["@type"] === "Article");
     const h1 = extractH1Text(html);
@@ -82,6 +214,11 @@ for (const file of files) {
       errors.push(`${route}: Article headline "${String(article?.headline)}" != H1 "${h1}"`);
     }
   }
+}
+
+for (const slug of insightFrontmatter.keys()) {
+  if (!insightRoutesSeen.has(slug))
+    errors.push(`/insights/${slug}/: Insight source has no prerendered page`);
 }
 
 if (warnings.length > 0) {

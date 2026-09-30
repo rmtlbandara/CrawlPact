@@ -22,8 +22,15 @@ describe("isPublicOnlyPath — Phase 2 executable form of the route ownership ma
       "/guides/robots-txt-syntax-basics",
       "/platforms/wordpress",
       "/tools/ai-crawler-checker",
+      "/insights/indexnow-vs-xml-sitemaps",
     ]) {
       expect(isPublicOnlyPath(path)).toBe(true);
+    }
+  });
+
+  it("classifies the Insights hub as public-only, so app.crawlpact.com never serves it (Insights Phase 1)", () => {
+    for (const path of ["/insights", "/insights/", "/insights/index.html"]) {
+      expect(isPublicOnlyPath(path), path).toBe(true);
     }
   });
 

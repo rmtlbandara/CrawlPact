@@ -17,12 +17,20 @@ export const TITLE_MAX_LENGTH = 70;
 /** Above this a title still passes but is reported for review. */
 export const TITLE_REVIEW_LENGTH = 65;
 
-export type GuideTitleFields = { title: string; seoTitle?: string | undefined };
+/** Any content entry with an editorial headline and an optional hand-written search title. */
+export type EditorialTitleFields = { title: string; seoTitle?: string | undefined };
+export type GuideTitleFields = EditorialTitleFields;
+
+/**
+ * The final rendered `<title>` for an editorial content page — guides and, since 2026-09-30,
+ * Insights. One implementation so the two families can never apply different title rules.
+ */
+export function editorialDocumentTitle(entry: EditorialTitleFields): string {
+  return `${entry.seoTitle ?? entry.title}${BRAND_TITLE_SUFFIX}`;
+}
 
 /** The final rendered `<title>` for a guide page. */
-export function guideDocumentTitle(guide: GuideTitleFields): string {
-  return `${guide.seoTitle ?? guide.title}${BRAND_TITLE_SUFFIX}`;
-}
+export const guideDocumentTitle = editorialDocumentTitle;
 
 export type TitleAssessment = { errors: string[]; warnings: string[] };
 

@@ -8,7 +8,7 @@ below rather than duplicated. Do not maintain a third active-risk list anywhere 
 
 Statuses: `open` · `mitigating` · `accepted` · `blocked` · `monitoring`.
 
-Last reviewed: 2026-09-30 (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
+Last reviewed: 2026-09-30 (Insights Phase 1: added RISK-041 inert `prose` styling on Markdown pages, RISK-042 missing `/og/platforms.png` and `/og/for.png`, RISK-043 Insights time-sensitive vendor claims, RISK-044 incomplete Google-Extended crawler reference). Earlier the same day (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
 RISK-036: severity reduced P2→P3, impact/mitigation corrected to reflect that origin-pinned
 WebAuthn, self-referential CSRF, and the Cloudflare host boundary are now implemented and
 live-attached (Phase 2/3), not merely designed — closure still gated on Phase 4's remaining live
@@ -571,6 +571,87 @@ signature was new.
 - **Status**: monitoring
 - **Acceptance criteria for closure**: four weeks after release, or once the consent grant rate
   stabilises.
+
+---
+
+### RISK-041 — Markdown content pages render with no typographic structure
+
+- **Category**: Content UX / readability · **Severity**: P3
+- **Impact**: guides, platform guides, crawler pages and vertical pages wrap their Markdown body in
+  `prose prose-neutral`, but the site ships no Tailwind typography plugin, so those classes do
+  nothing. Tailwind's preflight then renders every `##` heading at body size and weight, lists
+  without bullets and paragraphs without spacing (confirmed live on
+  `/guides/robots-txt-vs-meta-robots-vs-x-robots-tag/`, 2026-09-30). Headings stay semantic, so
+  crawlers still see the structure; human readers don't.
+- **Evidence**: `apps/web/src/styles/global.css` (no `@plugin`), `apps/web/package.json` (no
+  `@tailwindcss/typography`); Insights Phase 1 completion report.
+- **Current mitigation**: Insights (`/insights/<slug>/`) use scoped, token-based reading styles
+  (`.insight-body` in `pages/insights/[slug].astro`) and are unaffected. The other templates were
+  deliberately not changed in the Insights phase (no unrelated refactoring).
+- **Owner**: Product owner · **Trigger**: next content-template pass
+- **Review date**: 2026-09-30 · **Target phase**: next content pass
+- **Status**: open
+- **Acceptance criteria for closure**: one shared reading style (the `.insight-body` rules
+  generalised, or the typography plugin) applied to every Markdown template, verified at 360/768/
+  1280 px with the a11y suite passing.
+
+---
+
+### RISK-042 — `/og/platforms.png` and `/og/for.png` do not exist (social previews 404)
+
+- **Category**: SEO / social sharing · **Severity**: P4
+- **Impact**: all six `/platforms/*` pages set `og:image` to `/og/platforms.png` and the four `/for/*`
+  pages to `/og/for.png`; neither file was ever generated, and both return 404 in production
+  (2026-09-30). Shares of those pages show no image. Search indexing is unaffected.
+- **Evidence**: `curl -I https://crawlpact.com/og/platforms.png` → 404;
+  `scripts/og-image-sources/` has no `platforms.svg`/`for.svg`; `pnpm seo:rendered:validate` now
+  warns for the six prerendered platform pages (`/for/*` is SSR, outside the build scan).
+- **Current mitigation**: the rendered validator now reports a missing `og:image` file (error for
+  Insights, warning elsewhere) so the gap is visible on every build.
+- **Owner**: Product owner · **Trigger**: next SEO pass
+- **Review date**: 2026-09-30 · **Target phase**: next SEO pass
+- **Status**: open
+- **Acceptance criteria for closure**: `platforms.svg` and `for.svg` sources added and rasterised by
+  `scripts/generate-og-images.mjs`; the validator warning cleared; both URLs return 200.
+
+---
+
+### RISK-043 — Insights describe fast-moving vendor features (preview status, dates, metrics)
+
+- **Category**: Content accuracy · **Severity**: P3
+- **Impact**: the launch Insights describe Google's generative AI performance report and Search
+  generative AI control (rolled out worldwide 2026-08-31) and Bing AI Performance's **preview**
+  Intents, Topics, Citation Share and Compare (2026-06-16). Preview features and new reports change
+  quickly; a present-tense statement can become false without any CrawlPact change.
+- **Evidence**: `docs/seo/INSIGHTS_SEARCH_INTENT_AND_SOURCE_REGISTER.md` (claim register, all
+  verified 2026-09-30).
+- **Current mitigation**: every Insight shows its "Sources verified" date; `content:validate` warns
+  90 days after `sourceVerifiedDate`; `content:links:check` checks every source URL; the freshness
+  policy requires re-reading all sources before bumping the date.
+- **Owner**: Product owner · **Trigger**: any vendor announcement about these reports; 90-day
+  warning; broken-source report
+- **Review date**: 2026-09-30 · **Target phase**: ongoing
+- **Status**: monitoring
+- **Acceptance criteria for closure**: none — standing editorial risk, reviewed on the cadence above.
+
+---
+
+### RISK-044 — `/crawlers/google-extended/` omits Gemini grounding from its scope
+
+- **Category**: Content accuracy (registry reference) · **Severity**: P4
+- **Impact**: Google's common-crawlers documentation (read 2026-09-30) says `Google-Extended`
+  governs use for training future Gemini models **and** for grounding in Gemini Apps and Grounding
+  with Google Search on Vertex AI. CrawlPact's crawler page and registry summary describe training
+  only. Not wrong, but incomplete.
+- **Evidence**: `apps/web/src/content/crawlers/google-extended.md` (`lastVerified: 2026-07-30`);
+  Google common crawlers documentation.
+- **Current mitigation**: the Google-Extended guide and Insight 1 describe the full documented scope.
+  The crawler page is registry-governed and was not edited outside the registry process.
+- **Owner**: Product owner · **Trigger**: next registry verification pass
+- **Review date**: 2026-09-30 · **Target phase**: next registry release
+- **Status**: open
+- **Acceptance criteria for closure**: registry record and crawler page updated through the
+  registry-governance process with a new `lastVerified`.
 
 ---
 

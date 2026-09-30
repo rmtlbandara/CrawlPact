@@ -25,6 +25,9 @@ export type Props = {
   breadcrumbs?: Breadcrumb[];
   extraJsonLd?: Record<string, unknown>[];
   ogImage?: string;
+  articleType?: "Article" | "BlogPosting";
+  articleImages?: string[];
+  maxImagePreviewLarge?: boolean;
 };
 
 const {
@@ -39,6 +42,9 @@ const {
   breadcrumbs,
   extraJsonLd,
   ogImage,
+  articleType,
+  articleImages,
+  maxImagePreviewLarge,
 } = Astro.props;
 
 // Marketing-only, explicit SRS §6.2 deviation (see docs/status/KNOWN_RISKS.md).
@@ -70,6 +76,9 @@ const shouldRenderClarity = shouldRenderGa;
   breadcrumbs={breadcrumbs}
   extraJsonLd={extraJsonLd}
   ogImage={ogImage}
+  articleType={articleType}
+  articleImages={articleImages}
+  maxImagePreviewLarge={maxImagePreviewLarge}
 >
   {shouldRenderGa && <GoogleAnalytics />}
   {shouldRenderClarity && <MicrosoftClarity />}

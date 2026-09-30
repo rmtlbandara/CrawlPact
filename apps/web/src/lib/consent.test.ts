@@ -63,6 +63,13 @@ describe("isGaEligibleRoute", () => {
     expect(isGaEligibleRoute("/crawlers/amazonbot")).toBe(true);
     expect(isGaEligibleRoute("/guides/robots-txt")).toBe(true);
     expect(isGaEligibleRoute("/tools/robots-checker")).toBe(true);
+    expect(isGaEligibleRoute("/insights/indexnow-vs-xml-sitemaps/")).toBe(true);
+  });
+
+  it("treats the Insights hub like the Guides hub (article pages only)", () => {
+    expect(isGaEligibleRoute("/insights/")).toBe(false);
+    expect(isGaEligibleRoute("/insights")).toBe(false);
+    expect(isGaEligibleRoute("/guides/")).toBe(false);
   });
 
   it("excludes private/low-value routes even though they render inside MarketingLayout", () => {

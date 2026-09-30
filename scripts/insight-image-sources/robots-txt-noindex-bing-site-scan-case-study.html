@@ -1,0 +1,31 @@
+<!-- {"category": "Publisher policy · Case study"} -->
+<h1>One robots.txt prefix, two URL classes</h1>
+<div class="diagram">
+  <div class="box warn">
+    <span class="label">Before · <span class="mono">Disallow: /audit/</span></span>
+    <span class="body"
+      ><span class="mono">/audit/</span> public landing page, in sitemap →
+      <span class="no">blocked</span></span
+    >
+    <span class="body"
+      ><span class="mono">/audit/&lt;id&gt;</span> result pages → blocked, so their
+      <span class="mono">noindex</span> is never seen</span
+    >
+  </div>
+  <span class="op arrow">→</span>
+  <div class="box good">
+    <span class="label">After · no <span class="mono">/audit/</span> rule</span>
+    <span class="body"
+      ><span class="mono">/audit/</span> →
+      <span class="ok">crawlable, indexable, in sitemap</span></span
+    >
+    <span class="body"
+      ><span class="mono">/audit/&lt;id&gt;</span> → <span class="ok">crawlable + noindex</span>,
+      never in sitemap</span
+    >
+  </div>
+</div>
+<div class="foot">
+  <span><strong>robots.txt controls crawling. noindex controls indexing.</strong></span
+  ><span>CrawlPact case study, Sep 2026</span>
+</div>

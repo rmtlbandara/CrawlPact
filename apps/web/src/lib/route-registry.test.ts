@@ -30,7 +30,7 @@ describe("public/_redirects matches route-registry.ts's PRERENDERED_ROUTES", () 
   }
 
   it("has wildcard rules for every prerendered content-collection route", () => {
-    for (const collection of ["crawlers", "guides", "platforms"]) {
+    for (const collection of ["crawlers", "guides", "platforms", "insights"]) {
       expect(content).toMatch(new RegExp(`^/${collection}/:slug /${collection}/:slug/ 301$`, "m"));
     }
   });
@@ -42,6 +42,7 @@ describe("public/_redirects matches route-registry.ts's PRERENDERED_ROUTES", () 
       "/crawlers/:slug",
       "/guides/:slug",
       "/platforms/:slug",
+      "/insights/:slug",
     ]);
     for (const source of declaredSources) {
       expect(known.has(source), `unexpected _redirects source "${source}"`).toBe(true);
@@ -82,8 +83,10 @@ describe("needsTrailingSlashRedirectPreview", () => {
     }
   });
 
-  it("covers every prerendered content-collection route (crawlers/guides/platforms)", () => {
+  it("covers every prerendered content-collection route (crawlers/guides/platforms/insights)", () => {
     expect(needsTrailingSlashRedirectPreview("/crawlers/amazonbot")).toBe(true);
+    expect(needsTrailingSlashRedirectPreview("/insights/indexnow-vs-xml-sitemaps")).toBe(true);
+    expect(needsTrailingSlashRedirectPreview("/insights")).toBe(true);
     expect(needsTrailingSlashRedirectPreview("/guides/robots-txt-syntax-basics")).toBe(true);
     expect(needsTrailingSlashRedirectPreview("/platforms/vercel")).toBe(true);
   });
@@ -129,7 +132,7 @@ describe("resolveStaticAssetAlias", () => {
   });
 
   it("resolves every alias form of a collection root (also an exact PRERENDERED_ROUTES entry)", () => {
-    for (const root of ["/crawlers", "/guides", "/platforms"]) {
+    for (const root of ["/crawlers", "/guides", "/platforms", "/insights"]) {
       expect(resolveStaticAssetAlias(`${root}/index.html`)).toBe(`${root}/`);
       expect(resolveStaticAssetAlias(`${root}/index`)).toBe(`${root}/`);
       expect(resolveStaticAssetAlias(`${root}.html`)).toBe(`${root}/`);
@@ -141,6 +144,7 @@ describe("resolveStaticAssetAlias", () => {
       "/crawlers/gptbot",
       "/guides/robots-txt-syntax-basics",
       "/platforms/vercel",
+      "/insights/indexnow-vs-xml-sitemaps",
     ]) {
       expect(resolveStaticAssetAlias(`${detail}/index.html`)).toBe(`${detail}/`);
       expect(resolveStaticAssetAlias(`${detail}/index`)).toBe(`${detail}/`);
@@ -206,6 +210,18 @@ describe("resolveCanonicalRedirectTarget — single centralized canonicalization
     expect(resolveCanonicalRedirectTarget("/crawlers/gptbot/index.html")).toBe("/crawlers/gptbot/");
     expect(resolveCanonicalRedirectTarget("/crawlers/gptbot/index")).toBe("/crawlers/gptbot/");
     expect(resolveCanonicalRedirectTarget("/crawlers/gptbot.html")).toBe("/crawlers/gptbot/");
+  });
+
+  it("resolves the Insights hub and an Insight article in one hop, from every alias form (Insights Phase 1)", () => {
+    for (const path of ["/insights", "/insights/index.html", "/insights/index", "/insights.html"]) {
+      expect(resolveCanonicalRedirectTarget(path), path).toBe("/insights/");
+    }
+    const article = "/insights/indexnow-vs-xml-sitemaps";
+    for (const path of [article, `${article}/index.html`, `${article}/index`, `${article}.html`]) {
+      expect(resolveCanonicalRedirectTarget(path), path).toBe(`${article}/`);
+    }
+    expect(resolveCanonicalRedirectTarget("/insights/")).toBeNull();
+    expect(resolveCanonicalRedirectTarget(`${article}/`)).toBeNull();
   });
 
   it("still resolves the plain SSR bare-path case (unrelated to the alias fix, must not regress)", () => {

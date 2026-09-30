@@ -6,7 +6,9 @@ in producing it. It applies to every public content type: crawler-reference page
 (`apps/web/src/content/crawlers/*.md`), guides (`apps/web/src/content/guides/*.md`), free-tool
 pages, `/methodology`, `/scoring`, `/scanner`, comparison/decision content, vertical landing pages
 (`apps/web/src/content/verticals/*.md`, Phase 7), platform guides
-(`apps/web/src/content/platforms/*.md`, Phase 7), and any future SEO article added to the site.
+(`apps/web/src/content/platforms/*.md`, Phase 7), Insights (`apps/web/src/content/insights/*.md`,
+2026-09-30 — see `docs/content/INSIGHTS_CONTENT_STANDARD.md`, which is stricter on authorship), and
+any future SEO article added to the site.
 
 It does not replace the narrower policies it builds on:
 
@@ -142,18 +144,17 @@ duplicates another's search intent follows `SEO_CONTENT_GOVERNANCE.md`'s existin
 
 ## How corrections are submitted and processed
 
-At present, CrawlPact does not have a published public correction-submission channel (a security
-or content-error contact address requires a verified legal/business contact, which is not yet
-established — see `docs/status/KNOWN_RISKS.md` and the legal-information checklist referenced
-from `docs/status/`). Until that exists:
+**Updated 2026-09-30 (Insights Phase 1).** This section previously said no public correction
+channel existed. That stopped being true when `/methodology/#corrections` went live: it asks
+readers to send the affected URL, a description, a supporting official source and a suggested
+correction to `TRUST_CONFIG.correctionsContact` (`support@crawlpact.com`), and describes the review
+steps. That page is the one public corrections process for every content type — crawler pages,
+guides, platform guides and Insights all link to it; no content family has its own policy.
 
-- Do not publish an invented contact address or form to appear to satisfy this requirement.
-- Internally, a correction is handled the same as any other content update: re-verify against a
-  primary source, update the content and its last-verified date together, and — for registry
-  entries specifically — follow the versioned-release process in
-  `CRAWLER_REGISTRY_GOVERNANCE.md` rather than silently editing a published release.
-- Adding a real public correction mechanism is a tracked follow-up, not an open-ended deferral —
-  see the legal-information checklist for what unblocks it.
+Internally, a correction is handled the same as any other content update: re-verify against a
+primary source, update the content and its last-verified date together, and — for registry
+entries specifically — follow the versioned-release process in `CRAWLER_REGISTRY_GOVERNANCE.md`
+rather than silently editing a published release.
 
 ## Rules against fabricated expertise, fake authors, and artificial freshness
 

@@ -29,3 +29,17 @@ describe("SiteFooter.astro required trust links", () => {
     expect(content).toContain(`href: "${href}"`);
   });
 });
+
+describe("SiteFooter.astro Resources column (Insights Phase 1)", () => {
+  const content = readFileSync(
+    fileURLToPath(new URL("./SiteFooter.astro", import.meta.url)),
+    "utf-8",
+  );
+
+  it("links to the Insights hub in its canonical form, next to Guides", () => {
+    expect(content).toContain('{ label: "Insights", href: "/insights/" }');
+    expect(content.indexOf('href: "/insights/"')).toBeGreaterThan(
+      content.indexOf('href: "/guides/"'),
+    );
+  });
+});

@@ -1,0 +1,68 @@
+---
+/**
+ * First-party Insights analytics (Insights Phase 1). A bundled, unhydrated script — no client
+ * framework island — that records one view event on load and delegates clicks on any
+ * `[data-insight-event]` link. Only the controlled dimensions documented in
+ * docs/analytics/PRODUCT_EVENT_REGISTRY.md ("Insights") are ever sent: never a URL, referrer, or
+ * identifier. Render once per page.
+ */
+import type { ProductEventName } from "../lib/analytics";
+
+type Props = { viewEvent: ProductEventName; insightId?: string; category?: string };
+const { viewEvent, insightId, category } = Astro.props;
+---
+
+<div
+  hidden
+  data-insights-analytics
+  data-view-event={viewEvent}
+  data-insight-id={insightId}
+  data-insight-category={category}
+>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>("[data-insights-analytics]");
+
+  function send(eventName: string | undefined, properties: Record<string, string>): void {
+    if (!eventName) return;
+    fetch("/api/analytics/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        Object.keys(properties).length > 0 ? { eventName, properties } : { eventName },
+      ),
+      keepalive: true,
+    }).catch(() => {
+      // Analytics must never surface an error to the user.
+    });
+  }
+
+  // `data-insight-<key>` attributes a link may carry, mapped to their registry property names.
+  const LINK_PROPERTIES = {
+    destinationFamily: "destination_family",
+    sourceType: "source_type",
+    ctaVariant: "cta_variant",
+  } as const;
+
+  if (root) {
+    const base: Record<string, string> = root.dataset.insightId
+      ? { insight_id: root.dataset.insightId }
+      : {};
+    send(root.dataset.viewEvent, {
+      ...base,
+      ...(root.dataset.insightCategory ? { category: root.dataset.insightCategory } : {}),
+    });
+
+    document.addEventListener("click", (event) => {
+      const link = (event.target as Element | null)?.closest<HTMLElement>("[data-insight-event]");
+      if (!link) return;
+      const properties: Record<string, string> = { ...base };
+      for (const [datasetKey, propertyName] of Object.entries(LINK_PROPERTIES)) {
+        const value = link.dataset[`insight${datasetKey[0]!.toUpperCase()}${datasetKey.slice(1)}`];
+        if (value) properties[propertyName] = value;
+      }
+      send(link.dataset.insightEvent, properties);
+    });
+  }
+</script>
