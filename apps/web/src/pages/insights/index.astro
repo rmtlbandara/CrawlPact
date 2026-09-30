@@ -13,6 +13,9 @@ import {
 } from "../../lib/insights";
 
 const insights = sortInsightsNewestFirst(await getCollection("insights"));
+// Only the first card's thumbnail is the LCP candidate: it alone loads eagerly with high fetch
+// priority, and every other thumbnail is lazy. Preview Lighthouse (2026-09-30) measured a 2.4s LCP
+// when the first three loaded eagerly in parallel (~150 KB competing for the same bandwidth).
 ---
 
 <MarketingLayout
@@ -52,7 +55,8 @@ const insights = sortInsightsNewestFirst(await getCollection("insights"));
                     width="640"
                     height="360"
                     alt={insight.data.image.alt}
-                    loading={index < 3 ? "eager" : "lazy"}
+                    loading={index === 0 ? "eager" : "lazy"}
+                    fetchpriority={index === 0 ? "high" : "auto"}
                     decoding="async"
                     class="aspect-video h-auto w-full border-b border-neutral-200 bg-neutral-950 object-cover"
                   />
