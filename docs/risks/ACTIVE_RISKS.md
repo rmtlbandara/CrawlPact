@@ -8,7 +8,7 @@ below rather than duplicated. Do not maintain a third active-risk list anywhere 
 
 Statuses: `open` · `mitigating` · `accepted` · `blocked` · `monitoring`.
 
-Last reviewed: 2026-09-30 (Insights Phase 1: added RISK-041 inert `prose` styling on Markdown pages, RISK-042 missing `/og/platforms.png` and `/og/for.png`, RISK-043 Insights time-sensitive vendor claims, RISK-044 incomplete Google-Extended crawler reference). Earlier the same day (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
+Last reviewed: 2026-09-30 (Insights Phase 1 deployed, `dae55a9`: RISK-038 recurrence recorded; RISK-041/042/044 remain open and RISK-043 monitoring, all reviewed post-deploy — see each entry. Earlier the same day, Insights Phase 1: added RISK-041 inert `prose` styling on Markdown pages, RISK-042 missing `/og/platforms.png` and `/og/for.png`, RISK-043 Insights time-sensitive vendor claims, RISK-044 incomplete Google-Extended crawler reference). Earlier the same day (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
 RISK-036: severity reduced P2→P3, impact/mitigation corrected to reflect that origin-pinned
 WebAuthn, self-referential CSRF, and the Cloudflare host boundary are now implemented and
 live-attached (Phase 2/3), not merely designed — closure still gated on Phase 4's remaining live
@@ -496,6 +496,18 @@ has now been met on the very same day, this should be looked at directly (CI run
 whether GitHub Actions or Cloudflare Preview infrastructure show any incident/degradation on this
 date) rather than continuing to treat each occurrence as independent noise.
 
+**Update — 2026-09-30 (Insights Phase 1 release)**: recurred on 5 of 8 browser-smoke attempts
+across three commits (PR #241 attempt 1; `main` `a74112a` attempt 1; PR #242 attempts 1–3). Every
+failure was an authenticated-route test (`notifications-monitoring-reliability.spec.ts`,
+`home.spec.ts` dashboard/billing/saved-domain/admin checks, `saved-domain-timeline.spec.ts`,
+authenticated `responsive-smoke` shells); the failing set changed on every attempt, and PR #242
+changed only two `<img>` attributes on `/insights/`. The only non-authenticated occurrences were
+two new Insights responsive checks on attempt 2 of PR #242, flaky (passed on retry), failing with
+"H1 not found" rather than overflow while that attempt's E2E step ran 10.9 min against ~6.
+Deterministic quality passed on every attempt; each commit eventually went fully green with no test
+changed (`a74112a` run `36687058850` attempt 2; `dae55a9` run `36699657937` attempt 1; PR #242 run
+`36693237459` attempt 4). The trigger for a direct root-cause look is still met.
+
 - **Acceptance criteria for closure**: either a root cause is identified in the CI runner or
   Cloudflare Preview edge path (e.g. a specific resource-contention window, a runner sizing issue),
   or a sustained period of releases pass browser-smoke/Lighthouse on the first attempt at the
@@ -595,6 +607,11 @@ signature was new.
   generalised, or the typography plugin) applied to every Markdown template, verified at 360/768/
   1280 px with the a11y suite passing.
 
+**Update — 2026-09-30 (post-deploy)**: the five live Insights articles were visually verified at
+320–1920 px (headings, lists, tables, inline code, callouts, sources): readable, because they use the
+scoped `.insight-body` styles. The risk now concerns only the other Markdown templates. Status
+unchanged: **open**.
+
 ---
 
 ### RISK-042 — `/og/platforms.png` and `/og/for.png` do not exist (social previews 404)
@@ -613,6 +630,10 @@ signature was new.
 - **Status**: open
 - **Acceptance criteria for closure**: `platforms.svg` and `for.svg` sources added and rasterised by
   `scripts/generate-og-images.mjs`; the validator warning cleared; both URLs return 200.
+
+**Update — 2026-09-30 (post-deploy)**: Insights do not reference either file (every Insight
+`og:image` returned 200 in production), so it did not block this release. Status unchanged:
+**open**.
 
 ---
 
@@ -634,6 +655,11 @@ signature was new.
 - **Status**: monitoring
 - **Acceptance criteria for closure**: none — standing editorial risk, reviewed on the cadence above.
 
+**Update — 2026-09-30 (post-deploy)**: all five Insights are live with `sourceVerifiedDate`
+2026-09-30; `content:links:check` resolved all 41 sources the same day. Next scheduled re-read: by
+2026-12-29 (90 days), sooner on any vendor change to the Google report/control or Bing's preview
+features. Status unchanged: **monitoring**.
+
 ---
 
 ### RISK-044 — `/crawlers/google-extended/` omits Gemini grounding from its scope
@@ -652,6 +678,9 @@ signature was new.
 - **Status**: open
 - **Acceptance criteria for closure**: registry record and crawler page updated through the
   registry-governance process with a new `lastVerified`.
+
+**Update — 2026-09-30 (post-deploy)**: unchanged; the registry record was deliberately not edited in
+this release. Status: **open**.
 
 ---
 

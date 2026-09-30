@@ -1,10 +1,10 @@
 ---
 Document owner: Engineering owner
 Status: current-authoritative
-Last verified: 2026-09-21 (Phase 2 — Search Authority, Content Moat & Organic Acquisition — complete and deployed; this header block re-verified live via `gh`, `wrangler deployments list`, and read-only D1 aggregates against production after the guarded `deploy-production.yml` run for `7dac8cd`, not carried forward). See `docs/baseline/2026-09-17-search-authority-phase2/PHASE_2_COMPLETION_REPORT.md` for the full evidence trail; Phase 1's is `docs/baseline/2026-09-17-growth-control-plane-phase1/PRODUCTION_VALIDATION.md`.
-Repository commit: d361eb3b46684f1d08ef166813af3288199880cb (main; PR #218 — squash-merged; production Worker runs this exact commit)
-Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains since Phase 3) — Worker version d4acfc48-16c6-4b1e-8b69-104484e221c4 (deployed 2026-09-21T04:28:03Z via the guarded deploy-production.yml pipeline, confirmed live via `wrangler deployments list`; previous version 2953ed9d-c9fa-4d76-a9eb-a8a309e73777, deployed 2026-09-21T02:46:42Z, is the rollback target)
-Database migration version: 0042_rum_reclassify_lighthouse_teardown_beacons.sql (42/42 applied to production, confirmed via a live D1 read 2026-09-21 — corrects 51 RUM rows a Production Lighthouse run misclassified as real, see RUM_CLASSIFICATION_AND_RESULT_CAVEATS.md)
+Last verified: 2026-09-30 (CrawlPact Insights Phase 1 deployed; commit, Worker version and migration count below re-verified live via `gh`, the Cloudflare deployments API and a read-only production D1 read. Other header lines carry their own verification dates.)
+Repository commit: dae55a9ae1f47e8aee26930e8a3bb647bb9ae712 (main; PR #241 `a74112a` + PR #242 `dae55a9`, both squash-merged; production Worker runs this exact commit)
+Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains since Phase 3) — Worker version 1f70fee1-3a4b-401b-85e8-962e82cc6908, deployment ed5ab48a-f8c4-47da-8a72-a83d48cda35c (2026-09-30T10:42:23Z via the guarded deploy-production.yml run 36703144111; rollback target da93ea29-7e68-4ae7-ab7b-21872f1fa845 / `2cb9098`)
+Database migration version: 0044_users_internal_test_classification.sql (44/44 applied to production, confirmed via a live D1 read 2026-09-30; the Insights release applied none — "No migrations to apply!")
 Crawler registry version: 2026.09.1 (active release, published 2026-09-20 via /admin/registry/releases — 24 crawlers across 9 operators, Applebot included; confirmed live 2026-09-21 by a real audit reporting `registryVersion: 2026.09.1` with 24 crawler rows and independently by a D1 count of `registry_version_entries`). First research publication live: `/research/ai-crawler-registry-landscape-september-2026/`.
 Phase 0 baseline reference: docs/baseline/2026-08-03/ (superseded on billing/migration facts by Phases 5–6; superseded on production-parity/search-foundation facts by docs/baseline/2026-09-07-phase20/)
 Review frequency: Every release, or monthly
@@ -33,6 +33,12 @@ production 2026-08-04, Worker version `630258b4-c020-4105-9ca3-550897f7c0e3`; al
 independently confirmed live (see the Phase 7 completion report).
 **Production and the default branch (`main`) are aligned** — no known drift as of the last
 deployed commit (`16fb160`).
+
+**CrawlPact Insights Phase 1, deployed 2026-09-30 (`dae55a9`):** a prerendered `/insights/` hub and
+five source-verified launch Insights, `BlogPosting` structured data on those pages only, sitemap
+81 → 87 URLs, footer and homepage discovery, five first-party events, and `/insights/*` articles on
+the GA/Clarity allowlist with unchanged consent rules. Content-only at runtime: no migration, no
+dependency, no CSP change. Evidence: `docs/baseline/2026-09-30-insights-phase1/`.
 
 **Phase 2 (Search Authority, Content Moat & Organic Acquisition), deployed 2026-09-21, commit
 `d361eb3` (final of three guarded deploys this phase; see `PHASE_2_COMPLETION_REPORT.md` for the
