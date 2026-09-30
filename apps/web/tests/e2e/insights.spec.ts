@@ -70,6 +70,13 @@ test.describe("Insights hub", () => {
       await expect(page.locator(`main a[href="/insights/${slug}/"]`)).toHaveCount(1);
     }
     await expect(page.locator("main article time[datetime]")).toHaveCount(ARTICLES.length);
+    // LCP: only the first thumbnail is eager/high priority; the rest are lazy.
+    const thumbnails = page.locator("main article img");
+    await expect(thumbnails.first()).toHaveAttribute("fetchpriority", "high");
+    await expect(thumbnails.first()).toHaveAttribute("loading", "eager");
+    for (let index = 1; index < ARTICLES.length; index++) {
+      await expect(thumbnails.nth(index)).toHaveAttribute("loading", "lazy");
+    }
     const view = trackBody(await hubView);
     expect(view.properties).toBeUndefined();
   });
