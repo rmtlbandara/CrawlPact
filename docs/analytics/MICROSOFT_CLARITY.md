@@ -100,11 +100,16 @@ mirrored in `public/_headers` (parity asserted by `security-headers.test.ts`).
   origin (27 checks), or `--expect-disabled` for Preview. Results are in
   `docs/baseline/2026-09-29-bing-seo-clarity/`.
 
-## Owner-only settings (Clarity dashboard; no API access from this repository)
+## Dashboard settings (owner-verified 2026-09-30)
 
-- Settings → Setup → **Cookie consent**: consent-required mode is fine either way, because
-  CrawlPact only loads Clarity after consent and always sends Consent V2.
-- Settings → **Masking**: keep "Balanced" or "Strict". Do not choose "Relaxed", and add no unmask
-  rules.
-- Microsoft Ads / Google Analytics integrations inside Clarity: keep off. CrawlPact signals
-  `ad_Storage: denied` and discloses no advertising use.
+These are set in the Clarity dashboard; this repository has no API access to them.
+
+| Setting                      | Verified value             | Policy                                                                                                                                                                                                                  |
+| ---------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Masking mode                 | Balanced                   | Keep Balanced or Strict; never Relaxed                                                                                                                                                                                  |
+| Custom unmask rules          | none                       | Add none: the code equivalent is forbidden by `clarity.test.ts`                                                                                                                                                         |
+| Microsoft Ads / Google Ads   | not connected              | Keep off: CrawlPact signals `ad_Storage: denied` and has no advertising use                                                                                                                                             |
+| Google Analytics integration | connected (owner decision) | Acceptable: an account-level OAuth link that shows GA4 reporting in the Clarity dashboard. Microsoft states Clarity doesn't send playback URLs to GA4, and a live check found no Clarity parameters in page GA traffic. |
+| Cookie consent mode          | either setting works       | CrawlPact only loads Clarity after consent and always sends Consent V2                                                                                                                                                  |
+
+Live recordings have been arriving and rendering correctly since the 2026-09-29 release.

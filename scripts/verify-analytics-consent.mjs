@@ -25,9 +25,8 @@ const base = (process.argv[2] ?? "https://crawlpact.com").replace(/\/$/, "");
 const expectDisabled = process.argv.includes("--expect-disabled");
 const PROJECT = "yf18yfb8m9";
 const CLARITY_TAG = `https://www.clarity.ms/tag/${PROJECT}`;
-// Pre-existing, unrelated, dashboard-only item (docs/status/KNOWN_RISKS.md): Cloudflare's
-// zone-level Web Analytics beacon is CSP-blocked by design.
-const KNOWN_UNRELATED_CSP = /static\.cloudflareinsights\.com/;
+// No CSP exception: Cloudflare Web Analytics was disabled 2026-09-30 (its beacon used to be the
+// one known, unrelated CSP violation), so any violation now fails the run.
 
 const results = [];
 function check(name, ok, detail = "") {
@@ -86,8 +85,7 @@ page.on("response", (response) => {
 });
 page.on("console", (message) => {
   const text = message.text();
-  if (/Content Security Policy|Refused to/.test(text) && !KNOWN_UNRELATED_CSP.test(text))
-    cspViolations.push(text);
+  if (/Content Security Policy|Refused to/.test(text)) cspViolations.push(text);
 });
 
 async function cookieNames() {
