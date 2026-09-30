@@ -2,10 +2,21 @@
 
 ## 1. Verdict
 
-**CONDITIONAL PASS — LIVE / OWNER ACTIONS REMAIN.** Insights Phase 1 is live in production and
-every automated gate passed. What remains is external and owner-only: Google Search Console and
-Bing Webmaster Tools inspection (§16–17). Search and AI-visibility outcomes cannot be claimed
-until those systems report data.
+**PASS — CRAWLPACT INSIGHTS PHASE 1 LIVE.** Updated 2026-09-30 after the owner completed the
+external actions (§16–18). The original verdict was "CONDITIONAL PASS — LIVE / OWNER ACTIONS
+REMAIN", issued while those actions were outstanding.
+
+- **Completed**: every automated release gate; Google Search Console inspection and indexing
+  requests; Bing Webmaster Tools inspection, indexing requests, sitemap resubmission and a fresh
+  Site Scan.
+- **Accepted warning**: Bing Site Scan's "Alt attribute for images is missing" on 87/87 pages — the
+  intentional decorative `alt=""` BrandMark (RISK-039). Unchanged by design.
+- **Follow-up**: Bing Live URL inspection flagged every Insights meta description as too long.
+  They were remediated in PR #NNN (§21). That fix still needs a production deployment.
+- **Pending external observation (not a defect)**: Google Search Console last read the sitemap on
+  2026-09-25, before the release, so it still reports 81 discovered URLs; production serves 87.
+  Bing's IndexNow page showed onboarding only, so there is no submission-history evidence (§18).
+  Search and AI-visibility outcomes cannot be claimed until those systems report data.
 
 ## 2. Git
 
@@ -170,37 +181,67 @@ RISK-038 recurred (recorded). RISK-041 open (Insights themselves verified readab
 (not referenced by Insights), RISK-043 monitoring (next re-read by 2026-12-29), RISK-044 open.
 None closed by deploying.
 
-## 16. Google Search Console — owner actions (not performed; no GSC access in this session)
+## 16. Google Search Console — owner actions (completed by the owner, 2026-09-30)
 
-1. URL Inspection → **Test live URL** → confirm "URL is available to Google" and indexable →
-   **Request indexing**, for these four only:
-   `https://crawlpact.com/insights/`,
-   `https://crawlpact.com/insights/google-generative-ai-performance-reports/`,
-   `https://crawlpact.com/insights/bing-ai-performance-intents-topics-citation-share/`,
-   `https://crawlpact.com/insights/robots-txt-noindex-bing-site-scan-case-study/`.
-   Let normal crawling discover the other two and the two updated guides.
-2. Sitemaps → confirm `https://crawlpact.com/sitemap.xml` shows Success and, after its next read,
-   87 discovered URLs. Do not submit a separate Insights sitemap.
-3. Over the following weeks: Pages report (indexing), Performance (impressions, clicks, CTR,
-   queries per Insight), and — once data exists — the generative AI performance report (pages,
-   countries, devices). No success claim from the first days' data.
+Reported by the owner from their own account; this session has no Search Console access.
 
-## 17. Bing Webmaster Tools — owner actions (not performed; no Bing access in this session)
+| URL                                                                                 | Live test                  | Indexable | Enhancements     | Indexing requested |
+| ----------------------------------------------------------------------------------- | -------------------------- | --------- | ---------------- | ------------------ |
+| `https://crawlpact.com/insights/`                                                   | URL is available to Google | Yes       | —                | Yes                |
+| `https://crawlpact.com/insights/google-generative-ai-performance-reports/`          | Passed                     | Yes       | Breadcrumb valid | Yes                |
+| `https://crawlpact.com/insights/bing-ai-performance-intents-topics-citation-share/` | Passed                     | Yes       | Breadcrumb valid | Yes                |
+| `https://crawlpact.com/insights/robots-txt-noindex-bing-site-scan-case-study/`      | Passed                     | Yes       | Breadcrumb valid | Yes                |
 
-1. URL Inspection on `/insights/`, the Bing AI Performance article, the IndexNow article and the
-   case study: confirm crawlable, indexable and canonical; request indexing if offered.
-2. Sitemaps → confirm `sitemap.xml` processed with the new count.
-3. Re-run **Site Scan** on the sitemap. Expect 87 pages and no new error category; the
-   decorative-`alt=""` warning (RISK-039, accepted) will now cover 87 pages.
-4. IndexNow → check the submitted-URLs view for `/insights/` URLs from Cloudflare (Crawler Hints).
-5. Later: AI Performance (citations, cited pages, grounding queries, and the preview Intents,
-   Topics, Citation Share, Compare) — observational only.
+- **Sitemap**: `sitemap.xml` status Success. Search Console still shows 81 discovered URLs, with
+  the last read on 2026-09-25, before this release. The live sitemap serves 87, verified in
+  production (§7). That count is stale, not a defect, and needs no action: no separate Insights
+  sitemap and no resubmission for its own sake. Check that the count reaches 87 after Google's
+  next read.
+- **Ongoing**: Pages report (indexing), Performance (impressions, clicks, CTR, queries per
+  Insight) and, once data exists, the generative AI performance report. No success claim from early
+  data.
+
+## 17. Bing Webmaster Tools — owner actions (completed by the owner, 2026-09-30)
+
+Reported by the owner from their own account; this session has no Bing Webmaster Tools access.
+
+| URL                                                            | Live URL                   | Indexing requested |
+| -------------------------------------------------------------- | -------------------------- | ------------------ |
+| `/insights/`                                                   | URL can be indexed by Bing | Yes                |
+| `/insights/bing-ai-performance-intents-topics-citation-share/` | Passed                     | Yes                |
+| `/insights/indexnow-vs-xml-sitemaps/`                          | Passed                     | Yes (successful)   |
+| `/insights/robots-txt-noindex-bing-site-scan-case-study/`      | Passed                     | Yes                |
+
+- **Sitemap**: the existing `sitemap.xml` was resubmitted. No separate Insights sitemap exists.
+- **Site Scan** "CrawlPact SEO Audit - Insights Phase 1 - Sep 2026" (scope: `sitemap.xml`,
+  completed): **87 pages, 0 errors, 87 warnings**. The only category is "Alt attribute for images
+  is missing", on 87/87 pages. That is the same accepted scanner reading of the intentional
+  decorative `alt=""` (RISK-039). This release's rendered validation found 0 images with the `alt`
+  attribute actually missing. No change was made, and none should be made to silence it.
+
+| Bing Site Scan | 2026-09-29 (before remediation) | 2026-09-30 (Bing/Clarity release) | 2026-09-30 (Insights Phase 1) |
+| -------------- | ------------------------------- | --------------------------------- | ----------------------------- |
+| Pages          | 81                              | 81                                | **87**                        |
+| Errors         | 1                               | 0                                 | **0**                         |
+| Warnings       | 97                              | 81 (decorative alt only)          | **87** (decorative alt only)  |
+
+- **New finding**: Live URL inspection reported "Meta Description too long or too short". Bing's
+  UI gives 25–160 characters as the range, and every Insights description was 177–219. The fix is
+  in §21.
+- **Later**: AI Performance (citations, cited pages, grounding queries; the preview Intents, Topics,
+  Citation Share and Compare). Observational only.
 
 ## 18. IndexNow and Crawler Hints
 
-Zone flag `crawlhints_enabled` = `true` (unchanged since 2026-09-29, re-read 2026-09-30 after the
-deploy). No second IndexNow client, no key, no manual submission, no use of Google's Indexing API.
-Whether Cloudflare has reported the new URLs is visible only in Bing Webmaster Tools (§17 step 4).
+Zone flag `crawlhints_enabled` = `true` (unchanged since 2026-09-29; re-read 2026-09-30 after the
+deploy). Nothing else was added: no second IndexNow client, no key, no manual submission, and no use
+of Google's Indexing API.
+
+**Owner observation (2026-09-30):** Bing Webmaster Tools' IndexNow menu showed the generic "Get
+Started" onboarding page, not a submission history. So there is **no evidence either way** that
+Cloudflare's Crawler Hints notifications for the new URLs reached Bing; this report does not claim
+they did. The mechanism stays as designed. Bing discovery is otherwise covered by the resubmitted
+sitemap, crawlable internal links and the four manual indexing requests (§17).
 
 ## 19. Rollback
 
@@ -212,6 +253,33 @@ canonical owner) and remove them from the sitemap.
 
 ## 20. Next recommended step
 
-Complete §16–17, then leave the section alone for several weeks and read the data. Before any
-Phase 2 content: fix RISK-041 (shared reading styles) and RISK-042 (missing OG images), and update
-the Google-Extended registry record (RISK-044).
+Deploy the §21 follow-up, then leave the section alone for several weeks and read the data. Before
+any Phase 2 content: fix RISK-041 (shared reading styles), RISK-042 (missing OG images) and
+RISK-045 (16 other pages with over-long descriptions), and update the Google-Extended registry
+record (RISK-044).
+
+## 21. Follow-up: Insights meta descriptions (PR #NNN)
+
+Found through Bing Live URL inspection ("Meta Description too long or too short"; Bing's UI range
+is 25–160 characters). All six descriptions were rewritten to 146–155 characters. Intent and key
+entities are kept. H1s, slugs, canonicals, bodies, dates and structured-data claims are unchanged.
+The meta description, `og:description`, `twitter:description` and `BlogPosting.description` stay
+identical, as before.
+
+| Page                                                           | Before | After |
+| -------------------------------------------------------------- | ------ | ----- |
+| `/insights/`                                                   | 183    | 146   |
+| `/insights/google-generative-ai-performance-reports/`          | 177    | 151   |
+| `/insights/bing-ai-performance-intents-topics-citation-share/` | 196    | 153   |
+| `/insights/google-vs-bing-ai-search-visibility/`               | 193    | 153   |
+| `/insights/indexnow-vs-xml-sitemaps/`                          | 219    | 153   |
+| `/insights/robots-txt-noindex-bing-site-scan-case-study/`      | 203    | 155   |
+
+Regression guards:
+
+- `content:validate` fails an Insight description outside 25–160 characters.
+- `seo:rendered:validate` fails a rendered Insights description outside that range, and warns on
+  every other page. That surfaced 11 prerendered pages over 160; a production check found 5 more
+  server-rendered ones. They are tracked as RISK-045 and not changed here.
+
+The fix takes effect only after a production deployment of the merged commit.

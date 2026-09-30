@@ -1,7 +1,7 @@
 ---
 title: "robots.txt and noindex in Practice: A CrawlPact Bing Site Scan Case Study"
 seoTitle: "robots.txt and noindex: A Bing Site Scan Case Study"
-description: "A Bing Site Scan found CrawlPact's own sitemap-listed audit page blocked by robots.txt. The root cause, why the fix was noindex rather than a narrower block, and the regression test that now prevents it."
+description: "A Bing Site Scan caught robots.txt blocking CrawlPact's own audit page. The root cause, why noindex beat a narrower block, and the test that now guards it."
 category: "publisher-policy"
 publishedDate: "2026-09-30"
 sourceVerifiedDate: "2026-09-30"

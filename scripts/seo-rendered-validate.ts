@@ -33,6 +33,8 @@ import {
 } from "../apps/web/src/lib/rendered-html-audit.ts";
 
 const DIST = path.resolve(import.meta.dirname, "../apps/web/dist/client");
+const DESCRIPTION_MIN = 25;
+const DESCRIPTION_MAX = 160;
 const INSIGHTS_CONTENT = path.resolve(import.meta.dirname, "../apps/web/src/content/insights");
 
 type InsightFrontmatter = {
@@ -191,6 +193,18 @@ for (const file of files) {
 
   const canonical = /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1] ?? null;
   errors.push(...auditJsonLd(html, canonical).map((issue) => `${route}: ${issue}`));
+
+  // Meta description length: Bing Webmaster Tools flags descriptions outside 25–160 characters
+  // (Insights, 2026-09-30). An error on Insights pages; reported for review everywhere else.
+  const description = metaContent(html, "name", "description");
+  if (description !== null) {
+    const length = [...decodeEntities(description)].length;
+    if (length < DESCRIPTION_MIN || length > DESCRIPTION_MAX) {
+      (route.startsWith("/insights/") ? errors : warnings).push(
+        `${route}: meta description is ${length} characters (Bing flags outside ${DESCRIPTION_MIN}–${DESCRIPTION_MAX})`,
+      );
+    }
+  }
 
   const ogImage = metaContent(html, "property", "og:image");
   if (ogImage && !existsSync(distFileFor(ogImage))) {
