@@ -14,7 +14,24 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
-### Changed — Insights meta descriptions (merged; production deployment pending)
+_Nothing pending._
+
+## Production deployment (2026-09-30, second) — Insights meta descriptions
+
+PR #244 was squash-merged as `f140596`. Main CI run `36741704693` passed on attempt 1; the PR's
+own run needed 3 attempts (RISK-038 notification-a11y flake only). Preview run `36743920770` passed.
+Production deployed via `deploy-production.yml` run `36747031980`:
+
+- Worker version `18be8620-27c0-4e81-b050-eb5f7ead527d` (deployment `f0f2315f`);
+- artifact checksum `e8687b729460…`, 358 files;
+- no D1 migrations; in-workflow smoke 43/43;
+- rollback target `1f70fee1-3a4b-401b-85e8-962e82cc6908` (`dae55a9`).
+
+Verified live: all six Insights descriptions render at 146–155 characters, with meta, `og:` and
+`twitter:` descriptions identical. The sitemap-wide SEO walk passed on all 87 URLs, and security
+headers are unchanged.
+
+### Changed
 
 - All six Insights meta descriptions shortened to 146–155 characters (from 177–219). Bing Webmaster
   Tools Live URL inspection flagged them as outside its 25–160 range. H1s, slugs, canonicals, bodies
