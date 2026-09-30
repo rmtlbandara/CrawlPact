@@ -14,7 +14,23 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
-### Added — CrawlPact Insights, Phase 1 (merged to `main`; not yet deployed to production)
+_Nothing pending._
+
+## Production deployment (2026-09-30) — CrawlPact Insights, Phase 1
+
+PR #241 was squash-merged as `a74112a`; PR #242 (hub LCP: only the first thumbnail eager, at high
+priority) as `dae55a9`. Main CI succeeded for both (`a74112a`: run `36687058850`, attempt 2;
+`dae55a9`: run `36699657937`, attempt 1; every failed attempt was the RISK-038 authenticated-test
+flake). Preview deployed `dae55a9` via run `36700600074` (smoke and Lighthouse passed; Worker
+`07993fad-c8ae-44f4-af1a-4940dc2f103d`). Production deployed via `deploy-production.yml` run
+`36703144111`:
+
+- Worker version `1f70fee1-3a4b-401b-85e8-962e82cc6908` (deployment `ed5ab48a`);
+- artifact checksum `143737ea10dc…`, 358 files;
+- no D1 migrations; in-workflow smoke 43/43;
+- rollback target `da93ea29-7e68-4ae7-ab7b-21872f1fa845` (`2cb9098`).
+
+### Added
 
 - `/insights/` hub and five launch Insights (Google generative AI performance reports, Bing AI
   Performance, Google vs Bing AI visibility, IndexNow vs XML sitemaps, and a first-party Bing Site
@@ -34,7 +50,12 @@ the "Production deployment" entries below for the established pattern).
   invariant, route-registry/ownership tests, `insights.spec.ts`, a11y and responsive coverage, and
   two new Lighthouse archetypes. `content:links:check` retries a failed HEAD with GET.
 
-Evidence: `docs/baseline/2026-09-30-insights-phase1/`.
+### Changed
+
+- `/insights/` loads only its first thumbnail eagerly, at `fetchpriority="high"` (PR #242): Preview
+  LCP median 2.42 s → 1.69 s.
+
+Evidence: `docs/baseline/2026-09-30-insights-phase1/COMPLETION_REPORT.md`.
 
 ## Production deployment (2026-09-29) — Bing Site Scan remediation, Microsoft Clarity Consent V2 hardening
 
