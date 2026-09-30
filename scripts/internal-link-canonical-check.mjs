@@ -29,6 +29,7 @@ const CANONICAL_BARE_PAGES = [
   "tools/content-signals-checker",
   "guides",
   "platforms",
+  "insights",
   "methodology",
   "scoring",
   "observatory/methodology",
@@ -53,7 +54,7 @@ const barePagePattern = new RegExp(
   `(?:href|to)=\\{?["'\`]/(?:${CANONICAL_BARE_PAGES.map((p) => p.replace(/\//g, "\\/")).join("|")})(["'\`#?])`,
 );
 const bareCollectionPattern =
-  /(?:href|to)=\{?["'`]\/(?:crawlers|guides|platforms)\/[a-z0-9-]+(["'`#?])/;
+  /(?:href|to)=\{?["'`]\/(?:crawlers|guides|platforms|insights)\/[a-z0-9-]+(["'`#?])/;
 
 function walk(dir, files) {
   for (const entry of readdirSync(dir)) {
@@ -82,7 +83,7 @@ for (const file of files) {
   }
   if (bareCollectionPattern.test(text)) {
     errors.push(
-      `${relative}: contains a link to a crawler/guide/platform page missing its trailing slash`,
+      `${relative}: contains a link to a crawler/guide/platform/insight page missing its trailing slash`,
     );
   }
 }

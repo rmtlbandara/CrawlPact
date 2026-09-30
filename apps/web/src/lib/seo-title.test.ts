@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   assessRenderedTitle,
   assessSeoTitleSource,
+  editorialDocumentTitle,
   guideDocumentTitle,
   TITLE_MAX_LENGTH,
   titleLength,
@@ -12,12 +13,13 @@ import {
 } from "./seo-title";
 
 const GUIDES_DIR = fileURLToPath(new URL("../content/guides/", import.meta.url));
+const INSIGHTS_DIR = fileURLToPath(new URL("../content/insights/", import.meta.url));
 
-function loadGuides(): (GuideTitleFields & { id: string })[] {
-  return readdirSync(GUIDES_DIR)
+function loadGuides(dir: string = GUIDES_DIR): (GuideTitleFields & { id: string })[] {
+  return readdirSync(dir)
     .filter((file) => file.endsWith(".md"))
     .map((file) => {
-      const raw = readFileSync(`${GUIDES_DIR}${file}`, "utf-8");
+      const raw = readFileSync(`${dir}${file}`, "utf-8");
       const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(raw)?.[1] ?? "";
       const data = parseYaml(frontmatter) as GuideTitleFields;
       return { id: file.slice(0, -3), title: data.title, seoTitle: data.seoTitle };
@@ -76,6 +78,42 @@ describe("every guide's final rendered <title>", () => {
       const withoutSeo = guideDocumentTitle({ title: guide.title });
       expect(titleLength(withoutSeo), guide.id).toBeGreaterThan(65);
     }
+  });
+});
+
+/**
+ * Insights (Phase 1, 2026-09-30) use the same title model through `editorialDocumentTitle` — one
+ * implementation, so guides and Insights can never drift onto different title rules.
+ */
+describe("every Insight's final rendered <title>", () => {
+  const insights = loadGuides(INSIGHTS_DIR);
+  const guideTitles = new Set(loadGuides().map(guideDocumentTitle));
+
+  it("has at least one Insight to check", () => {
+    expect(insights.length).toBeGreaterThan(0);
+  });
+
+  for (const insight of insights) {
+    it(`${insight.id}: passes the rendered-title rules`, () => {
+      const rendered = editorialDocumentTitle(insight);
+      expect(assessRenderedTitle(rendered).errors).toEqual([]);
+      expect(assessSeoTitleSource(insight)).toEqual([]);
+      expect(titleLength(rendered)).toBeLessThanOrEqual(TITLE_MAX_LENGTH);
+      expect(guideTitles.has(rendered), "collides with a guide title").toBe(false);
+    });
+  }
+
+  it("only uses seoTitle where the editorial title would otherwise render too long", () => {
+    for (const insight of insights.filter((entry) => entry.seoTitle !== undefined)) {
+      expect(
+        titleLength(editorialDocumentTitle({ title: insight.title })),
+        insight.id,
+      ).toBeGreaterThan(65);
+    }
+  });
+
+  it("guideDocumentTitle is the same function as editorialDocumentTitle", () => {
+    expect(guideDocumentTitle).toBe(editorialDocumentTitle);
   });
 });
 

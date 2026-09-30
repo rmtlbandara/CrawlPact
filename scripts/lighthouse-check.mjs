@@ -82,6 +82,8 @@ if (isIntentionallyNoindexed) {
 // template and the first platform-guide template. /sample-report added Phase 11 (Stage 11G) — the
 // one prerendered template archetype (the free-tool report preview) that had no representative
 // page in this list before, despite being a primary conversion surface (SRS §30, Phase 4).
+// /insights/ and one Insight added Insights Phase 1 (2026-09-30) — the hub (card grid with lazy
+// thumbnails) and the article template (lead figure, tables, sources) are two new archetypes.
 const PAGES = [
   "/",
   "/pricing/",
@@ -89,6 +91,8 @@ const PAGES = [
   "/crawlers/amazonbot/",
   "/for/agencies/",
   "/platforms/cloudflare/",
+  "/insights/",
+  "/insights/robots-txt-noindex-bing-site-scan-case-study/",
 ];
 
 const RUNS_PER_PAGE = 3;

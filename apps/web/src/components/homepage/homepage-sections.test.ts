@@ -86,3 +86,47 @@ describe("SampleReportSection.astro", () => {
     expect(content).toContain("not a real scan result");
   });
 });
+
+describe("LatestInsightsSection.astro (Insights Phase 1)", () => {
+  const content = read("./LatestInsightsSection.astro");
+  const template = content.split(/^---$/m).slice(2).join("---");
+
+  it("derives the three newest Insights from the collection at build time — no hand-kept list", () => {
+    expect(content).toContain('getCollection("insights")');
+    expect(content).toContain("sortInsightsNewestFirst");
+    expect(content).toContain(".slice(0, 3)");
+  });
+
+  it("is static: no client island, script, carousel or autoplay", () => {
+    expect(template).not.toMatch(/client:|<script|carousel|autoplay/i);
+  });
+
+  it("has one H2, crawlable card links and a canonical View all link", () => {
+    expect(template.match(/<h2/g)?.length).toBe(1);
+    expect(template).toContain("href={`/insights/${insight.id}/`}");
+    expect(template).toContain('href="/insights/"');
+  });
+
+  it("gives thumbnails explicit dimensions and lazy loading (no CLS, no LCP cost)", () => {
+    expect(template).toMatch(/width="640"\s+height="360"/);
+    expect(template).toContain('loading="lazy"');
+  });
+});
+
+describe("lib/insights.ts ordering", async () => {
+  const { sortInsightsNewestFirst, formatInsightDate } = await import("../../lib/insights");
+
+  it("sorts by publishedDate descending, then title, deterministically", () => {
+    const entries = [
+      { id: "a", data: { publishedDate: "2026-09-30", title: "B" } },
+      { id: "b", data: { publishedDate: "2026-10-01", title: "Z" } },
+      { id: "c", data: { publishedDate: "2026-09-30", title: "A" } },
+    ];
+    expect(sortInsightsNewestFirst(entries).map((entry) => entry.id)).toEqual(["b", "c", "a"]);
+  });
+
+  it("formats calendar dates without a timezone shift", () => {
+    expect(formatInsightDate("2026-09-30")).toBe("30 September 2026");
+    expect(formatInsightDate("2026-01-01")).toBe("1 January 2026");
+  });
+});

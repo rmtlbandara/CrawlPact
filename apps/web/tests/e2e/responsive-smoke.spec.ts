@@ -85,6 +85,33 @@ test.describe("Responsive layout smoke", () => {
         await assertNoHorizontalOverflow(page);
       });
 
+      test("the Insights hub renders its cards without horizontal overflow (Insights Phase 1)", async ({
+        page,
+      }) => {
+        await page.goto("/insights/");
+        await expect(
+          page.getByRole("heading", { level: 1, name: "CrawlPact Insights" }),
+        ).toBeVisible();
+        await assertNoHorizontalOverflow(page);
+      });
+
+      test("an Insight with comparison tables, long source titles and breadcrumbs renders without horizontal overflow (Insights Phase 1)", async ({
+        page,
+      }) => {
+        for (const path of [
+          "/insights/robots-txt-noindex-bing-site-scan-case-study/",
+          "/insights/google-vs-bing-ai-search-visibility/",
+          "/insights/indexnow-vs-xml-sitemaps/",
+        ]) {
+          await page.goto(path);
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+          await expect(
+            page.getByRole("heading", { level: 2, name: "Sources", exact: true }),
+          ).toBeVisible();
+          await assertNoHorizontalOverflow(page);
+        }
+      });
+
       // MobileNav.tsx is `xl:hidden` — this project's remapped `xl:`
       // breakpoint is 1024px (see SiteHeader.astro), so the "Open menu"
       // button is present at both 360 and 768, hidden only at 1280.

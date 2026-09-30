@@ -16,6 +16,8 @@ describe("normalizeRumRoute", () => {
   it("collapses a dynamic crawler/guide/platform slug to its template", () => {
     expect(normalizeRumRoute("/crawlers/gptbot/")).toBe("/crawlers/:slug/");
     expect(normalizeRumRoute("/guides/wordpress/")).toBe("/guides/:slug/");
+    expect(normalizeRumRoute("/insights/indexnow-vs-xml-sitemaps/")).toBe("/insights/:slug/");
+    expect(normalizeRumRoute("/insights/")).toBe("/insights/");
     expect(normalizeRumRoute("/platforms/vercel/")).toBe("/platforms/:slug/");
     expect(normalizeRumRoute("/for/agencies/")).toBe("/for/:slug/");
   });
