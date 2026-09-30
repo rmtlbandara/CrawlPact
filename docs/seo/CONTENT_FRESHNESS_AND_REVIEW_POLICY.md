@@ -87,3 +87,20 @@ material. Every piece of current-authoritative content now falls into exactly on
 
 No code or content was changed to add this classification — it's a naming/organizing addendum,
 not a new mechanism.
+
+## Insights (`/insights/*`, 2026-09-30)
+
+Two classes (`docs/content/INSIGHTS_CONTENT_STANDARD.md`, "Freshness"):
+
+- **Event-driven analysis** — review when the vendor changes the feature or its documentation,
+  when a present-tense recommendation may have become false, and at least every **90 days**
+  (`content:validate` warns when `sourceVerifiedDate` is older). `sourceVerifiedDate` moves only
+  after every listed source is actually re-read; `updatedDate` (and so sitemap `lastmod`) moves only
+  for a substantive content change. Preview features (Bing Intents, Topics, Citation Share,
+  Compare) are the most likely to change and are checked first.
+- **First-party case studies** — historical observations stay historically true and are not
+  re-dated; if newer guidance changes the present-day recommendation, add a labelled update note
+  and set `updatedDate`.
+
+`pnpm content:links:check` now also checks every Insight source (and retries a failed HEAD with
+GET: support.google.com answers HEAD with 404 for pages it serves).

@@ -49,3 +49,15 @@ Per the phase prompt's explicit example, no separate pages were planned for "AI 
 for agencies" / "AI bot checker for agencies" / "AI robots checker for agencies" — a single
 `/for/agencies` page addresses that intent. The same discipline was applied throughout: one page
 per genuinely distinct audience or platform, never a template with one noun swapped.
+
+## Insights (`/insights/*`, 2026-09-30)
+
+Insights own **timely interpretation, meaningful change, analysis and first-party case study**. The
+other families keep their intents: `/crawlers/*` crawler identity, `/guides/*` evergreen decision/
+implementation/troubleshooting, `/platforms/*` platform implementation, `/research/*` and the
+Observatory original governed research. An Insight that would only rewrite one of those is not
+published; the canonical owner is updated instead.
+
+Per-article gate records (intent, entities, nearest URLs, information gain, decision) and the claim
+register: `docs/seo/INSIGHTS_SEARCH_INTENT_AND_SOURCE_REGISTER.md`. Content rules:
+`docs/content/INSIGHTS_CONTENT_STANDARD.md`.

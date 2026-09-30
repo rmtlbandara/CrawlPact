@@ -223,6 +223,35 @@ given anonymous visitor belongs to.
 | `pilot_joined`             | A Super Admin associates a user with a pilot cohort (`POST /api/admin/pilots/:cohortId/participants`) | Engagement |
 | `pilot_feedback_submitted` | A pilot participant submits feedback via `PilotFeedbackLink`                                          | Engagement |
 
+## Insights (Insights Phase 1, 2026-09-30)
+
+Fired by `apps/web/src/components/InsightsAnalytics.astro`, a bundled, unhydrated script (no client
+framework island) on `/insights/` and `/insights/<slug>/` only: one view event on load, and click
+events delegated from `data-insight-event` links. Written through `POST /api/analytics/track`, so
+the Phase 3 `sample_source` classification (Lighthouse/headless → `synthetic`) applies. Search
+crawlers never reach that endpoint: `/api/` is disallowed for every user agent in production
+robots.txt, asserted for `*`, Googlebot and bingbot by `lib/indexability-invariant.test.ts`.
+
+| Event                             | Trigger                                                                  | Properties                                        | Purpose            |
+| --------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------- | ------------------ |
+| `insights_hub_viewed`             | `/insights/` rendered                                                    | none                                              | Acquisition        |
+| `insight_viewed`                  | An Insight article rendered                                              | `insight_id`, `category`                          | Acquisition        |
+| `insight_audit_cta_clicked`       | The closing CTA clicked (audit or free tool)                             | `insight_id`, `cta_variant`, `destination_family` | Conversion path    |
+| `insight_related_content_clicked` | A curated related-resource link clicked (Insight/guide/crawler/platform) | `insight_id`, `destination_family`                | Content engagement |
+| `insight_source_clicked`          | A link in the rendered "Sources" section clicked                         | `insight_id`, `source_type`                       | Content trust      |
+
+`insight_id` is the article's public slug (already in the URL; never a private identifier).
+`destination_family` is one of `insight`, `guide`, `crawler`, `platform`, `audit`, `tool`;
+`source_type` is `official`, `first-party` or `supporting`. The external source URL, the visitor's
+referrer and any identifier are never sent. The corrections link reuses the existing
+`content_correction_clicked` event.
+
+Funnel reading (see the Insights Phase 1 completion report): `insight_viewed` →
+`insight_related_content_clicked` / `insight_audit_cta_clicked` → `audit_started` →
+`audit_completed` → `account_started` → `account_created` → `domain_saved`. Search visibility
+(Search Console, Bing Webmaster Tools) is reported separately and is never presented as product
+growth without these downstream events.
+
 ## Phase 3 revision — 2026-09-21 (activation continuity)
 
 Found while tracing the anonymous audit → monitored-domain journey end to end:

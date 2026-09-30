@@ -12,6 +12,7 @@ fabricated reviews or ratings.
 | `BreadcrumbList` | Subpages with a `breadcrumbs` prop              | ✅ Implemented in `BaseLayout.astro` — was already live in production; this doc's earlier "not yet added" note was stale                                            |
 | `Article`        | Crawler/guide detail pages (`ogType="article"`) | ✅ Implemented in `BaseLayout.astro` — likewise already live; the 2026-07-30 audit's initial finding that this was missing was based on a mistaken production check |
 | `HowTo`          | Guides with genuine `Step N:` headings          | ✅ Implemented (2026-07-30), via `extraJsonLd` in `guides/[slug].astro` — only emitted when ≥2 real step headings exist, never fabricated for non-step guides       |
+| `BlogPosting`    | Insight articles (`/insights/<slug>/`)          | ✅ Implemented (2026-09-30) via `articleType`; replaces `Article` on those pages only (never both)                                                                  |
 
 ## Rule
 

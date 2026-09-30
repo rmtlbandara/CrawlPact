@@ -84,3 +84,27 @@ The footer's grid (`md:grid-cols-[1.2fr_1fr_1fr_1fr]`, 4 columns) becomes
 `md:grid-cols-[1.1fr_1fr_1fr_1fr_1fr]` (5 columns) to accommodate this without shrinking existing
 columns disproportionately — verified at 768px/1024px/1280px+ per the phase's responsive
 requirements.
+
+## Insights (`/insights/*`, 2026-09-30)
+
+**Inbound (no orphans).** Every Insight is linked from the `/insights/` hub; the three newest also
+from the homepage's static "Latest Insights" section (built from the collection, no hand-kept
+list); the hub from the footer's Resources column and from the homepage section's "View all
+Insights". Launch articles also get contextual links: Articles 1, 2 and 4 from other Insights'
+bodies; Article 1 from `/guides/google-extended-vs-googlebot/` (new "third Google lever" section);
+Article 5 from `/guides/robots-txt-vs-meta-robots-vs-x-robots-tag/` ("A real-world example").
+
+**Outbound.** A "Related CrawlPact resources" block rendered only from curated frontmatter
+(`relatedInsightSlugs`, `relatedGuideSlugs`, `relatedCrawlerSlugs`, `relatedPlatformSlugs`) — never
+a category or keyword match — plus contextual body links and one closing CTA (audit, or the
+robots.txt validator where it is the closer fit).
+
+**Header.** "Insights" is deliberately **not** in the primary header. The desktop row already
+carries seven links plus Sign in and the audit CTA and was re-fitted once for the 1024px layout;
+footer + homepage + contextual links give every Insight a crawlable path from the homepage without
+risking that layout. Revisit only with measured evidence that the row fits at every desktop width.
+
+**Enforcement.** `content:validate` rejects unknown related slugs, body links to non-existent
+collection pages, bare (non-trailing-slash) internal links, links to Preview/app host/localhost,
+absolute crawlpact.com links and UTM parameters; `internal-link-canonical-check` covers `/insights`
+in `.astro`/`.ts` sources.

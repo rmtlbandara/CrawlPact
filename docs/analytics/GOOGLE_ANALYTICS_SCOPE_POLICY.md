@@ -40,6 +40,7 @@ truth, not two independently-maintained copies.
 /crawlers/*
 /guides/*
 /tools/*
+/insights/*           (article pages; added 2026-09-30, Insights Phase 1 — same treatment as /guides/*)
 ```
 
 ## Route denylist (GA must never load here, consent notwithstanding)

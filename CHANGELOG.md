@@ -14,7 +14,27 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
-_Nothing pending._
+### Added — CrawlPact Insights, Phase 1 (merged to `main`; not yet deployed to production)
+
+- `/insights/` hub and five launch Insights (Google generative AI performance reports, Bing AI
+  Performance, Google vs Bing AI visibility, IndexNow vs XML sitemaps, and a first-party Bing Site
+  Scan robots.txt/noindex case study) as a prerendered `insights` content collection — no CMS, no
+  D1 table, no migration, no new dependency.
+- `BlogPosting` structured data (Insights only; other pages keep `Article` unchanged),
+  `max-image-preview:large` on Insight articles, sitemap entries with truthful `lastmod`,
+  `/insights` + `/insights/:slug` one-hop 301s and Static Assets alias canonicalisation.
+- Per-article diagram cards rendered from HTML sources by `scripts/generate-insight-images.mjs`
+  (1200×630 PNG for `og:image`; 16x9/4x3/1x1 WebP for `BlogPosting.image` and thumbnails).
+- Discovery: footer Resources → Insights; static homepage "Latest Insights" (three newest); two
+  contextual links from existing guides. The primary header is unchanged by decision.
+- First-party analytics events `insights_hub_viewed`, `insight_viewed`, `insight_audit_cta_clicked`,
+  `insight_related_content_clicked`, `insight_source_clicked` (controlled dimensions only);
+  `/insights/*` articles join the GA/Clarity route allowlist with unchanged consent rules.
+- Validation: Insights rules in `content:validate`, `seo:rendered:validate`, the indexability
+  invariant, route-registry/ownership tests, `insights.spec.ts`, a11y and responsive coverage, and
+  two new Lighthouse archetypes. `content:links:check` retries a failed HEAD with GET.
+
+Evidence: `docs/baseline/2026-09-30-insights-phase1/`.
 
 ## Production deployment (2026-09-29) — Bing Site Scan remediation, Microsoft Clarity Consent V2 hardening
 
