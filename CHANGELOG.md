@@ -31,6 +31,17 @@ budget checks passed. Production deployed via `deploy-production.yml` run `36595
 Rollback target: Worker `f7976db4-dbb7-4479-8dc4-c0368b5ae40d` (`1fb0b32`). Post-production
 verification is in `docs/baseline/2026-09-29-bing-seo-clarity/BASELINE.md`.
 
+**Final outcome (owner actions, 2026-09-30):**
+
+- Bing Site Scan went from 81 pages / 1 error / 97 warnings to **81 pages / 0 errors / 81
+  warnings**. The robots and title findings are resolved; what remains is the accepted
+  decorative-alt scanner mismatch.
+- `/audit/` is Allowed and indexable in Bing, and available and indexable in Google. Indexing was
+  requested once in each.
+- Clarity recordings are live: masking Balanced, no unmask rules, no ads integrations.
+- Cloudflare Web Analytics is disabled, so the site now shows 0 CSP console violations.
+- No redeploy was needed.
+
 #### Fixed
 
 - **`/audit/` blocked by robots.txt** (Bing Site Scan ERROR). Production robots.txt dropped its

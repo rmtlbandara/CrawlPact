@@ -100,5 +100,7 @@ Rule (`apps/web/src/lib/rendered-html-audit.ts`), enforced on every rendered sit
 - informative alt text on an `aria-hidden` image → fail;
 - a link wrapping an image must still have an accessible name.
 
-Remaining Bing ALT warnings for the BrandMark are an **accepted, documented scanner mismatch**
+The post-release Bing Site Scan (2026-09-30) reported 81 pages, 0 errors and 81 warnings, all of
+them this alt warning (80 plus the now-crawlable `/audit/`). Remaining Bing ALT warnings for the
+BrandMark are an **accepted, documented scanner mismatch**
 (`docs/status/KNOWN_RISKS.md`), not an accessibility defect.

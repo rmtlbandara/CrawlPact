@@ -8,7 +8,7 @@ below rather than duplicated. Do not maintain a third active-risk list anywhere 
 
 Statuses: `open` · `mitigating` · `accepted` · `blocked` · `monitoring`.
 
-Last reviewed: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
+Last reviewed: 2026-09-30 (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
 RISK-036: severity reduced P2→P3, impact/mitigation corrected to reflect that origin-pinned
 WebAuthn, self-referential CSRF, and the Cloudflare host boundary are now implemented and
 live-attached (Phase 2/3), not merely designed — closure still gated on Phase 4's remaining live
@@ -540,6 +540,16 @@ signature was new.
 - **Acceptance criteria for closure**: Bing stops flagging decorative empty alts, or the owner
   confirms Clarity masking is Balanced/Strict with no unmask rules and no ads integration (which
   closes the Clarity half).
+
+**Update — 2026-09-30 (owner actions complete)**:
+
+- **Clarity half: satisfied.** The owner verified masking is Balanced, there are no unmask rules,
+  and Microsoft Ads and Google Ads are not connected. The GA4 integration stays connected by owner
+  decision; it is dashboard-side only (see `docs/analytics/MICROSOFT_CLARITY.md`).
+- **Bing half: remains accepted.** The post-fix Site Scan found 81 pages, 0 errors and 81
+  warnings, all "Alt attribute for images is missing": 80 plus `/audit/`, which is now crawlable.
+  Before the fix it was 1 error and 97 warnings. The robots and title findings are gone.
+- The risk stays `accepted` for the Bing scanner mismatch alone.
 
 ---
 

@@ -193,7 +193,7 @@ CLS is about 0.0001 everywhere. Best-practices 92 matches the 2026-09-17 baselin
 console error on these pages is the pre-existing Cloudflare Web Analytics beacon, which the CSP
 blocks.
 
-## External owner actions (not performed; no account access from this session)
+## External owner actions (listed 2026-09-29; all completed by the owner 2026-09-30, results below)
 
 1. **Bing Webmaster Tools**: run the robots.txt Tester and URL Inspection on
    `https://crawlpact.com/audit/`, then re-run Site Scan on the sitemap and record the counts. The
@@ -208,3 +208,79 @@ blocks.
    Bing by mistake, with a made-up key. It returned 202, and Bing will discard it because the key
    can't be validated. CrawlPact's IndexNow coverage remains Cloudflare Crawler Hints; no second
    integration was added.
+
+## Final owner-action results (reported by the owner, 2026-09-30)
+
+These are the owner's results from their own accounts. This session has no access to those
+accounts, so they are recorded as reported. Where something was independently checkable from
+outside, that check is noted.
+
+### Bing Webmaster Tools: PASS
+
+- The robots.txt Tester, Bingbot on `https://crawlpact.com/audit/`, returned **Allowed**.
+- Live URL Inspection returned "URL can be indexed by Bing". An indexing request for `/audit/` was
+  submitted successfully.
+- The post-fix Site Scan of `https://crawlpact.com/sitemap.xml` covered **81 pages, 0 errors, 81
+  warnings**.
+
+| Bing Site Scan        | Before (2026-09-29) | After (2026-09-30) |
+| --------------------- | ------------------- | ------------------ |
+| Pages scanned         | 81                  | 81                 |
+| Errors                | 1                   | **0**              |
+| Warnings              | 97                  | **81**             |
+| Blocked by robots.txt | 1 (`/audit/`)       | **0: resolved**    |
+| Title too long        | 17                  | **0: resolved**    |
+| Alt attribute missing | 80                  | 81 (accepted)      |
+
+The only remaining category is "Alt attribute for images is missing" on all 81 pages. That is
+80 plus `/audit/`, which Bing can now crawl, so the count rising by one is expected. It is the
+accepted scanner mismatch on the intentionally decorative BrandMark `alt=""` (RISK-039).
+Production validation found 0 images with no `alt` attribute across all 81 pages.
+
+### Google Search Console: PASS
+
+- URL Inspection of `https://crawlpact.com/audit/`: the previous index state was
+  unknown/not indexed.
+- The live test reported the URL is available to Google and the page can be indexed.
+- Request Indexing succeeded, and Google confirmed the URL was added to its priority crawl queue.
+- No bulk indexing requests were made for the 17 title-edited guides; normal crawling will pick
+  them up.
+
+### Microsoft Clarity dashboard: PASS
+
+- Live CrawlPact recordings are arriving, and public-page recordings render correctly.
+- Masking mode: **Balanced**. No custom unmask rules.
+- Microsoft Ads: **Not connected**. Google Ads: **Not connected**.
+- Google Analytics integration: **connected** (owner decision: intentional). Microsoft documents
+  this as an account-level OAuth link that shows GA4 reporting inside the Clarity dashboard, and
+  states that Clarity doesn't send playback URLs to GA4
+  (learn.microsoft.com/clarity/ga-integration/ga4-integration). It adds nothing to the page. A
+  live check after consent found no Clarity-related parameters in the site's GA `collect`
+  requests. Consent gating, route scope and the privacy-policy statements are therefore
+  unaffected, and no code or policy change is needed.
+- No account-side Clarity change is required.
+
+### Cloudflare Web Analytics: PASS
+
+- crawlpact.com Web Analytics / RUM is **Disabled**. No DNS, Worker, cache, SSL/TLS, Crawler
+  Hints or other Cloudflare setting was changed.
+- **Independently confirmed on 2026-09-30:**
+  - `/`, `/pricing/`, `/audit/` and a guide page no longer contain the
+    `static.cloudflareinsights.com` beacon;
+  - a Chromium session made 0 beacon requests;
+  - there were **0 CSP console violations** with or without analytics consent. The beacon was the
+    last remaining CSP console error.
+- The 2026-08-10 archive decision ARC-030 ("leave Cloudflare Web Analytics disabled") had never
+  actually been applied in the dashboard until now. A correction note has been added there.
+
+### Final verdict
+
+| Area                     | Result |
+| ------------------------ | ------ |
+| Bing Webmaster Tools     | PASS   |
+| Google Search Console    | PASS   |
+| Microsoft Clarity        | PASS   |
+| Cloudflare Web Analytics | PASS   |
+
+All mandatory release, production-verification and owner-action gates for this remediation are
+complete. No production code change or redeploy was needed for this reconciliation.
