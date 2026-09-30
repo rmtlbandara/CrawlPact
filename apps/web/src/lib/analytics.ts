@@ -176,6 +176,15 @@ export const PRODUCT_EVENT_NAMES = [
   // docs/pilot/PHASE_17_PILOT_DATA_MODEL_DECISION.md.
   "pilot_joined",
   "pilot_feedback_submitted",
+  // CrawlPact Insights (Phase 1, 2026-09-30). Controlled dimensions only — `insight_id` (the
+  // public slug), `category`, `destination_family`, `source_type`, `cta_variant`. Never a full
+  // external URL, visitor identifier, audited domain, or report ID — see
+  // docs/analytics/PRODUCT_EVENT_REGISTRY.md ("Insights").
+  "insights_hub_viewed",
+  "insight_viewed",
+  "insight_audit_cta_clicked",
+  "insight_related_content_clicked",
+  "insight_source_clicked",
 ] as const;
 
 export type ProductEventName = (typeof PRODUCT_EVENT_NAMES)[number];

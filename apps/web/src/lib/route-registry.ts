@@ -37,6 +37,7 @@ export const PRERENDERED_ROUTES = [
   "/tools/content-signals-checker",
   "/guides",
   "/platforms",
+  "/insights",
   "/methodology",
   "/scoring",
   "/observatory/methodology",
@@ -67,7 +68,13 @@ export const SSR_INDEXABLE_ROUTES = [
 export const SSR_INDEXABLE_PREFIXES = ["/for/", "/research/"];
 
 /** Prerendered, content-collection-backed routes — same `_redirects` mechanism as PRERENDERED_ROUTES. */
-export const PRERENDERED_COLLECTION_PREFIXES = ["/crawlers/", "/guides/", "/platforms/"];
+export const PRERENDERED_COLLECTION_PREFIXES = [
+  "/crawlers/",
+  "/guides/",
+  "/platforms/",
+  // CrawlPact Insights (Phase 1, 2026-09-30) — docs/content/INSIGHTS_CONTENT_STANDARD.md.
+  "/insights/",
+];
 
 /** Every static indexable route, canonical form (trailing slash, "/" excepted). */
 export const ALL_STATIC_INDEXABLE_ROUTES = ["/", ...PRERENDERED_ROUTES, ...SSR_INDEXABLE_ROUTES];

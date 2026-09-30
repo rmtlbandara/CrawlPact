@@ -1,0 +1,111 @@
+---
+// CrawlPact Insights hub (Phase 1) — see docs/content/INSIGHTS_CONTENT_STANDARD.md. Prerendered:
+// no D1 data, no client framework, no pagination/search/taxonomy UI at this scale.
+export const prerender = true;
+import { getCollection } from "astro:content";
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import InsightsAnalytics from "../../components/InsightsAnalytics.astro";
+import {
+  formatInsightDate,
+  INSIGHT_CATEGORY_LABEL,
+  insightImagePaths,
+  sortInsightsNewestFirst,
+} from "../../lib/insights";
+
+const insights = sortInsightsNewestFirst(await getCollection("insights"));
+---
+
+<MarketingLayout
+  title="Insights: AI Search and Crawler Policy Analysis | CrawlPact"
+  description="Source-backed analysis of AI crawler, search reporting, indexing and publisher-control changes, plus first-party CrawlPact case studies — what changed and what it means for your site."
+  ogImage="/og/insights.png"
+>
+  <div class="mx-auto max-w-[1240px] px-4 py-12 sm:px-6">
+    <h1 class="text-h1 text-neutral-950">CrawlPact Insights</h1>
+    <p class="mt-3 max-w-2xl text-body-lg text-neutral-700">
+      Analysis of meaningful changes in AI crawlers, Google and Bing search reporting, discovery,
+      and publisher controls — checked against the vendors' own documentation, with CrawlPact's own
+      production case studies where we have first-hand evidence.
+    </p>
+    <p class="mt-3 max-w-2xl text-body text-neutral-600">
+      Insights explain what changed and what it means. For evergreen how-to and decision content see
+      the <a href="/guides/" class="text-brand-700 underline underline-offset-2">guides</a>; for
+      what a specific crawler token does, the <a
+        href="/crawlers/"
+        class="text-brand-700 underline underline-offset-2">crawler directory</a
+      >.
+    </p>
+
+    <section aria-labelledby="latest-insights" class="mt-10">
+      <h2 id="latest-insights" class="text-h3 text-neutral-950">Latest publications</h2>
+      <ul class="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {
+          insights.map((insight, index) => {
+            const images = insightImagePaths(insight.id);
+            return (
+              <li class="flex">
+                <article class="flex w-full flex-col overflow-hidden rounded-card border border-neutral-200 bg-white">
+                  <img
+                    src={images.wideSmall}
+                    srcset={`${images.wideSmall} 640w, ${images.wide} 1200w`}
+                    sizes="(min-width: 1024px) 384px, (min-width: 640px) 50vw, 100vw"
+                    width="640"
+                    height="360"
+                    alt={insight.data.image.alt}
+                    loading={index < 3 ? "eager" : "lazy"}
+                    decoding="async"
+                    class="aspect-video h-auto w-full border-b border-neutral-200 bg-neutral-950 object-cover"
+                  />
+                  <div class="flex flex-1 flex-col p-5">
+                    <p class="text-metadata font-medium uppercase tracking-wide text-neutral-500">
+                      {INSIGHT_CATEGORY_LABEL[insight.data.category]}
+                      <span aria-hidden="true"> · </span>
+                      <time datetime={insight.data.publishedDate}>
+                        {formatInsightDate(insight.data.publishedDate)}
+                      </time>
+                    </p>
+                    <h3 class="mt-2 text-card-heading text-neutral-950">
+                      <a href={`/insights/${insight.id}/`} class="hover:text-brand-700">
+                        {insight.data.title}
+                      </a>
+                    </h3>
+                    <p class="mt-2 text-body text-neutral-700">{insight.data.description}</p>
+                  </div>
+                </article>
+              </li>
+            );
+          })
+        }
+      </ul>
+    </section>
+
+    <section
+      aria-labelledby="insights-standards"
+      class="mt-12 rounded-card border border-neutral-200 bg-neutral-50 p-6"
+    >
+      <h2 id="insights-standards" class="text-h3 text-neutral-950">How Insights are written</h2>
+      <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body text-neutral-700">
+        <li>
+          Claims about Google, Microsoft, crawler operators, or protocols are checked against their
+          own official documentation, listed under "Sources" on every article with the date it was
+          last verified.
+        </li>
+        <li>
+          Observational metrics — impressions, citations, Citation Share — are never presented as
+          rankings or proof of cause.
+        </li>
+        <li>
+          CrawlPact audits declared public crawler-policy signals. It does not measure rankings,
+          guarantee AI citation, or confirm crawler behaviour, and no Insight suggests otherwise.
+        </li>
+      </ul>
+      <p class="mt-3 text-supporting text-neutral-600">
+        Found an error? Use the <a
+          href="/methodology/#corrections"
+          class="text-brand-700 underline underline-offset-2">corrections process</a
+        >.
+      </p>
+    </section>
+  </div>
+  <InsightsAnalytics viewEvent="insights_hub_viewed" />
+</MarketingLayout>

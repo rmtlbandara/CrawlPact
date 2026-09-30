@@ -72,7 +72,17 @@ const GA_ALLOWED_EXACT = new Set([
   "/audit",
 ]);
 
-const GA_ALLOWED_PREFIXES = ["/for/", "/platforms/", "/crawlers/", "/guides/", "/tools/"];
+// "/insights/" added 2026-09-30 (Insights Phase 1): article pages get exactly the treatment
+// "/guides/" articles already get — same consent gate, same production-only rule; the
+// "/insights/" hub, like the "/guides/" hub, is not on the list.
+const GA_ALLOWED_PREFIXES = [
+  "/for/",
+  "/platforms/",
+  "/crawlers/",
+  "/guides/",
+  "/tools/",
+  "/insights/",
+];
 
 export function isGaEligibleRoute(pathname: string): boolean {
   // Normalize a trailing slash (Astro's Cloudflare Assets binding

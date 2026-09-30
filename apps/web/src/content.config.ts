@@ -1,5 +1,6 @@
 import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
+import { INSIGHT_CATEGORIES, INSIGHT_CTA_VARIANTS } from "./lib/insights";
 
 /**
  * Content collections back the crawler directory and guides index (SRS
@@ -114,4 +115,46 @@ const platforms = defineCollection({
   }),
 });
 
-export const collections = { crawlers, guides, verticals, platforms };
+/**
+ * CrawlPact Insights (Phase 1, 2026-09-30). Timely, source-backed analysis and first-party case
+ * studies served at /insights/<slug>/ — see docs/content/INSIGHTS_CONTENT_STANDARD.md for the
+ * publication gate and docs/seo/INSIGHTS_SEARCH_INTENT_AND_SOURCE_REGISTER.md for each entry's
+ * intent-ownership record. Dates are editorial `YYYY-MM-DD` values, never deploy timestamps;
+ * `scripts/content-validate.mjs` enforces the rules zod can't (future dates, ordering, slugs,
+ * related-slug existence, source primacy, image files).
+ */
+const insights = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/insights" }),
+  schema: z.object({
+    /** Editorial headline: the H1, breadcrumb, BlogPosting `headline`, and `og:title`. */
+    title: z.string(),
+    /** Same contract as guides' `seoTitle` — see apps/web/src/lib/seo-title.ts. */
+    seoTitle: z.string().min(1).optional(),
+    description: z.string(),
+    category: z.enum(INSIGHT_CATEGORIES),
+    publishedDate: z.string(),
+    updatedDate: z.string().optional(),
+    // When every cited source was last actually re-read — distinct from publishedDate/updatedDate
+    // and never bumped without a real recheck (docs/seo/CONTENT_FRESHNESS_AND_REVIEW_POLICY.md).
+    sourceVerifiedDate: z.string(),
+    sources: z
+      .array(
+        z.object({
+          title: z.string(),
+          publisher: z.string(),
+          url: z.string().url(),
+          sourceType: z.enum(["official", "first-party", "supporting"]),
+        }),
+      )
+      .min(1, "Every Insight must cite at least one source."),
+    // The article's diagram card (scripts/generate-insight-images.mjs); files are keyed by slug.
+    image: z.object({ alt: z.string().min(20) }),
+    cta: z.enum(INSIGHT_CTA_VARIANTS).default("audit"),
+    relatedInsightSlugs: z.array(z.string()).optional(),
+    relatedGuideSlugs: z.array(z.string()).optional(),
+    relatedCrawlerSlugs: z.array(z.string()).optional(),
+    relatedPlatformSlugs: z.array(z.string()).optional(),
+  }),
+});
+
+export const collections = { crawlers, guides, verticals, platforms, insights };

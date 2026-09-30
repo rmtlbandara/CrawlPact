@@ -49,6 +49,7 @@ export const GET: APIRoute = async ({ site }) => {
   const guides = await getCollection("guides");
   const verticals = await getCollection("verticals");
   const platforms = await getCollection("platforms");
+  const insights = await getCollection("insights");
 
   // A D1 failure must not take the whole sitemap down: fall back to the
   // static entries, log it, and mark the degraded response uncacheable so a
@@ -62,8 +63,19 @@ export const GET: APIRoute = async ({ site }) => {
     console.error("sitemap.xml: research publication lookup failed", error);
   }
 
+  // The Insights hub's listing changes only when an Insight is published, so its lastmod is the
+  // newest publishedDate — a real content change, never a deploy timestamp. Every other static
+  // route still carries no lastmod (no truthful per-page date exists for them).
+  const insightsHubLastmod = insights
+    .map((insight) => insight.data.publishedDate)
+    .sort()
+    .at(-1);
+
   const entries: UrlEntry[] = [
-    ...STATIC_ROUTES.map((path) => ({ path: canonicalStaticPath(path) })),
+    ...STATIC_ROUTES.map((path) => ({
+      path: canonicalStaticPath(path),
+      ...(path === "/insights" && insightsHubLastmod ? { lastmod: insightsHubLastmod } : {}),
+    })),
     ...crawlers.map((crawler) => ({
       path: `/crawlers/${crawler.id}/`,
       lastmod: crawler.data.lastVerified,
@@ -80,6 +92,11 @@ export const GET: APIRoute = async ({ site }) => {
     ...platforms.map((platform) => ({
       path: `/platforms/${platform.id}/`,
       lastmod: platform.data.updatedDate ?? platform.data.publishedDate,
+    })),
+    // CrawlPact Insights (Phase 1) — docs/seo/SITEMAP_AND_INDEXABILITY_POLICY.md.
+    ...insights.map((insight) => ({
+      path: `/insights/${insight.id}/`,
+      lastmod: insight.data.updatedDate ?? insight.data.publishedDate,
     })),
     ...research.map((publication) => ({
       path: `/research/${publication.slug}/`,
