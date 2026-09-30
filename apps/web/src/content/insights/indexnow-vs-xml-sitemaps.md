@@ -1,7 +1,7 @@
 ---
 title: "IndexNow vs XML Sitemaps: What Each One Does for Search Discovery"
 seoTitle: "IndexNow vs XML Sitemaps: What Each One Does"
-description: "A sitemap is an inventory; IndexNow is a change notification. Which search engines use each, why neither guarantees indexing, where Google's Indexing API fits, and a publishing workflow that keeps every signal truthful."
+description: "An XML sitemap is an inventory; IndexNow is a change notification. Which search engines use each, why neither guarantees indexing, and where Google fits."
 category: "publisher-policy"
 publishedDate: "2026-09-30"
 sourceVerifiedDate: "2026-09-30"

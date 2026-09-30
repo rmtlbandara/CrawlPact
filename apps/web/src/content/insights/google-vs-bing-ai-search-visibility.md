@@ -1,7 +1,7 @@
 ---
 title: "Google vs Bing AI Search Visibility: Same SEO Foundation, Different Measurement"
 seoTitle: "Google vs Bing AI Search Visibility: What Differs"
-description: "Google reports generative AI impressions; Bing reports AI citations. Why the two aren't comparable, what each is good for, and how to track both without inventing a blended AI visibility score."
+description: "Google reports generative AI impressions; Bing reports AI citations. Why the two metrics aren't comparable and how to track both without a blended score."
 category: "search-ai-discovery"
 publishedDate: "2026-09-30"
 sourceVerifiedDate: "2026-09-30"

@@ -61,7 +61,7 @@ bar; padding is a defect.
 | -------------------- | ---------------------------------------------------------------------------------------------------- |
 | `title`              | The editorial headline: H1, breadcrumb, `og:title`, `BlogPosting.headline`                           |
 | `seoTitle?`          | Hand-written `<title>` text when `title + " \| CrawlPact"` would exceed 70 chars. Never a slice      |
-| `description`        | Meta description and card summary; unique across every public content collection                     |
+| `description`        | Meta description and card summary; 25–160 characters (Bing Webmaster Tools range); unique sitewide   |
 | `category`           | `ai-crawler-ecosystem`, `search-ai-discovery`, `publisher-policy` or `web-infrastructure`            |
 | `publishedDate`      | `YYYY-MM-DD`, not in the future. The editorial publication date, never a deploy timestamp            |
 | `updatedDate?`       | Only for a substantive content change; `>= publishedDate`                                            |

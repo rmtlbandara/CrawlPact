@@ -14,7 +14,17 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
-_Nothing pending._
+### Changed — Insights meta descriptions (merged; production deployment pending)
+
+- All six Insights meta descriptions shortened to 146–155 characters (from 177–219). Bing Webmaster
+  Tools Live URL inspection flagged them as outside its 25–160 range. H1s, slugs, canonicals, bodies
+  and dates are unchanged.
+- `content:validate` enforces 25–160 characters for Insight descriptions. `seo:rendered:validate`
+  errors on Insights pages outside that range and warns on every other page (RISK-045 lists the 16
+  current non-Insights exceptions).
+- Owner actions from the Insights Phase 1 completion report are recorded as done: Google Search
+  Console and Bing Webmaster Tools inspection and indexing requests, and a fresh Bing Site Scan at
+  87 / 0 / 87 (accepted decorative-alt only).
 
 ## Production deployment (2026-09-30) — CrawlPact Insights, Phase 1
 

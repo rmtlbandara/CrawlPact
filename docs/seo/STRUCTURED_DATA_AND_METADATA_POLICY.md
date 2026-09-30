@@ -124,3 +124,13 @@ BrandMark are an **accepted, documented scanner mismatch**
   uses `/og/insights.png`. `seo-rendered-validate` fails an Insight whose `og:image` or any
   `BlogPosting.image` file is missing from the build, and warns for any other page — which surfaced
   the pre-existing missing `/og/platforms.png` (see `docs/status/KNOWN_RISKS.md`).
+
+## Meta description length (2026-09-30)
+
+Bing Webmaster Tools' Live URL inspection flags a meta description outside **25–160 characters**
+("Meta Description too long or too short"); Bing Site Scan does not report it. Google sets no fixed
+limit and may rewrite snippets, so, as with titles, 160 is a CrawlPact compatibility ceiling, not a
+Google rule. Descriptions are hand-written to fit, never truncated. Insights are enforced
+(`content:validate` for source files, `seo:rendered:validate` as an error on rendered pages).
+`seo:rendered:validate` warns on every other prerendered page; the current exceptions are tracked
+as RISK-045.

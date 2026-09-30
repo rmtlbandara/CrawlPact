@@ -1,7 +1,7 @@
 ---
 title: "Google Generative AI Performance Reports Are Global: What Site Owners Can Learn"
 seoTitle: "Google AI Search Reports: What Site Owners Can Learn"
-description: "Google's Search Console now reports generative AI impressions from AI Overviews and AI Mode for every site. What the report measures, what it cannot tell you, and how to use it."
+description: "Google Search Console now reports AI Overviews and AI Mode impressions for every site. What the report measures, what it can't show, and how to use it."
 category: "search-ai-discovery"
 publishedDate: "2026-09-30"
 sourceVerifiedDate: "2026-09-30"

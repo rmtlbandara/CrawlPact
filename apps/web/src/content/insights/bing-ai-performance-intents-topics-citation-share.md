@@ -1,7 +1,7 @@
 ---
 title: "Bing AI Performance: Intents, Topics, Citation Share and Compare Explained"
 seoTitle: "Bing AI Performance: Intents, Topics & Citation Share"
-description: "Bing Webmaster Tools reports when your pages are cited in Copilot and Bing AI answers. What citations, grounding queries, Intents, Topics, Citation Share and Compare measure — and what they don't."
+description: "Bing Webmaster Tools reports AI citations in Copilot and Bing answers. What citations, grounding queries, Intents, Topics and Citation Share really mean."
 category: "search-ai-discovery"
 publishedDate: "2026-09-30"
 sourceVerifiedDate: "2026-09-30"

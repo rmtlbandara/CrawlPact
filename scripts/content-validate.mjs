@@ -41,6 +41,8 @@ function loadCollection(name) {
 // internal links, and the presence of every generated diagram-card file.
 const INSIGHT_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const INSIGHT_SOURCE_REVIEW_DAYS = 90;
+const INSIGHT_DESCRIPTION_MIN = 25;
+const INSIGHT_DESCRIPTION_MAX = 160;
 const INSIGHT_IMAGE_SUFFIXES = [".png", "-16x9.webp", "-16x9-640.webp", "-4x3.webp", "-1x1.webp"];
 // An Insight whose headline names one of these entities must cite that entity's own documentation
 // as an `official` source (EDITORIAL_SOURCE_AND_CONTENT_POLICY.md: first-party sources first).
@@ -68,6 +70,18 @@ function validateInsights({ insights, ids, errors, warnings, checkDate, checkRel
 
   for (const entry of insights) {
     const { data } = entry;
+
+    // Bing Webmaster Tools flags meta descriptions outside 25–160 characters (found by Bing Live URL
+    // inspection, 2026-09-30); Insights keep theirs inside that range.
+    const descriptionLength = [...(data.description ?? "")].length;
+    if (
+      descriptionLength < INSIGHT_DESCRIPTION_MIN ||
+      descriptionLength > INSIGHT_DESCRIPTION_MAX
+    ) {
+      errors.push(
+        `${entry.file}: description is ${descriptionLength} characters — keep it within ${INSIGHT_DESCRIPTION_MIN}–${INSIGHT_DESCRIPTION_MAX}`,
+      );
+    }
 
     if (!INSIGHT_SLUG_PATTERN.test(entry.id)) {
       errors.push(

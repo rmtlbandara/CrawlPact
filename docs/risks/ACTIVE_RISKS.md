@@ -8,7 +8,7 @@ below rather than duplicated. Do not maintain a third active-risk list anywhere 
 
 Statuses: `open` · `mitigating` · `accepted` · `blocked` · `monitoring`.
 
-Last reviewed: 2026-09-30 (Insights Phase 1 deployed, `dae55a9`: RISK-038 recurrence recorded; RISK-041/042/044 remain open and RISK-043 monitoring, all reviewed post-deploy — see each entry. Earlier the same day, Insights Phase 1: added RISK-041 inert `prose` styling on Markdown pages, RISK-042 missing `/og/platforms.png` and `/og/for.png`, RISK-043 Insights time-sensitive vendor claims, RISK-044 incomplete Google-Extended crawler reference). Earlier the same day (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
+Last reviewed: 2026-09-30 (Insights owner actions complete: RISK-039 Bing Site Scan now 87 / 0 / 87, still only the accepted decorative-alt reading; added RISK-045 over-long meta descriptions on 16 non-Insights pages. Earlier: Insights Phase 1 deployed, `dae55a9`: RISK-038 recurrence recorded; RISK-041/042/044 remain open and RISK-043 monitoring, all reviewed post-deploy — see each entry. Earlier the same day, Insights Phase 1: added RISK-041 inert `prose` styling on Markdown pages, RISK-042 missing `/og/platforms.png` and `/og/for.png`, RISK-043 Insights time-sensitive vendor claims, RISK-044 incomplete Google-Extended crawler reference). Earlier the same day (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
 RISK-036: severity reduced P2→P3, impact/mitigation corrected to reflect that origin-pinned
 WebAuthn, self-referential CSRF, and the Cloudflare host boundary are now implemented and
 live-attached (Phase 2/3), not merely designed — closure still gated on Phase 4's remaining live
@@ -563,6 +563,12 @@ signature was new.
   Before the fix it was 1 error and 97 warnings. The robots and title findings are gone.
 - The risk stays `accepted` for the Bing scanner mismatch alone.
 
+**Update — 2026-09-30 (Insights Phase 1 Site Scan, owner-reported)**: "CrawlPact SEO Audit - Insights
+Phase 1 - Sep 2026" on `sitemap.xml` returned **87 pages, 0 errors, 87 warnings**, all "Alt
+attribute for images is missing" on 87/87 pages. That's the six new Insights URLs plus the
+previous 81, with the same decorative BrandMark `alt=""`. Rendered validation of the release found
+0 images with the attribute actually missing. It stays **accepted**. Don't change
+accessibility-correct decorative images to silence the scanner.
 ---
 
 ### RISK-040 — Analytics consent re-prompt (consent version 2) temporarily lowers GA/Clarity coverage
@@ -681,6 +687,31 @@ features. Status unchanged: **monitoring**.
 
 **Update — 2026-09-30 (post-deploy)**: unchanged; the registry record was deliberately not edited in
 this release. Status: **open**.
+
+---
+
+### RISK-045 — Meta descriptions over Bing's 160-character guidance on 16 non-Insights pages
+
+- **Category**: SEO metadata · **Severity**: P4
+- **Impact**: Bing Webmaster Tools' Live URL inspection reports "Meta Description too long or too
+  short" outside 25–160 characters. Bing Site Scan does not surface this category, so it was found
+  by inspecting Insights URLs (fixed for Insights on 2026-09-30). 16 other public pages are over
+  160, so Bing (and other engines) may truncate or rewrite their snippets. It doesn't affect
+  indexing.
+- **Evidence**: `pnpm seo:rendered:validate` warnings (prerendered): `/` 183, `/sample-report/`
+  176, `/crawlers/amzn-user/` 256, `/crawlers/perplexitybot/` 179,
+  `/guides/amazonbot-vs-amzn-searchbot-vs-amzn-user/` 173, `/guides/perplexitybot-vs-perplexity-user/`
+  185, `/guides/rsl-vs-content-signals-vs-robots-txt/` 176, `/platforms/cloudflare/` 161,
+  `/platforms/netlify/` 180, `/platforms/vercel/` 217, `/platforms/wordpress/` 199. Production check
+  (SSR, 2026-09-30): `/pricing/` 161, `/observatory/registry/` 175, `/for/saas-and-documentation/`
+  169, `/for/web-developers/` 168, `/research/ai-crawler-registry-landscape-september-2026/` 216.
+- **Current mitigation**: `seo:rendered:validate` warns on every prerendered page outside 25–160
+  (it errors for Insights). `content:validate` enforces the range for Insights.
+- **Owner**: Product owner · **Trigger**: next metadata pass
+- **Review date**: 2026-09-30 · **Target phase**: next SEO pass
+- **Status**: open
+- **Acceptance criteria for closure**: every listed page rewritten to 25–160 characters without
+  changing its search intent; the warning then promoted to an error sitewide.
 
 ---
 
