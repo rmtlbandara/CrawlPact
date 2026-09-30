@@ -12,7 +12,7 @@ REMAIN", issued while those actions were outstanding.
 - **Accepted warning**: Bing Site Scan's "Alt attribute for images is missing" on 87/87 pages — the
   intentional decorative `alt=""` BrandMark (RISK-039). Unchanged by design.
 - **Follow-up**: Bing Live URL inspection flagged every Insights meta description as too long.
-  They were remediated in PR #NNN (§21). That fix still needs a production deployment.
+  They were remediated in PR #244 (§21). That fix still needs a production deployment.
 - **Pending external observation (not a defect)**: Google Search Console last read the sitemap on
   2026-09-25, before the release, so it still reports 81 discovered URLs; production serves 87.
   Bing's IndexNow page showed onboarding only, so there is no submission-history evidence (§18).
@@ -258,7 +258,7 @@ any Phase 2 content: fix RISK-041 (shared reading styles), RISK-042 (missing OG 
 RISK-045 (16 other pages with over-long descriptions), and update the Google-Extended registry
 record (RISK-044).
 
-## 21. Follow-up: Insights meta descriptions (PR #NNN)
+## 21. Follow-up: Insights meta descriptions (PR #244)
 
 Found through Bing Live URL inspection ("Meta Description too long or too short"; Bing's UI range
 is 25–160 characters). All six descriptions were rewritten to 146–155 characters. Intent and key
