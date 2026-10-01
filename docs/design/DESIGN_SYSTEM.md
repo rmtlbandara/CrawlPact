@@ -50,6 +50,10 @@ Additive only — no existing token value changed. Full rationale:
 - Type: desktop steps `text-display-lg` (52px), `text-h1-lg` (40px), `text-h2-lg` (30px), applied
   responsively (`text-h1 xl:text-h1-lg`); `text-h4`; `text-caption` (11px, uppercase labels only).
 - Container: `max-w-site` (1240px) — the public site's outer width.
+- Z-index: tokens live in Tailwind v4's `--z-index-*` namespace (`z-sticky` 200 < `z-dropdown`
+  250 < `z-drawer` 300 < `z-modal` 400 < `z-toast` 500 < `z-tooltip` 600). They were previously
+  declared as `--z-*`, which generates no utilities — `packages/ui/src/tokens/tokens.test.ts`
+  now guards every named token utility in use.
 - Components layer (`apps/web/src/styles/global.css`): `.cp-prose` (the one reading style for
   every Markdown body), `.cp-eyebrow`, `.cp-grid-bg` (CSS-only technical grid).
 - Shared page building blocks: `PageIntro.astro` (hub intro band), `components/editorial/*`

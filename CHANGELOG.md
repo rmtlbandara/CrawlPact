@@ -48,6 +48,11 @@ Evidence and decisions: `docs/baseline/2026-10-01-product-ui-overhaul-phase1/`.
 - 15 meta descriptions rewritten into 25–160 characters; `seo:rendered:validate` now errors on
   out-of-range descriptions and missing `og:image` files.
 - Pricing badge "Most Popular" → "Recommended".
+- Sign-in redesigned (owner review, 2026-10-01): branded auth layout, elevated auth card with a
+  Sign in / Create account segmented control, the passkey as the primary action, Google below
+  it in English and sized to its container, recovery code as a secondary path, and a structured
+  "how signing in works" panel instead of a paragraph above the form. Authentication logic is
+  unchanged.
 
 #### Fixed
 
@@ -57,6 +62,11 @@ Evidence and decisions: `docs/baseline/2026-10-01-product-ui-overhaul-phase1/`.
 - Overview and Agency workspace reported different attention counts.
 - 51 timestamps rendered in each viewer's locale/timezone without a zone label.
 - `/admin/analytics` had no navigation entry.
+- Page content could scroll over the sticky headers (owner-reported): z-index tokens were
+  declared as `--z-*`, but Tailwind v4 only generates `z-*` utilities from `--z-index-*`, so
+  `z-sticky`, `z-dropdown`, `z-drawer`, `z-modal`, `z-toast` and `z-tooltip` compiled to nothing.
+  Fixed in `tokens.css`; `tokens.test.ts` now fails if any named token utility lacks its theme
+  variable, and `navigation.spec.ts` checks the header is never covered after scrolling.
 
 #### Removed
 

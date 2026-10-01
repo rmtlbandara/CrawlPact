@@ -62,6 +62,31 @@ test.describe("Public header (desktop)", () => {
   });
 });
 
+test.describe("Sticky header stacking", () => {
+  // Regression (2026-10-01): z-* utilities compiled to nothing (tokens declared in the wrong
+  // Tailwind namespace), so positioned page content — card links with a stretched ::after,
+  // relative list items — scrolled over the sticky header.
+  for (const width of [390, 1280]) {
+    test(`page content never paints over the sticky header at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of ["/crawlers/", "/insights/", "/"]) {
+        await page.goto(path);
+        for (const y of [400, 1200]) {
+          await page.evaluate((top) => window.scrollTo(0, top), y);
+          const covered = await page.evaluate(() => {
+            const header = document.querySelector("header")!;
+            const rect = header.getBoundingClientRect();
+            return [rect.left + 8, rect.left + rect.width / 2, rect.right - 8].some(
+              (x) => !header.contains(document.elementFromPoint(x, rect.bottom - 3)),
+            );
+          });
+          expect(covered, `${path} scrolled to ${y}`).toBe(false);
+        }
+      }
+    });
+  }
+});
+
 test.describe("Public mobile drawer", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

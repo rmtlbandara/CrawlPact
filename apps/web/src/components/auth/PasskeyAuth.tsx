@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { startAuthentication, startRegistration, WebAuthnError } from "@simplewebauthn/browser";
+import { KeyRound, LifeBuoy, ShieldCheck } from "lucide-react";
 import { Alert, Button, FormField, Input } from "@crawlpact/ui";
 import { track } from "../../lib/analytics-client";
 import {
@@ -219,6 +220,11 @@ export function PasskeyAuth({
       initializedRef.current = true;
     }
 
+    // Google's button takes a fixed pixel width (200–400). A constant 336px overflowed the card at
+    // 390px viewports, so size it to the space its container actually has.
+    const buttonWidth = (container: HTMLElement | null) =>
+      Math.max(200, Math.min(336, Math.floor(container?.parentElement?.clientWidth ?? 336)));
+
     if (mode === "signin" && signInButtonRef.current) {
       signInButtonRef.current.innerHTML = "";
       accountsId.renderButton(signInButtonRef.current, {
@@ -226,7 +232,8 @@ export function PasskeyAuth({
         theme: "outline",
         size: "large",
         text: "signin_with",
-        width: 336,
+        width: buttonWidth(signInButtonRef.current),
+        locale: "en",
         state: googleBegin.signInState,
       });
     } else if (mode === "signup" && signUpButtonRef.current) {
@@ -236,7 +243,8 @@ export function PasskeyAuth({
         theme: "outline",
         size: "large",
         text: "signup_with",
-        width: 336,
+        width: buttonWidth(signUpButtonRef.current),
+        locale: "en",
         state: googleBegin.signUpState,
       });
     }
@@ -344,14 +352,29 @@ export function PasskeyAuth({
 
   if (screen.step === "recovery-codes") {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-5">
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-success-bg text-success">
+            <ShieldCheck aria-hidden="true" className="size-5" />
+          </span>
+          <div>
+            <p className="text-h3 text-neutral-950">Your passkey is set up</p>
+            <p className="mt-0.5 text-supporting text-neutral-600">
+              One last step before your dashboard.
+            </p>
+          </div>
+        </div>
         <Alert tone="warning" title="Save your recovery codes now">
           These codes are shown once. Without a passkey and without these codes, CrawlPact cannot
           recover your account — there is no email or password reset.
         </Alert>
-        <pre className="overflow-x-auto rounded-card border border-neutral-300 bg-neutral-50 p-4 text-body font-mono">
-          {screen.codes.join("\n")}
-        </pre>
+        <ol className="grid grid-cols-2 gap-2 rounded-card border border-neutral-200 bg-neutral-50 p-4 font-mono text-body text-neutral-950">
+          {screen.codes.map((code) => (
+            <li key={code} className="rounded-chip bg-white px-2 py-1.5 text-center">
+              {code}
+            </li>
+          ))}
+        </ol>
         <Button
           type="button"
           variant="secondary"
@@ -362,7 +385,7 @@ export function PasskeyAuth({
         <label className="flex items-start gap-2 text-body text-neutral-800">
           <input
             type="checkbox"
-            className="mt-1"
+            className="mt-1 size-4"
             checked={confirmedSaved}
             onChange={(event) => setConfirmedSaved(event.target.checked)}
           />
@@ -379,30 +402,59 @@ export function PasskeyAuth({
     );
   }
 
+  function switchMode(next: Mode) {
+    setMode(next);
+    setScreen({ step: "form" });
+    if (next === "signup") fireAccountStartedOnce();
+  }
+
+  // Google's own button (rendered by GIS into the ref'd container) — kept below the passkey
+  // action: passkeys are the primary method, and the only one administrators may use.
+  const googleBlock = (ref: typeof signInButtonRef, unavailableCopy: string) =>
+    googleUnavailable ? (
+      <p className="text-center text-supporting text-neutral-600">{unavailableCopy}</p>
+    ) : (
+      <div className="flex flex-col items-center gap-3">
+        <div className="flex w-full items-center gap-3 text-supporting text-neutral-500">
+          <span className="h-px flex-1 bg-neutral-200" aria-hidden="true" />
+          or
+          <span className="h-px flex-1 bg-neutral-200" aria-hidden="true" />
+        </div>
+        <div
+          ref={ref}
+          aria-live="polite"
+          aria-busy={googleBusy}
+          className="flex min-h-[44px] max-w-full justify-center"
+        />
+      </div>
+    );
+
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex gap-2 border-b border-neutral-200">
-        {(["signin", "signup", "recovery"] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => {
-              setMode(tab);
-              setScreen({ step: "form" });
-              if (tab === "signup") fireAccountStartedOnce();
-            }}
-            className={
-              "px-3 py-2 text-body font-medium " +
-              (mode === tab
-                ? "border-b-2 border-brand-600 text-brand-700"
-                : "text-neutral-600 hover:text-neutral-900")
-            }
-            aria-current={mode === tab || undefined}
-          >
-            {tab === "signin" ? "Sign in" : tab === "signup" ? "Create account" : "Recovery code"}
-          </button>
-        ))}
-      </div>
+      {mode !== "recovery" && (
+        <div
+          role="group"
+          aria-label="Choose how to continue"
+          className="grid grid-cols-2 gap-1 rounded-control bg-neutral-100 p-1"
+        >
+          {(["signin", "signup"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => switchMode(tab)}
+              aria-pressed={mode === tab}
+              className={
+                "rounded-[6px] px-3 py-2 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 " +
+                (mode === tab
+                  ? "bg-white text-neutral-950 shadow-elevated"
+                  : "text-neutral-600 hover:text-neutral-950")
+              }
+            >
+              {tab === "signin" ? "Sign in" : "Create account"}
+            </button>
+          ))}
+        </div>
+      )}
 
       {screen.step === "error" && (
         <Alert tone="error" title="That didn't work">
@@ -412,52 +464,33 @@ export function PasskeyAuth({
 
       {mode === "signin" && (
         <div className="flex flex-col gap-4">
-          {!googleUnavailable && (
-            <div className="flex flex-col items-center gap-3">
-              <div ref={signInButtonRef} aria-live="polite" aria-busy={googleBusy} />
-              <div className="flex w-full items-center gap-3 text-supporting text-neutral-500">
-                <span className="h-px flex-1 bg-neutral-200" aria-hidden="true" />
-                or
-                <span className="h-px flex-1 bg-neutral-200" aria-hidden="true" />
-              </div>
-            </div>
-          )}
-          {googleUnavailable && (
-            <p className="text-supporting text-neutral-600">
-              Google sign-in is currently unavailable. You can still sign in with a passkey.
-            </p>
-          )}
-          <form onSubmit={handleSignIn} className="flex flex-col gap-4">
-            <p className="text-body text-neutral-700">
-              Sign in with the passkey registered to your device — no username needed.
-            </p>
-            <Button type="submit" isLoading={busy}>
+          <form onSubmit={handleSignIn} className="flex flex-col gap-2">
+            <Button
+              type="submit"
+              size="lg"
+              isLoading={busy}
+              leadingIcon={<KeyRound aria-hidden="true" className="size-5" />}
+            >
               Sign in with passkey
             </Button>
+            <p className="text-center text-supporting text-neutral-600">
+              Face ID, Touch ID, Windows Hello or a security key — no username needed.
+            </p>
           </form>
+          {googleBlock(
+            signInButtonRef,
+            "Google sign-in is currently unavailable. You can still sign in with a passkey.",
+          )}
         </div>
       )}
 
       {mode === "signup" && (
         <div className="flex flex-col gap-4">
-          {!googleUnavailable && (
-            <div className="flex flex-col items-center gap-3">
-              <div ref={signUpButtonRef} aria-live="polite" aria-busy={googleBusy} />
-              <div className="flex w-full items-center gap-3 text-supporting text-neutral-500">
-                <span className="h-px flex-1 bg-neutral-200" aria-hidden="true" />
-                or
-                <span className="h-px flex-1 bg-neutral-200" aria-hidden="true" />
-              </div>
-            </div>
-          )}
-          {googleUnavailable && (
-            <p className="text-supporting text-neutral-600">
-              Google sign-up is currently unavailable. You can still create an account with a
-              passkey.
-            </p>
-          )}
-          <form onSubmit={handleSignUp} className="flex flex-col gap-4">
-            <FormField label="Display name">
+          <form onSubmit={handleSignUp} className="flex flex-col gap-3">
+            <FormField
+              label="Display name"
+              description="How your name appears in CrawlPact. You can change it later."
+            >
               <Input
                 id={nameInputId}
                 value={displayName}
@@ -467,15 +500,34 @@ export function PasskeyAuth({
                 maxLength={80}
               />
             </FormField>
-            <Button type="submit" isLoading={busy} disabled={displayName.trim().length === 0}>
+            <Button
+              type="submit"
+              size="lg"
+              isLoading={busy}
+              disabled={displayName.trim().length === 0}
+              leadingIcon={<KeyRound aria-hidden="true" className="size-5" />}
+            >
               Create account with a passkey
             </Button>
+            <p className="text-center text-supporting text-neutral-600">
+              Your device creates the passkey. You'll get one-time recovery codes next.
+            </p>
           </form>
+          {googleBlock(
+            signUpButtonRef,
+            "Google sign-up is currently unavailable. You can still create an account with a passkey.",
+          )}
         </div>
       )}
 
       {mode === "recovery" && (
         <form onSubmit={handleRecoveryRedeem} className="flex flex-col gap-4">
+          <div>
+            <p className="text-h3 text-neutral-950">Sign in with a recovery code</p>
+            <p className="mt-1 text-supporting text-neutral-600">
+              Each code works once. After signing in, add a new passkey from Account settings.
+            </p>
+          </div>
           <FormField
             label="Recovery code"
             description="Enter one of the one-time codes you saved at sign-up."
@@ -485,14 +537,45 @@ export function PasskeyAuth({
               value={recoveryCode}
               onChange={(event) => setRecoveryCode(event.target.value)}
               autoComplete="off"
+              spellCheck={false}
+              className="font-mono"
               required
             />
           </FormField>
-          <Button type="submit" isLoading={busy} disabled={recoveryCode.trim().length === 0}>
+          <Button
+            type="submit"
+            size="lg"
+            isLoading={busy}
+            disabled={recoveryCode.trim().length === 0}
+          >
             Sign in with recovery code
           </Button>
         </form>
       )}
+
+      <div className="border-t border-neutral-200 pt-4 text-center text-supporting text-neutral-600">
+        {mode === "recovery" ? (
+          <button
+            type="button"
+            onClick={() => switchMode("signin")}
+            className="font-medium text-brand-700 underline underline-offset-2 hover:text-brand-800"
+          >
+            Back to sign in
+          </button>
+        ) : (
+          <span className="inline-flex flex-wrap items-center justify-center gap-x-1.5">
+            <LifeBuoy aria-hidden="true" className="size-4 text-neutral-500" />
+            No passkey on this device?
+            <button
+              type="button"
+              onClick={() => switchMode("recovery")}
+              className="font-medium text-brand-700 underline underline-offset-2 hover:text-brand-800"
+            >
+              Use a recovery code
+            </button>
+          </span>
+        )}
+      </div>
     </div>
   );
 }

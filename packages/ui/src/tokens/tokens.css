@@ -141,9 +141,20 @@
   --shadow-elevated: 0 2px 8px 0 rgb(16 24 32 / 0.08);
   --shadow-modal: 0 12px 32px -8px rgb(16 24 32 / 0.24);
 
-  /* Z-index (SRS §10.53) */
-  --z-dropdown: 100;
+  /* Z-index (SRS §10.53). Tailwind v4 generates `z-*` utilities only from the `--z-index-*`
+     namespace. Until 2026-10-01 these were declared as `--z-*`, so `z-sticky`, `z-drawer`,
+     `z-dropdown`, `z-modal`, `z-toast` and `z-tooltip` silently generated no CSS — sticky headers
+     had no stacking order and positioned page content scrolled over them. The `--z-*` names are
+     kept as aliases for any `var()` use. Order: content < sticky chrome < dropdown < drawer <
+     modal < toast < tooltip (a header menu must sit above the header, a drawer above both). */
+  --z-index-sticky: 200;
+  --z-index-dropdown: 250;
+  --z-index-drawer: 300;
+  --z-index-modal: 400;
+  --z-index-toast: 500;
+  --z-index-tooltip: 600;
   --z-sticky: 200;
+  --z-dropdown: 250;
   --z-drawer: 300;
   --z-modal: 400;
   --z-toast: 500;
