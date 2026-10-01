@@ -9,7 +9,7 @@ import { expect, test } from "@playwright/test";
  * require a real account.
  */
 test.describe("Pricing page comparison", () => {
-  test("renders four plan cards with Pro marked Most Popular and Agency not", async ({ page }) => {
+  test("renders four plan cards with Pro marked Recommended and Agency not", async ({ page }) => {
     await page.goto("/pricing");
     await expect(page.getByRole("heading", { level: 1, name: "Pricing" })).toBeVisible();
 
@@ -18,8 +18,8 @@ test.describe("Pricing page comparison", () => {
         page.locator(`#${name.toLowerCase()}`).getByRole("heading", { name }),
       ).toBeVisible();
     }
-    await expect(page.locator("#pro").getByText("Most Popular")).toBeVisible();
-    await expect(page.locator("#agency").getByText("Most Popular")).toHaveCount(0);
+    await expect(page.locator("#pro").getByText("Recommended")).toBeVisible();
+    await expect(page.locator("#agency").getByText("Recommended")).toHaveCount(0);
   });
 
   test("renders all four comparison sections with a table for every plan", async ({ page }) => {

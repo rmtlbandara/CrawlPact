@@ -1,56 +1,164 @@
 ---
-import { ReportPreview } from "../ReportPreview";
-import { SAMPLE_REPORT } from "../../lib/sample-report.fixture";
-
 /**
- * Homepage Section 3 — sample report preview (Phase 4 IA §10). Compact, homepage-embedded
- * teaser — the full report lives at `/sample-report`. The conflict/evidence/recommendation
- * blurb below is pulled from the same `SAMPLE_REPORT` fixture the full page renders, so the two
- * surfaces never drift apart.
+ * Homepage sample report (SRS §9.10). A compact, static rendering of the same `SAMPLE_REPORT`
+ * fixture `/sample-report` renders through the real `AuditReportView` — score, provenance, matrix
+ * and the featured finding all come from that one object, so the two surfaces cannot drift (they
+ * did before 2026-10-01: a separate hand-written `ReportPreview` showed Google-Extended "Allowed"
+ * while the fixture has it "Blocked"). The React UI components below render to static HTML (no
+ * `client:` directive), so this section ships no JavaScript.
+ *
+ * The data is synthetic: `sample-domain.example` is a reserved documentation domain, and the
+ * section says so in three places (eyebrow, banner, provenance label).
  */
+import { CRAWLER_PURPOSE_LABELS, type CrawlerPurpose } from "@crawlpact/registry";
+import { ProvenanceHeader, ScoreComponent, StatusChip } from "@crawlpact/ui";
+import { SAMPLE_REPORT } from "../../lib/sample-report.fixture";
+import { RESULT_LABEL, RESULT_TONE, SEVERITY_TONE } from "../../lib/report-labels";
+
 const featuredFinding = SAMPLE_REPORT.findings[0]!;
+const scanned = new Date(SAMPLE_REPORT.scanDate).toLocaleString("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+const rail = [
+  { label: "What happened", value: featuredFinding.whatHappened },
+  { label: "Why it matters", value: featuredFinding.whyItMatters },
+  { label: "Evidence", value: featuredFinding.evidenceSummary },
+  { label: "Recommended action", value: featuredFinding.recommendedAction },
+  { label: "Limitation", value: featuredFinding.limitation },
+];
 ---
 
-<section class="mx-auto max-w-[1240px] px-4 py-16 sm:px-6">
-  <h2 class="text-h2 text-neutral-950">See what a report looks like</h2>
-  <p class="mt-2 max-w-2xl text-body text-neutral-700">
-    Illustrative example using a synthetic demonstration domain — not a real scan result.
-  </p>
-  <div class="mt-6 rounded-panel border border-neutral-200 bg-white p-6 shadow-elevated">
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-4">
-      <div>
-        <p class="font-mono text-supporting text-neutral-500">
-          {SAMPLE_REPORT.domain} (demonstration data)
+<section aria-labelledby="sample-report-heading" class="bg-neutral-100/60 py-20">
+  <div class="mx-auto max-w-site px-4 sm:px-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div class="max-w-2xl">
+        <p class="cp-eyebrow">Sample report · synthetic data</p>
+        <h2 id="sample-report-heading" class="mt-3 text-h2 text-neutral-950 xl:text-h2-lg">
+          See what a report looks like
+        </h2>
+        <p class="mt-3 text-body text-neutral-700">
+          Illustrative example using a synthetic demonstration domain — not a real scan result.
+          Every finding follows the same order: what happened, why it matters, the evidence, the
+          action, and the limitation.
         </p>
-        <p class="text-h3 text-neutral-950">AI crawler policy report</p>
       </div>
-      <p class="text-supporting text-neutral-500">
-        Scanned {new Date(SAMPLE_REPORT.scanDate).toLocaleDateString("en-GB")} &middot; Registry v{
-          SAMPLE_REPORT.registryVersion
-        }
-      </p>
-    </div>
-    <div class="mt-5">
-      <ReportPreview client:visible />
-    </div>
-    <div class="mt-5 rounded-card border border-neutral-200 bg-neutral-50 p-4">
-      <p class="text-supporting font-medium uppercase tracking-wide text-neutral-500">
-        Example finding
-      </p>
-      <p class="mt-1 text-body font-medium text-neutral-900">{featuredFinding.title}</p>
-      <p class="mt-1 text-body text-neutral-700">{featuredFinding.evidenceSummary}</p>
-      <p class="mt-1 text-body text-neutral-700">
-        Recommended action: {featuredFinding.recommendedAction}
-      </p>
-    </div>
-    <div class="mt-5">
       <a
         href="/sample-report/"
         data-analytics-event="sample_report_clicked"
-        class="text-body font-medium text-brand-700 underline underline-offset-2"
+        class="text-body font-medium text-brand-700 underline underline-offset-2 hover:text-brand-800"
       >
         View the full sample report &rarr;
       </a>
+    </div>
+
+    <div
+      class="mt-8 overflow-hidden rounded-panel border border-neutral-200 bg-white shadow-elevated"
+    >
+      <p
+        class="border-b border-warning/30 bg-warning-bg px-5 py-2 text-supporting font-medium text-warning"
+      >
+        Sample report — synthetic domain, not a real scan
+      </p>
+      <div class="grid gap-6 p-4 sm:p-6 xl:grid-cols-[300px_minmax(0,1fr)]">
+        <div class="flex flex-col gap-4">
+          <ScoreComponent
+            score={SAMPLE_REPORT.score.state === "scored"
+              ? {
+                  state: "scored",
+                  value: SAMPLE_REPORT.score.value,
+                  label: SAMPLE_REPORT.score.label,
+                }
+              : { state: "incomplete" }}
+            categoryBreakdown={SAMPLE_REPORT.score.state === "scored"
+              ? SAMPLE_REPORT.score.categoryBreakdown
+              : undefined}
+            methodologyHref="/scoring/"
+          />
+        </div>
+        <div class="flex min-w-0 flex-col gap-4">
+          <ProvenanceHeader
+            domain={`${SAMPLE_REPORT.domain} (demonstration data)`}
+            reportState={{ tone: "warning", label: "Completed with warnings" }}
+            fields={[
+              { label: "Scanned (UTC)", value: scanned },
+              { label: "Registry", value: SAMPLE_REPORT.registryVersion },
+              { label: "Ruleset", value: SAMPLE_REPORT.rulesetVersion },
+              { label: "Objective", value: SAMPLE_REPORT.preset },
+            ]}
+          />
+          <div class="overflow-x-auto rounded-card border border-neutral-200">
+            <table class="w-full min-w-[30rem] text-left text-supporting">
+              <caption class="sr-only">Sample crawler access matrix (synthetic data)</caption>
+              <thead
+                class="bg-neutral-50 text-metadata font-semibold tracking-wide text-neutral-500 uppercase"
+              >
+                <tr>
+                  <th scope="col" class="px-3 py-2">Crawler</th>
+                  <th scope="col" class="px-3 py-2">Purpose</th>
+                  <th scope="col" class="px-3 py-2">Declared result</th>
+                  <th scope="col" class="px-3 py-2">Matched rule</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-neutral-100">
+                {
+                  SAMPLE_REPORT.crawlerMatrix.slice(0, 5).map((row) => (
+                    <tr>
+                      <th scope="row" class="px-3 py-2 font-medium text-neutral-950">
+                        {row.crawlerName}
+                        <span class="block text-metadata font-normal text-neutral-500">
+                          {row.operator}
+                        </span>
+                      </th>
+                      <td class="px-3 py-2 text-neutral-700">
+                        {CRAWLER_PURPOSE_LABELS[row.purpose as CrawlerPurpose] ?? row.purpose}
+                      </td>
+                      <td class="px-3 py-2">
+                        <StatusChip
+                          tone={RESULT_TONE[row.result] ?? "unknown"}
+                          label={RESULT_LABEL[row.result] ?? row.result}
+                        />
+                      </td>
+                      <td class="px-3 py-2 font-mono text-metadata text-neutral-700">
+                        {row.matchedRule
+                          ? `${row.matchedRule} (line ${row.matchedLineNumber})`
+                          : "—"}
+                      </td>
+                    </tr>
+                  ))
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-neutral-200 bg-neutral-50 p-4 sm:p-6">
+        <div class="flex flex-wrap items-center gap-2">
+          <StatusChip
+            tone={SEVERITY_TONE[featuredFinding.severity] ?? "unknown"}
+            label={`${featuredFinding.severity[0]!.toUpperCase()}${featuredFinding.severity.slice(1)} severity`}
+          />
+          <p class="text-card-heading text-neutral-950">Example finding: {featuredFinding.title}</p>
+        </div>
+        <ol
+          class="mt-4 grid gap-x-6 gap-y-4 border-l-2 border-brand-600 pl-4 md:grid-cols-2 xl:grid-cols-5 xl:border-l-0 xl:pl-0"
+        >
+          {
+            rail.map((step) => (
+              <li class="xl:border-t-2 xl:border-brand-600 xl:pt-3">
+                <p class="text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+                  {step.label}
+                </p>
+                <p class="mt-1 text-supporting text-neutral-800">
+                  {step.value ?? "Not available for this finding"}
+                </p>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
     </div>
   </div>
 </section>

@@ -11,14 +11,7 @@ const { title, displayName } = Astro.props;
   description="CrawlPact customer dashboard."
   noindex={true}
 >
-  <div class="flex min-h-screen flex-col bg-neutral-50">
-    <AppNav displayName={displayName} />
-    <main
-      id="main-content"
-      tabindex="-1"
-      class="mx-auto w-full max-w-[1100px] flex-1 px-4 py-8 sm:px-6"
-    >
-      <slot />
-    </main>
-  </div>
+  <AppNav displayName={displayName} title={title}>
+    <slot />
+  </AppNav>
 </BaseLayout>

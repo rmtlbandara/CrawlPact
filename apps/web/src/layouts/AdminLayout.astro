@@ -11,9 +11,7 @@ const { title, displayName } = Astro.props;
   description="CrawlPact Super Admin."
   noindex={true}
 >
-  <div class="min-h-screen bg-neutral-50">
-    <AdminNav displayName={displayName}>
-      <slot />
-    </AdminNav>
-  </div>
+  <AdminNav displayName={displayName} title={title}>
+    <slot />
+  </AdminNav>
 </BaseLayout>

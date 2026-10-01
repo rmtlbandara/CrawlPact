@@ -21,6 +21,8 @@ export function NotificationBadge() {
   return (
     <span className="ml-1 inline-flex min-w-[1.25rem] items-center justify-center rounded-pill bg-error px-1.5 py-0.5 text-metadata font-medium text-white">
       {count > 99 ? "99+" : count}
+      {/* The count alone is read as a bare number next to "Notifications"; say what it counts. */}
+      <span className="sr-only"> unread</span>
     </span>
   );
 }

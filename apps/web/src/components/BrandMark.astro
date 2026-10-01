@@ -1,6 +1,17 @@
 ---
+// Decorative (always beside the visible "CrawlPact" wordmark — see rendered-html-audit.ts
+// DECORATIVE_IMAGE_SOURCES and RISK-039). Intrinsic width/height reserve its square box before the
+// file decodes, so the mark can never shift the header; the class sets the rendered size.
 export type Props = { class?: string };
 const { class: className } = Astro.props;
 ---
 
-<img src="/branding/crawlpact-icon.webp" alt="" aria-hidden="true" class={className} />
+<img
+  src="/branding/crawlpact-icon.webp"
+  alt=""
+  aria-hidden="true"
+  width="155"
+  height="155"
+  decoding="async"
+  class={className}
+/>

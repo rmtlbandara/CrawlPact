@@ -3,6 +3,12 @@ export const prerender = true;
 import { getCollection, render } from "astro:content";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
 import { guideDocumentTitle } from "../../lib/seo-title";
+import { formatInsightDate as formatDate } from "../../lib/insights";
+import ArticleShell from "../../components/editorial/ArticleShell.astro";
+import Toc from "../../components/editorial/Toc.astro";
+import FactSheet from "../../components/editorial/FactSheet.astro";
+import RelatedLinks from "../../components/editorial/RelatedLinks.astro";
+import AuditCta from "../../components/editorial/AuditCta.astro";
 
 export async function getStaticPaths() {
   const guides = await getCollection("guides");
@@ -19,8 +25,19 @@ const relatedGuides = allGuides
 
 // Only worth a table of contents once a guide has enough sections to need
 // one — shorter guides (a couple of headings) read fine top-to-bottom.
-const tocHeadings = headings.filter((h) => h.depth <= 2);
+const tocHeadings = headings.filter((h) => h.depth === 2);
 const showToc = tocHeadings.length >= 3;
+
+const CATEGORY_LABEL: Record<string, string> = {
+  decision: "Decision guide",
+  implementation: "Implementation guide",
+  troubleshooting: "Troubleshooting guide",
+};
+
+// Crawlers this guide is explicitly about (frontmatter, never keyword-matched).
+const guideCrawlers = (await getCollection("crawlers")).filter((crawler) =>
+  guide.data.relatedCrawlerSlugs?.includes(crawler.id),
+);
 
 // HowTo schema only for guides with real, numbered "Step N" headings — never
 // fabricated for guides that aren't actually structured as sequential steps.
@@ -51,78 +68,78 @@ const howToJsonLd =
   ]}
   extraJsonLd={howToJsonLd ? [howToJsonLd] : []}
 >
-  <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <p class="text-metadata font-medium uppercase tracking-wide text-neutral-500">
-      {guide.data.category}
-    </p>
-    <h1 class="mt-1 text-h1 text-neutral-950">{guide.data.title}</h1>
-    <p class="mt-2 text-supporting text-neutral-500">
-      Published {new Date(guide.data.publishedDate).toLocaleDateString()}
+  <ArticleShell
+    eyebrow={CATEGORY_LABEL[guide.data.category] ?? guide.data.category}
+    title={guide.data.title}
+    lede={guide.data.description}
+  >
+    <Fragment slot="meta">
+      <span>By CrawlPact</span>
+      <span aria-hidden="true">·</span>
+      <span
+        >Published <time datetime={guide.data.publishedDate}
+          >{formatDate(guide.data.publishedDate)}</time
+        ></span
+      >
       {
         guide.data.updatedDate && (
-          <> · Updated {new Date(guide.data.updatedDate).toLocaleDateString()}</>
+          <>
+            <span aria-hidden="true">·</span>
+            <span>
+              Updated{" "}
+              <time datetime={guide.data.updatedDate}>{formatDate(guide.data.updatedDate)}</time>
+            </span>
+          </>
         )
       }
-    </p>
+    </Fragment>
 
     {
-      showToc && (
-        <nav
-          aria-label="Table of contents"
-          class="mt-6 rounded-card border border-neutral-200 bg-neutral-50 p-4"
-        >
-          <p class="text-metadata font-medium uppercase tracking-wide text-neutral-500">
-            On this page
-          </p>
-          <ul class="mt-2 flex flex-col gap-1.5">
-            {tocHeadings.map((heading) => (
-              <li>
-                <a href={`#${heading.slug}`} class="text-supporting text-brand-700 hover:underline">
-                  {heading.text}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+      (showToc || guideCrawlers.length > 0) && (
+        <Fragment slot="aside">
+          {showToc && <Toc headings={tocHeadings} />}
+          {guideCrawlers.length > 0 && (
+            <FactSheet
+              heading="Crawlers in this guide"
+              facts={guideCrawlers.map((crawler) => ({
+                label: crawler.data.operator,
+                value: crawler.data.userAgentToken,
+                mono: true,
+              }))}
+            >
+              <ul class="border-t border-neutral-200 px-4 py-3 text-supporting">
+                {guideCrawlers.map((crawler) => (
+                  <li>
+                    <a
+                      href={`/crawlers/${crawler.id}/`}
+                      class="text-brand-700 underline underline-offset-2"
+                    >
+                      {crawler.data.name} reference
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </FactSheet>
+          )}
+        </Fragment>
       )
     }
 
-    <div class="prose prose-neutral mt-6 max-w-none wrap-break-word text-body text-neutral-800">
+    <div class="cp-prose">
       <Content />
     </div>
 
-    {
-      relatedGuides.length > 0 && (
-        <div class="mt-12 border-t border-neutral-200 pt-8">
-          <h2 class="text-h3 text-neutral-950">Related guides</h2>
-          <ul class="mt-4 flex flex-col gap-3">
-            {relatedGuides.map((related) => (
-              <li>
-                <a
-                  href={`/guides/${related.id}/`}
-                  class="block rounded-card border border-neutral-200 bg-white p-4 hover:border-brand-300"
-                >
-                  <p class="text-card-heading text-neutral-950">{related.data.title}</p>
-                  <p class="mt-1 text-supporting text-neutral-600">{related.data.description}</p>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )
-    }
+    <RelatedLinks
+      heading="Related guides"
+      items={relatedGuides.map((related) => ({
+        href: `/guides/${related.id}/`,
+        title: related.data.title,
+        description: related.data.description,
+      }))}
+    />
 
-    <div class="mt-8 rounded-card border border-neutral-200 bg-neutral-50 p-6 text-center">
-      <p class="text-card-heading text-neutral-950">See how this applies to your own site</p>
-      <p class="mt-1.5 text-supporting text-neutral-600">
-        Run a free audit to check your declared AI crawler policy against your own domain.
-      </p>
-      <a
-        href="/audit/"
-        class="mt-4 inline-block rounded-control bg-brand-600 px-5 py-2.5 text-body font-medium text-white hover:bg-brand-700"
-      >
-        Audit a domain
-      </a>
-    </div>
-  </article>
+    <AuditCta>
+      Run a free audit to check your declared AI crawler policy against your own domain.
+    </AuditCta>
+  </ArticleShell>
 </MarketingLayout>

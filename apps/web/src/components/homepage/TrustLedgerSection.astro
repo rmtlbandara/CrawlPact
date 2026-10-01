@@ -1,0 +1,90 @@
+---
+/**
+ * Trust Ledger (Evidence Observatory pattern E): CrawlPact's own evidence, laid out as a ledger
+ * instead of testimonials or logos — the product has none, and SRS §9.7/§9.21 forbid inventing
+ * them. Each row is a real public page. Link names are asserted by homepage-conversion.spec.ts.
+ */
+const LEDGER = [
+  {
+    name: "Methodology",
+    href: "/methodology/",
+    shows: "How every signal is retrieved, parsed and weighed",
+    event: "homepage_methodology_clicked",
+  },
+  {
+    name: "Crawler directory",
+    href: "/crawlers/",
+    shows: "Each crawler's operator, purpose, official source and verification date",
+    event: "homepage_crawler_directory_clicked",
+  },
+  {
+    name: "Status",
+    href: "/status/",
+    shows: "Live service status and the incident history, including past failures",
+  },
+  {
+    name: "Security",
+    href: "/security/",
+    shows: "Scanner containment, data handling and how to report a vulnerability",
+  },
+  {
+    name: "About",
+    href: "/about/",
+    shows: "Who operates CrawlPact and what it will and will not do",
+  },
+  {
+    name: "Corrections process",
+    href: "/methodology/#corrections",
+    shows: "How to report a wrong classification, and how fixes are published",
+  },
+];
+---
+
+<section aria-labelledby="trust-ledger-heading" class="mx-auto max-w-site px-4 py-20 sm:px-6">
+  <div class="grid gap-10 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] xl:gap-16">
+    <div>
+      <p class="cp-eyebrow">Evidence, in the open</p>
+      <h2
+        id="trust-ledger-heading"
+        class="mt-3 text-h2 text-balance text-neutral-950 xl:text-h2-lg"
+      >
+        Independent evidence, not another hosting-provider control panel.
+      </h2>
+      <p class="mt-4 text-body-lg text-neutral-700">
+        CrawlPact has no testimonials or logo wall to show you. It publishes the method, the
+        sources, the failures and the limits instead — check any of them before you trust a result.
+      </p>
+    </div>
+    <div class="overflow-hidden rounded-card border border-neutral-200 bg-white">
+      <table class="w-full text-left">
+        <caption class="sr-only">Public evidence CrawlPact publishes about itself</caption>
+        <thead
+          class="bg-neutral-50 text-metadata font-semibold tracking-wide text-neutral-500 uppercase"
+        >
+          <tr>
+            <th scope="col" class="px-4 py-3 sm:px-5">Record</th>
+            <th scope="col" class="px-4 py-3 sm:px-5">What it shows</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-neutral-200">
+          {
+            LEDGER.map((row) => (
+              <tr>
+                <th scope="row" class="px-4 py-3.5 align-top font-normal sm:px-5">
+                  <a
+                    href={row.href}
+                    data-analytics-event={row.event}
+                    class="font-medium whitespace-nowrap text-brand-700 underline underline-offset-2 hover:text-brand-800"
+                  >
+                    {row.name}
+                  </a>
+                </th>
+                <td class="px-4 py-3.5 text-supporting text-neutral-700 sm:px-5">{row.shows}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

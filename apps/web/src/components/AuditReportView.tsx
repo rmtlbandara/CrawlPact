@@ -7,26 +7,7 @@ import type { PolicySummaryLabel } from "../lib/policy-summary";
 import { STATUS_LABEL, STATUS_TONE } from "../lib/scan-status-labels";
 import { AuditConversionCta } from "./AuditConversionCta";
 import { BrandMark } from "./BrandMark";
-
-const RESULT_TONE: Record<string, StatusTone> = {
-  allowed: "success",
-  blocked: "error",
-  no_explicit_rule: "warning",
-  mixed: "warning",
-  unknown: "unknown",
-  resource_unavailable: "unknown",
-  not_evaluated: "unknown",
-};
-
-const RESULT_LABEL: Record<string, string> = {
-  allowed: "Allowed",
-  blocked: "Blocked",
-  no_explicit_rule: "No explicit rule",
-  mixed: "Mixed",
-  unknown: "Unknown",
-  resource_unavailable: "Resource unavailable",
-  not_evaluated: "Not evaluated",
-};
+import { RESULT_LABEL, RESULT_TONE, SEVERITY_TONE } from "../lib/report-labels";
 
 const SUMMARY_TONE: Record<PolicySummaryLabel, StatusTone> = {
   "No explicit issue detected": "success",
@@ -42,14 +23,6 @@ const SUMMARY_TONE: Record<PolicySummaryLabel, StatusTone> = {
   "Incomplete evidence": "warning",
   "Not enabled": "unknown",
   Active: "success",
-};
-
-const SEVERITY_TONE: Record<string, StatusTone> = {
-  critical: "critical",
-  high: "error",
-  medium: "warning",
-  low: "info",
-  information: "unknown",
 };
 
 /** Which tool a visitor arrived from — reorders sections so the relevant

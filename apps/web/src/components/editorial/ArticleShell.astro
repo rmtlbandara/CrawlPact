@@ -1,0 +1,59 @@
+---
+/**
+ * Shared editorial page shell (Phase 1 UI overhaul, 2026-10-01) for guides, crawler references,
+ * platform guides and audience pages: one header pattern (eyebrow → H1 → lede → meta), one reading
+ * column (720px, `.cp-prose` inside), and an optional aside for a table of contents, entity facts
+ * or a contextual action.
+ *
+ * DOM order is header → aside → body, so the aside (facts / "On this page") is read before the
+ * body on small screens. From 1280px the aside moves into a sticky right column via grid placement
+ * only — visual order still matches reading order for the main column, and nothing is hidden.
+ */
+export type Props = {
+  eyebrow: string;
+  title: string;
+  lede?: string;
+};
+const { eyebrow, title, lede } = Astro.props;
+const hasAside = Astro.slots.has("aside");
+---
+
+<article class="mx-auto max-w-site px-4 pt-8 pb-16 sm:px-6 xl:pt-10">
+  <header class="max-w-reading">
+    <p class="cp-eyebrow">{eyebrow}</p>
+    <h1 class="mt-2 text-h1 tracking-tight text-balance text-neutral-950 xl:text-h1-lg">{title}</h1>
+    {lede && <p class="mt-4 text-body-lg text-neutral-700 sm:text-[1.125rem]">{lede}</p>}
+    {
+      Astro.slots.has("meta") && (
+        <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-supporting text-neutral-600">
+          <slot name="meta" />
+        </div>
+      )
+    }
+    {
+      Astro.slots.has("actions") && (
+        <div class="mt-6 flex flex-wrap gap-3">
+          <slot name="actions" />
+        </div>
+      )
+    }
+  </header>
+
+  <div
+    class:list={[
+      "mt-8 grid gap-8",
+      hasAside && "2xl:grid-cols-[minmax(0,45rem)_17.5rem] 2xl:justify-between 2xl:gap-12",
+    ]}
+  >
+    {
+      hasAside && (
+        <aside class="flex min-w-0 flex-col gap-4 2xl:sticky 2xl:top-24 2xl:col-start-2 2xl:row-start-1 2xl:self-start">
+          <slot name="aside" />
+        </aside>
+      )
+    }
+    <div class="max-w-reading min-w-0 2xl:col-start-1 2xl:row-start-1">
+      <slot />
+    </div>
+  </div>
+</article>

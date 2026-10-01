@@ -31,6 +31,12 @@ export const BRAND = {
   descriptions: {
     oneSentence:
       "CrawlPact independently audits and monitors the public policy signals websites publish to AI crawlers.",
+    /**
+     * The homepage meta description. Rewritten 2026-10-01 to fit Bing's 25–160-character range
+     * (RISK-045); keeps the SRS §9.3 intent (purposes + conflicts + monitoring), not a truncation.
+     */
+    homepage:
+      "Free audit of how your website addresses AI search, training, user-triggered and agent crawlers. Detect policy conflicts and monitor changes.",
     short:
       "CrawlPact audits robots.txt and related public signals, separates search from training and agent crawlers, explains conflicts, and monitors policy changes across any hosting provider.",
     medium:

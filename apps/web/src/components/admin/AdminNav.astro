@@ -1,183 +1,133 @@
 ---
-import { ArrowLeftRight } from "lucide-react";
+/**
+ * Super Admin shell (SRS §10.17, §10.42, §10.43). Denser and darker than the customer app on
+ * purpose — an operational surface, visually distinct so an admin always knows which side of the
+ * product they are acting in. Rebuilt 2026-10-01 around `ADMIN_NAV` (config/admin-nav.ts):
+ * seven task groups, a group/page breadcrumb in the top bar, and an environment indicator that
+ * states both the deployment environment and the Paddle environment explicitly (they are
+ * independent — a production deploy can still be wired to Paddle's sandbox), never colour alone.
+ */
+import { ArrowLeftRight, ExternalLink } from "lucide-react";
 import { getAdminEnvironment } from "../../lib/admin/environment";
 import { SignOutButton } from "../auth/SignOutButton";
 import { AdminMobileNav } from "./AdminMobileNav";
 import BrandMark from "../BrandMark.astro";
+import { ADMIN_NAV, currentAdminGroup, isAdminNavActive } from "../../config/admin-nav";
+import { toPublicUrl } from "../../lib/origin";
 
-export type Props = { displayName: string };
-const { displayName } = Astro.props;
+export type Props = { displayName: string; title: string };
+const { displayName, title } = Astro.props;
 
 const env = getAdminEnvironment();
 const envToneClass =
   env.label === "Production"
-    ? "bg-success-bg text-success"
+    ? "border-success/30 bg-success-bg text-success"
     : env.label === "Paddle Sandbox"
-      ? "bg-warning-bg text-warning"
-      : "bg-info-bg text-info";
-
-const groups: { heading: string; links: { label: string; href: string }[] }[] = [
-  {
-    heading: "Overview",
-    links: [
-      { label: "Global dashboard", href: "/admin" },
-      { label: "Growth", href: "/admin/growth" },
-      { label: "System health", href: "/admin/health" },
-      { label: "Operations", href: "/admin/operations" },
-    ],
-  },
-  {
-    heading: "Customers",
-    links: [
-      { label: "Users", href: "/admin/users" },
-      { label: "Subscriptions", href: "/admin/subscriptions" },
-      { label: "Transactions", href: "/admin/transactions" },
-      { label: "Entitlements", href: "/admin/entitlements" },
-      { label: "Webhooks", href: "/admin/webhooks" },
-    ],
-  },
-  {
-    heading: "Product operations",
-    links: [
-      { label: "Domains", href: "/admin/domains" },
-      { label: "Scans", href: "/admin/scans" },
-      { label: "Scheduled jobs", href: "/admin/jobs" },
-      { label: "Shared reports", href: "/admin/shared-reports" },
-      { label: "Pilots", href: "/admin/pilots" },
-    ],
-  },
-  {
-    heading: "Crawler intelligence",
-    links: [
-      { label: "Operators", href: "/admin/registry/operators" },
-      { label: "Crawlers", href: "/admin/registry/crawlers" },
-      { label: "Registry releases", href: "/admin/registry/releases" },
-      { label: "Ruleset releases", href: "/admin/registry/rulesets" },
-      { label: "Finding analytics", href: "/admin/findings" },
-      { label: "Research", href: "/admin/research" },
-    ],
-  },
-  {
-    heading: "Security",
-    links: [
-      { label: "Security events", href: "/admin/security" },
-      { label: "Blocked targets", href: "/admin/blocked-targets" },
-      { label: "Audit logs", href: "/admin/audit-logs" },
-      { label: "Incidents", href: "/admin/incidents" },
-    ],
-  },
-  {
-    heading: "Configuration",
-    links: [
-      { label: "Plans", href: "/admin/plans" },
-      { label: "Runtime settings", href: "/admin/settings" },
-      { label: "System notices", href: "/admin/notices" },
-    ],
-  },
-];
+      ? "border-warning/40 bg-warning-bg text-warning"
+      : "border-info/30 bg-info-bg text-info";
 
 const currentPath = Astro.url.pathname;
-function isActive(href: string): boolean {
-  return href === "/admin" ? currentPath === "/admin" : currentPath.startsWith(href);
-}
+const group = currentAdminGroup(currentPath);
 ---
 
 <div class="flex min-h-screen">
   <aside
-    class="hidden w-64 shrink-0 flex-col border-r border-neutral-800 bg-neutral-950 lg:flex"
-    aria-label="Super Admin navigation"
+    class="no-print hidden w-60 shrink-0 flex-col border-r border-neutral-800 bg-neutral-950 lg:sticky lg:top-0 lg:flex lg:h-screen"
+    aria-label="Super Admin"
   >
-    <div class="flex items-center gap-2 border-b border-neutral-800 px-4 py-4">
+    <div class="flex h-14 items-center gap-2 border-b border-neutral-800 px-4">
       <a href="/admin" class="flex items-center gap-2 text-body font-semibold text-white">
-        <BrandMark class="size-5" />
+        <span class="flex size-7 items-center justify-center rounded-control bg-white">
+          <BrandMark class="size-5" />
+        </span>
         CrawlPact
       </a>
       <span
-        class="rounded-pill bg-neutral-800 px-2 py-0.5 text-caption font-medium text-neutral-300"
+        class="rounded-chip border border-neutral-700 px-1.5 py-0.5 text-caption font-semibold tracking-wide text-neutral-300 uppercase"
       >
         Admin
       </span>
     </div>
-    <nav class="flex-1 overflow-y-auto px-2 py-4">
+    <nav aria-label="Super Admin navigation" class="flex-1 overflow-y-auto px-2 py-4">
       {
-        groups.map((group) => (
-          <div class="mb-5">
-            <p class="px-2 text-caption font-semibold uppercase tracking-wide text-neutral-300">
-              {group.heading}
+        ADMIN_NAV.map((navGroup) => (
+          <div class="mb-4">
+            <p class="px-2.5 text-caption font-semibold tracking-wider text-neutral-400 uppercase">
+              {navGroup.heading}
             </p>
-            <ul class="mt-1.5 flex flex-col gap-0.5">
-              {group.links.map((link) => (
-                <li>
-                  <a
-                    href={link.href}
-                    aria-current={isActive(link.href) ? "page" : undefined}
-                    class={`block rounded-control px-2.5 py-1.5 text-supporting font-medium ${
-                      isActive(link.href)
-                        ? "bg-brand-900 text-white"
-                        : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-100"
-                    }`}
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
+            <ul class="mt-1 flex flex-col gap-px">
+              {navGroup.links.map((link) => {
+                const active = isAdminNavActive(link.href, currentPath);
+                return (
+                  <li>
+                    <a
+                      href={link.href}
+                      aria-current={active ? "page" : undefined}
+                      class:list={[
+                        "relative block rounded-control px-2.5 py-1.5 text-supporting",
+                        active
+                          ? "bg-white/10 font-medium text-white before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-[3px] before:rounded-r before:bg-brand-400"
+                          : "text-neutral-300 hover:bg-white/5 hover:text-white",
+                      ]}
+                    >
+                      {link.label}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))
       }
     </nav>
+    <div class="border-t border-neutral-800 px-4 py-3 text-metadata text-neutral-400">
+      Signed in as <span class="block truncate font-medium text-neutral-200" title={displayName}
+        >{displayName}</span
+      >
+    </div>
   </aside>
 
-  <div class="flex min-w-0 flex-1 flex-col">
-    <header class="border-b border-neutral-200 bg-white">
-      <div class="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <div class="flex items-center gap-3">
-          <AdminMobileNav client:load groups={groups} currentPath={currentPath} />
+  <div class="flex min-w-0 flex-1 flex-col bg-neutral-50">
+    <header class="no-print sticky top-0 z-sticky border-b border-neutral-200 bg-white">
+      <div class="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
+        <div class="flex min-w-0 items-center gap-3">
+          <AdminMobileNav client:load groups={ADMIN_NAV} currentPath={currentPath} />
           <span
-            class={`rounded-pill px-2.5 py-1 text-supporting font-semibold ${envToneClass}`}
+            class={`inline-flex shrink-0 items-center gap-1.5 rounded-chip border px-2 py-1 text-metadata font-semibold ${envToneClass}`}
             title={`App environment: ${env.appEnv} · Paddle: ${env.paddleEnvironment}`}
           >
+            <span aria-hidden="true" class="size-1.5 rounded-full bg-current"></span>
             {env.label}
+            <span class="hidden font-normal 2xl:inline">
+              · app {env.appEnv} · Paddle {env.paddleEnvironment}
+            </span>
           </span>
-          {
-            /* Text label only from `xl` (1024px) — at 768px ("lg", where the sidebar itself
-              first appears) there isn't room for this alongside the env badge, the display
-              name and the Customer-view/Sign-out controls on the right: a real, measured
-              45px horizontal overflow at exactly 768px (scrollWidth 813 vs clientWidth 768)
-              once this link's text was kept on one line instead of the previous ugly wrap. */
-          }
-          <a
-            href="/"
-            aria-label="Back to public site"
-            title="Back to public site"
-            class="hidden items-center whitespace-nowrap text-supporting text-neutral-500 hover:text-neutral-800 sm:flex"
-          >
-            <span aria-hidden="true">←</span>
-            <span class="hidden xl:inline">&nbsp;Back to public site</span>
-          </a>
+          <p class="hidden min-w-0 truncate text-supporting text-neutral-600 xl:block">
+            {group && <span>{group.heading}</span>}
+            {
+              group && (
+                <span aria-hidden="true" class="px-1.5 text-neutral-400">
+                  /
+                </span>
+              )
+            }
+            <span class="font-medium text-neutral-900">{title}</span>
+          </p>
         </div>
-        <div class="flex items-center gap-3">
-          {
-            /* A long display name (this project has no length cap on it — see
-              lib/auth/register.ts) must not push "← Back to public site" into an ugly
-              multi-line wrap the way an E2E-fixture-length name did at 768px: truncated
-              with a `title` so the full value is still one hover/focus away. */
-          }
-          <span
-            class="hidden max-w-[9rem] truncate text-supporting text-neutral-600 sm:inline"
-            title={displayName}>{displayName}</span
+        <div class="flex shrink-0 items-center gap-2">
+          <a
+            href={toPublicUrl("/")}
+            aria-label="Public site"
+            title="Public site"
+            class="hidden size-11 items-center justify-center rounded-control text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 sm:flex"
           >
-          {
-            /* Icon always visible (so mobile admins can still reach it — AdminMobileNav's
-              drawer only lists admin sections, not this), label only at `xl` (1024px in
-              this project's remapped scale) once there's room. Part of fixing the real
-              112px header-bar overflow at 360/768px — see docs/status/KNOWN_RISKS.md. */
-          }
+            <ExternalLink aria-hidden="true" className="size-4" />
+          </a>
           <a
             href="/app"
             aria-label="Customer view"
             title="Customer view"
-            class="flex items-center gap-1.5 rounded-control border border-neutral-300 px-3 py-1.5 text-supporting font-medium text-neutral-700 hover:bg-neutral-50"
+            class="flex h-11 items-center gap-1.5 rounded-control border border-neutral-300 px-3 text-supporting font-medium text-neutral-700 hover:bg-neutral-50"
           >
             <ArrowLeftRight aria-hidden="true" size={16} />
             <span class="hidden xl:inline">Customer view</span>
@@ -189,7 +139,7 @@ function isActive(href: string): boolean {
     <main
       id="main-content"
       tabindex="-1"
-      class="mx-auto w-full max-w-[1400px] flex-1 px-4 py-8 sm:px-6"
+      class="mx-auto w-full max-w-app flex-1 px-4 py-6 sm:px-6 xl:py-8"
     >
       <slot />
     </main>

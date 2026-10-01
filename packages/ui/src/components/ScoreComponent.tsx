@@ -45,8 +45,13 @@ export function ScoreComponent({ score, categoryBreakdown, methodologyHref }: Sc
 
   return (
     <div className="rounded-card border border-neutral-200 bg-white p-4">
-      <div className="flex items-baseline gap-2">
-        <span className="text-display text-neutral-950">{score.value}</span>
+      <p className="text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+        Policy Health Score
+      </p>
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="text-display font-bold tracking-tight text-neutral-950 tabular-nums">
+          {score.value}
+        </span>
         <span className="text-body text-neutral-500">/ 100</span>
         <span className="text-body font-medium text-neutral-800">{score.label}</span>
       </div>
@@ -61,14 +66,23 @@ export function ScoreComponent({ score, categoryBreakdown, methodologyHref }: Sc
         />
       </div>
       {categoryBreakdown && (
-        <ul className="mt-4 flex flex-col gap-2">
+        <ul className="mt-4 flex flex-col gap-2.5">
           {categoryBreakdown.map((category) => (
-            <li
-              key={category.label}
-              className="flex items-center justify-between text-supporting text-neutral-700"
-            >
-              <span>{category.label}</span>
-              <span className="font-medium">{category.value}</span>
+            <li key={category.label} className="text-supporting text-neutral-700">
+              <div className="flex items-center justify-between gap-3">
+                <span>{category.label}</span>
+                <span className="font-mono font-medium text-neutral-900">{category.value}</span>
+              </div>
+              {/* SRS §10.24 "category bars". Decorative: the number beside it is the value. */}
+              <div
+                aria-hidden="true"
+                className="mt-1 h-1 w-full overflow-hidden rounded-pill bg-neutral-100"
+              >
+                <div
+                  className={cx("h-full", TONE_BAR_CLASSES[toneForScore(category.value)])}
+                  style={{ width: `${Math.max(0, Math.min(100, category.value))}%` }}
+                />
+              </div>
             </li>
           ))}
         </ul>
