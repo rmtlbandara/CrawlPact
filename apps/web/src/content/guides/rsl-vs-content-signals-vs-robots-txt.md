@@ -1,7 +1,7 @@
 ---
 title: "RSL vs. Content Signals vs. robots.txt: which one wins when they disagree"
 seoTitle: "RSL vs. Content Signals vs. robots.txt: which wins?"
-description: "Three separate, overlapping declarations can express AI training permissions. A decision guide for keeping them consistent and understanding what happens when they don't agree."
+description: "robots.txt, RSL and Content Signals can each express AI training permissions. How to keep the three consistent, and what happens when they disagree."
 category: "decision"
 publishedDate: "2026-07-24"
 ---

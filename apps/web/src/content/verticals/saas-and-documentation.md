@@ -1,6 +1,6 @@
 ---
 title: "AI crawler policy for SaaS and documentation teams"
-description: "Audit and monitor AI crawler access to your product documentation, knowledge base, and marketing domains — including what deployment platforms change without you asking."
+description: "Audit and monitor AI crawler access to product docs, knowledge bases and marketing domains — including what deployment platforms change for you."
 audience: "SaaS and documentation teams"
 primaryProblem: "Documentation discoverability decisions, the search-versus-training distinction, and deployment-platform-driven policy drift all intersect on the domains SaaS teams run — often across multiple subdomains with different owners."
 recommendedPlan: "pro"

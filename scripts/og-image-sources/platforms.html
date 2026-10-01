@@ -1,0 +1,32 @@
+<!-- {"section": "Platform guides", "variants": ["og"]} -->
+<div>
+  <h1>AI crawler policy on your platform.</h1>
+  <p class="sub">
+    How robots.txt, meta directives and headers actually behave on Cloudflare, Vercel, Netlify,
+    WordPress and Shopify — with official sources.
+  </p>
+</div>
+<div>
+  <div class="panel">
+    <p class="label">Intended policy</p>
+    <p style="font-size: calc(var(--u) * 0.72)">
+      Your robots.txt, meta tags and headers as written
+    </p>
+  </div>
+  <div class="arrow">↓</div>
+  <div class="ink">
+    <p class="label">Platform and CDN layer</p>
+    <div class="chips mono">
+      <span class="chip">Cloudflare</span><span class="chip">Vercel</span
+      ><span class="chip">Netlify</span><span class="chip">WordPress</span
+      ><span class="chip">Shopify</span>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+  <div class="panel">
+    <p class="label">Deployed response</p>
+    <p style="font-size: calc(var(--u) * 0.72)">
+      What crawlers actually receive — the thing CrawlPact audits
+    </p>
+  </div>
+</div>

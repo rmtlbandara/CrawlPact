@@ -1,6 +1,6 @@
 ---
 title: "AI crawler policy on Cloudflare"
-description: "How Cloudflare's managed robots.txt and AI Crawl Control interact with your site's public AI crawler policy — verified against official Cloudflare documentation."
+description: "How Cloudflare's managed robots.txt and AI Crawl Control interact with your site's public AI crawler policy, verified against Cloudflare documentation."
 platformName: "Cloudflare"
 platformCategory: "managed_cdn"
 summary: "Cloudflare sits in front of many sites as a CDN/edge layer and offers two AI-crawler-relevant features: an optional managed robots.txt that adds AI-crawler-blocking rules, and AI Crawl Control, a monitoring/permission layer for AI crawler access."

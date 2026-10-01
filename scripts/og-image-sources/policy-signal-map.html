@@ -1,0 +1,65 @@
+<!-- {"section": "How CrawlPact works", "variants": ["og", "16x9", "16x9-640", "4x3", "1x1"]} -->
+<div>
+  <p class="eyebrow">Policy Signal Map</p>
+  <h1 style="margin-top: calc(var(--u) * 0.5)">Website signals, evaluated per crawler purpose.</h1>
+  <p class="sub">
+    CrawlPact retrieves the public signals a website publishes and evaluates them deterministically
+    — separately for search, training, retrieval and agents.
+  </p>
+</div>
+<div>
+  <p class="label">1 · Signals a website publishes</p>
+  <div class="chips mono">
+    <span class="chip">robots.txt</span><span class="chip">robots meta</span
+    ><span class="chip">X-Robots-Tag</span> <span class="chip">sitemap</span
+    ><span class="chip">RSL</span><span class="chip">Content Signals</span
+    ><span class="chip">llms.txt</span>
+  </div>
+  <div class="arrow">↓</div>
+  <div class="ink">
+    <p class="label">2 · Deterministic evaluation</p>
+    <div class="steps mono psm-steps">
+      <div><b>Retrieve</b>bounded public requests</div>
+      <div><b>Parse</b>per-signal parsers</div>
+      <div><b>Match</b>versioned crawler registry</div>
+      <div><b>Check</b>cross-signal conflicts</div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+  <p class="label">3 · Declared outcome, per purpose</p>
+  <div class="lanes psm-lanes">
+    <div class="lane"><b>Search</b><span>Explicit rule · or none</span></div>
+    <div class="lane"><b>Training</b><span>Explicit rule · or none</span></div>
+    <div class="lane"><b>Retrieval</b><span>Explicit rule · or none</span></div>
+    <div class="lane"><b>Agents</b><span>Explicit rule · or none</span></div>
+  </div>
+  <div class="legend">
+    <span><i class="dot" style="background: var(--ok)"></i>Explicit rule</span>
+    <span
+      ><i class="dot" style="background: #fff; border: 1px solid #5c6b75"></i>No explicit rule</span
+    >
+    <span><i class="dot" style="background: var(--warn)"></i>Conflict</span>
+    <span><i class="dot" style="background: var(--teal)"></i>Evidence available</span>
+  </div>
+  <p class="dashed psm-dashed">
+    <b style="color: var(--ink)">Outside the audit:</b> whether a crawler actually visits or obeys —
+    that needs server logs.
+  </p>
+</div>
+<style>
+  body:not(.tall) .psm-lanes {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  body:not(.tall) .psm-lanes span {
+    display: none;
+  }
+  body:not(.tall) .psm-dashed {
+    display: none;
+  }
+  body:not(.tall) .arrow {
+    margin: calc(var(--u) * 0.2) 0;
+  }
+  body:not(.tall) h1 {
+    font-size: calc(var(--u) * 2.35);
+  }
+</style>

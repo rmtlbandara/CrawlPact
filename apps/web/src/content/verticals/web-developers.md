@@ -1,6 +1,6 @@
 ---
 title: "Verify AI crawler policy after every deployment"
-description: "Confirm the AI crawler policy you actually deployed matches what you intended — across frameworks, hosting platforms, and CDNs that can generate or modify public files."
+description: "Confirm the AI crawler policy you deployed matches what you intended, across frameworks, hosting platforms and CDNs that rewrite public files."
 audience: "Web developers"
 primaryProblem: "The crawler policy a developer intends to ship and the crawler policy a framework, hosting platform, or CDN actually serves can diverge — and that gap is invisible until someone checks the live, deployed response."
 recommendedPlan: "solo"

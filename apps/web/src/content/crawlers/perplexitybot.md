@@ -6,6 +6,7 @@ purpose: "search"
 lifecycleStatus: "active"
 officialSourceUrl: "https://docs.perplexity.ai/guides/bots"
 lastVerified: "2026-09-08"
+metaDescription: "PerplexityBot indexes web content for Perplexity's AI search answers. Perplexity says it respects robots.txt and recommends allowing it."
 summary: "Indexes web content to power Perplexity's AI-generated search answers; Perplexity's own documentation recommends allowing it in robots.txt and states it respects robots.txt rules."
 ---
 

@@ -6,13 +6,26 @@ import { expect, test } from "@playwright/test";
  */
 
 test.describe("Homepage sections and conversion links", () => {
-  test("shows the three crawler-policy risks section", async ({ page }) => {
+  test("shows the crawler-purpose problem section with the three common policy mistakes", async ({
+    page,
+  }) => {
     await page.goto("/");
     await expect(
       page.getByRole("heading", {
-        name: "One crawler-policy mistake can create the wrong outcome.",
+        name: "AI crawler policy is no longer a single allow-or-block decision.",
       }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Where policies usually go wrong" }),
+    ).toBeVisible();
+  });
+
+  test("states the proof boundary: declared vs observed vs actual behaviour", async ({ page }) => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "What an audit can show — and what it cannot." }),
+    ).toBeVisible();
+    await expect(page.getByText("Outside the audit").first()).toBeVisible();
   });
 
   test("sample report preview links to the full sample report", async ({ page }) => {
@@ -21,11 +34,19 @@ test.describe("Homepage sections and conversion links", () => {
     await expect(link).toHaveAttribute("href", "/sample-report/");
   });
 
-  test("crawler-purpose section links to the crawler directory", async ({ page }) => {
+  test("crawler-purpose lanes link real crawler reference pages and the directory", async ({
+    page,
+  }) => {
     await page.goto("/");
-    await expect(
-      page.getByRole("heading", { name: "Not every AI crawler serves the same purpose." }),
-    ).toBeVisible();
+    const main = page.locator("#main-content");
+    await expect(main.getByRole("link", { name: "GPTBot", exact: true })).toHaveAttribute(
+      "href",
+      "/crawlers/gptbot/",
+    );
+    await expect(main.getByRole("link", { name: "AI crawler directory" })).toHaveAttribute(
+      "href",
+      "/crawlers/",
+    );
   });
 
   test("agency section is present with working CTAs", async ({ page }) => {

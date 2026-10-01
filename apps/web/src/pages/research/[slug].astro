@@ -29,6 +29,7 @@ const content = row ? parsePublicationContent(row) : null;
 ---
 
 <MarketingLayout
+  ogImage="/og/observatory.png"
   title={row ? `${row.title} | CrawlPact Research` : "Not found | CrawlPact"}
   headline={row?.title}
   description={content?.summary ?? "This research publication could not be found."}

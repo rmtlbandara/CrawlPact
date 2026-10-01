@@ -1,6 +1,6 @@
 ---
 title: "AI crawler policy on Vercel"
-description: "How Vercel's automatic preview-deployment noindex header, static and generated robots.txt files, and custom headers affect what your site tells AI crawlers — verified against official Vercel and Next.js documentation."
+description: "How Vercel's preview noindex header, static or generated robots.txt and custom headers change what your site tells AI crawlers, per official docs."
 platformName: "Vercel"
 platformCategory: "deployment_platform"
 summary: "Vercel automatically adds an X-Robots-Tag: noindex header to preview and outdated production deployments, with a documented custom-domain exception — separate from whatever robots.txt your framework serves for production."
