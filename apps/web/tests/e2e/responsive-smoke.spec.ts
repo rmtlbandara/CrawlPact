@@ -22,13 +22,35 @@ const VIEWPORTS = [
 ];
 
 async function assertNoHorizontalOverflow(page: Page): Promise<void> {
-  const overflow = await page.evaluate(() => {
+  const { overflow, culprits } = await page.evaluate(() => {
     const doc = document.documentElement;
-    return doc.scrollWidth - doc.clientWidth;
+    const viewport = doc.clientWidth;
+    // Name the widest element that is not inside its own scroll/clip container, so a CI failure
+    // says what overflowed rather than only by how much.
+    const culprits: string[] = [];
+    for (const el of document.querySelectorAll("body *")) {
+      const rect = el.getBoundingClientRect();
+      if (rect.right <= viewport + 1) continue;
+      let ancestor = el.parentElement;
+      let contained = false;
+      while (ancestor) {
+        if (["auto", "scroll", "hidden", "clip"].includes(getComputedStyle(ancestor).overflowX)) {
+          contained = true;
+          break;
+        }
+        ancestor = ancestor.parentElement;
+      }
+      if (!contained) {
+        culprits.push(
+          `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} (right ${Math.round(rect.right)}px)`,
+        );
+      }
+    }
+    return { overflow: doc.scrollWidth - viewport, culprits: culprits.slice(0, 3) };
   });
   // Allow 1px of rounding slop from subpixel layout; a real overflow bug
   // shows up as tens/hundreds of pixels, not a rounding error.
-  expect(overflow).toBeLessThanOrEqual(1);
+  expect(overflow, `${page.url()} overflows: ${culprits.join(" | ")}`).toBeLessThanOrEqual(1);
 }
 
 test.describe("Responsive layout smoke", () => {

@@ -181,6 +181,12 @@ const showToc = headings.length >= tocMinimum;
 </div>
 
 <style>
+  /* Bodies can include database text (e.g. registry release labels and notes on /changelog/), so a
+     long unbroken token must wrap instead of widening the page — CI caught a 54px overflow at 360px
+     from a test-published registry release. */
+  .cp-trust-body {
+    overflow-wrap: anywhere;
+  }
   .cp-trust-body :global(h2) {
     scroll-margin-top: 5.5rem;
   }
