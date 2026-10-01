@@ -14,7 +14,54 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
-_Nothing pending._
+### Phase 1 product-wide UI/UX, trust, SEO and image overhaul (PR #247)
+
+Evidence and decisions: `docs/baseline/2026-10-01-product-ui-overhaul-phase1/`.
+
+#### Added
+
+- Evidence Observatory 2.0 design layer: additive tokens (paper surface, desktop type steps,
+  site container, previously-undefined `text-h4`/`text-caption`/`brand-200–400`), the shared
+  `.cp-prose` reading system, `PageIntro`, and the editorial kit (`ArticleShell`, `Toc`,
+  `FactSheet`, `RelatedLinks`, `AuditCta`).
+- Policy Signal Map (inline homepage diagram) and its rasterised signature image
+  (`/og/policy-signal-map*.png|webp`), plus new `/og/platforms.png`, `/og/for.png`,
+  `/og/observatory.png`; deterministic HTML/CSS sources in `scripts/og-image-sources/`.
+- Navigation configs (`config/public-nav.ts`, `app-nav.ts`, `admin-nav.ts`) with tests that
+  every link resolves, public hrefs are canonical, no admin page is orphaned and every
+  `ogImage` file exists; `e2e/navigation.spec.ts`.
+- `lib/format-date.ts` (UTC timestamps), `lib/report-labels.ts`, `lib/tools-catalog.ts`,
+  `lib/homepage-faq.ts`.
+
+#### Changed
+
+- Public header: five entries with crawlable `<details>` menus; grouped mobile drawer; navy
+  site-map footer.
+- Homepage rebuilt (14 sections; all ten SRS §9.17 FAQ questions; homepage og:image is the
+  signature image).
+- Guides, crawler pages, platform guides, audience pages, Insights and hubs on the shared
+  editorial system; Insight images re-themed into the same family.
+- Report: score beside the purpose impact summary, UTC scan time, readable purposes, SRS §10.51
+  finding cards, section navigation, explicit limitations block.
+- Customer app: left-sidebar shell, grouped drawer, task-focused Overview using the portfolio
+  attention queue; Super Admin: seven groups, explicit app/Paddle environment, breadcrumb.
+- 15 meta descriptions rewritten into 25–160 characters; `seo:rendered:validate` now errors on
+  out-of-range descriptions and missing `og:image` files.
+- Pricing badge "Most Popular" → "Recommended".
+
+#### Fixed
+
+- `/og/platforms.png` and `/og/for.png` 404 (RISK-042); inert Markdown typography (RISK-041).
+- Homepage preview contradicted the sample-report fixture (Google-Extended).
+- Empty customer accounts were told "Nothing needs attention right now".
+- Overview and Agency workspace reported different attention counts.
+- 51 timestamps rendered in each viewer's locale/timezone without a zone label.
+- `/admin/analytics` had no navigation entry.
+
+#### Removed
+
+- `/branding/artwork1.png` (608 KB, downloaded even on mobile), `ReportPreview.tsx`,
+  `RiskSection`, `CrawlerPurposeSection`, `VerticalsSection` (merged), the SVG OG sources.
 
 ## Production deployment (2026-09-30, second) — Insights meta descriptions
 
