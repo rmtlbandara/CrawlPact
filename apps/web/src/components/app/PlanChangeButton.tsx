@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Alert, Button } from "@crawlpact/ui";
+import { formatDateUtc } from "../../lib/format-date";
 
 type PreviewState =
   | { step: "idle" }
@@ -107,7 +108,7 @@ export function PlanChangeButton({
         {state.direction === "immediate"
           ? "Your plan will update once Paddle confirms the change (usually within moments)."
           : state.effectiveDate
-            ? `Your plan will change on ${new Date(state.effectiveDate).toLocaleDateString()}. You keep your current plan until then.`
+            ? `Your plan will change on ${formatDateUtc(state.effectiveDate)}. You keep your current plan until then.`
             : "Your plan will change at the end of the current billing period. You keep your current plan until then."}
       </Alert>
     );
@@ -125,7 +126,7 @@ export function PlanChangeButton({
         ) : (
           <p className="text-supporting text-neutral-700">
             {state.effectiveDate
-              ? `This takes effect on ${new Date(state.effectiveDate).toLocaleDateString()}. You keep your current plan and price until then.`
+              ? `This takes effect on ${formatDateUtc(state.effectiveDate)}. You keep your current plan and price until then.`
               : "This takes effect at the end of your current billing period. You keep your current plan and price until then."}
           </p>
         )}

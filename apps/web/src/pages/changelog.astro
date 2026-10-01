@@ -1,5 +1,6 @@
 ---
 export const prerender = false;
+import { formatDateUtc } from "../lib/format-date";
 import MarketingLayout from "../layouts/MarketingLayout.astro";
 import { createDb, schema } from "@crawlpact/database";
 import { isNotNull, desc } from "drizzle-orm";
@@ -74,7 +75,7 @@ const productEntries = [
         registryReleases.map((release) => (
           <li>
             <p class="text-supporting text-neutral-500">
-              {release.publishedAt && new Date(release.publishedAt).toLocaleDateString()}
+              {release.publishedAt && formatDateUtc(release.publishedAt)}
             </p>
             <h3 class="mt-1 text-card-heading text-neutral-950">
               Registry {release.versionLabel}

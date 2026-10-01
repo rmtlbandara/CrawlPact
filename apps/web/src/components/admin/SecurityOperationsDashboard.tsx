@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { DataTable, Select, StatusChip } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateTimeUtc } from "../../lib/format-date";
 
 type SecurityEventRow = {
   event: {
@@ -111,7 +112,7 @@ export function SecurityOperationsDashboard() {
       hideBelow: "sm",
     },
     { key: "target", header: "Target", render: (r) => r.event.target ?? "—", hideBelow: "md" },
-    { key: "created", header: "When", render: (r) => new Date(r.event.createdAt).toLocaleString() },
+    { key: "created", header: "When", render: (r) => formatDateTimeUtc(r.event.createdAt) },
     {
       key: "status",
       header: "Status",

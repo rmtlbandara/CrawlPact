@@ -1,5 +1,6 @@
 ---
 export const prerender = false;
+import { formatDateUtc } from "../../../lib/format-date";
 import AppLayout from "../../../layouts/AppLayout.astro";
 import { Alert, StatusChip } from "@crawlpact/ui";
 import { BillingPlansSection } from "../../../components/app/BillingPlansSection";
@@ -141,7 +142,7 @@ const paidPlans = catalog
         <div class="mt-4">
           <Alert tone="info" title="Subscription scheduled to cancel">
             {subscription.currentPeriodEnd
-              ? `Your plan reverts to Free after ${new Date(subscription.currentPeriodEnd).toLocaleDateString()}.`
+              ? `Your plan reverts to Free after ${formatDateUtc(subscription.currentPeriodEnd)}.`
               : "Your plan will revert to Free at the end of the current billing period."}
           </Alert>
         </div>
@@ -153,7 +154,7 @@ const paidPlans = catalog
           <Alert tone="info" title="Plan change scheduled">
             {`Your plan changes to ${PLAN_LABELS[subscription.scheduledPlanId] ?? subscription.scheduledPlanId}${
               subscription.scheduledChangeEffectiveAt
-                ? ` on ${new Date(subscription.scheduledChangeEffectiveAt).toLocaleDateString()}`
+                ? ` on ${formatDateUtc(subscription.scheduledChangeEffectiveAt)}`
                 : " at the end of the current billing period"
             }. You keep your current plan until then.`}
           </Alert>
@@ -170,14 +171,20 @@ const paidPlans = catalog
       </div>
       <div>
         <dt class="text-supporting text-neutral-600">Monitoring frequency</dt>
-        <dd class="text-body text-neutral-900">{plan.monitoringFrequency}</dd>
+        <dd class="text-body text-neutral-900">
+          {
+            plan.monitoringFrequency === "none"
+              ? "None"
+              : `${plan.monitoringFrequency[0]!.toUpperCase()}${plan.monitoringFrequency.slice(1)}`
+          }
+        </dd>
       </div>
       {
         subscription?.currentPeriodEnd && (
           <div>
             <dt class="text-supporting text-neutral-600">Renews</dt>
             <dd class="text-body text-neutral-900">
-              {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
+              {formatDateUtc(subscription.currentPeriodEnd)}
             </dd>
           </div>
         )

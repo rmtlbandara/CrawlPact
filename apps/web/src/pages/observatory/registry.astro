@@ -1,5 +1,6 @@
 ---
 export const prerender = false;
+import { formatDateUtc } from "../../lib/format-date";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
 import { createDb } from "@crawlpact/database";
@@ -284,9 +285,7 @@ function purposeLabel(purpose: string): string {
                           <span class="ml-2 text-caption text-success">(active)</span>
                         )}
                       </td>
-                      <td class="py-2 text-neutral-700">
-                        {new Date(r.publishedAt).toLocaleDateString()}
-                      </td>
+                      <td class="py-2 text-neutral-700">{formatDateUtc(r.publishedAt)}</td>
                       <td class="py-2 text-right text-neutral-950">{r.added}</td>
                       <td class="py-2 text-right text-neutral-950">{r.removed}</td>
                       <td class="py-2 text-right text-neutral-950">{r.purposeChanges}</td>

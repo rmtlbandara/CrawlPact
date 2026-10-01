@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, FormField, Select, StatusChip } from "@crawlpact/ui";
 import { STATUS_LABEL, STATUS_TONE } from "../../lib/scan-status-labels";
 import type { AuditStatus } from "@crawlpact/core";
+import { formatDateTimeUtc } from "../../lib/format-date";
 
 type ScanRow = {
   scanId: string;
@@ -104,7 +105,7 @@ export function DomainScanHistory({ domainId }: { domainId: string }) {
               className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
             >
               <a href={`/audit/${scan.scanId}`} className="text-body text-brand-700">
-                {new Date(scan.startedAt).toLocaleString()}
+                {formatDateTimeUtc(scan.startedAt)}
               </a>
               <div className="flex items-center gap-2">
                 <span className="text-supporting text-neutral-600">{scan.triggeredBy}</span>

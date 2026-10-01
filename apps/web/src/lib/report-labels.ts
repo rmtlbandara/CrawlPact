@@ -42,3 +42,16 @@ export const CHANGE_ORIGIN_LABEL: Record<string, string> = {
   uncertain: "Uncertain cause",
   baseline: "Baseline established",
 };
+
+/** Portfolio attention reasons (lib/portfolio.ts `AttentionReason`) — shared by the customer
+ * Overview and the Agency workspace so both describe the same queue in the same words. */
+export const ATTENTION_REASON_LABEL: Record<string, string> = {
+  high_attention_finding: "High-attention finding",
+  registry_driven_review: "Registry-driven change to review",
+  website_policy_review: "Website-policy change to review",
+  mixed_conflict: "Mixed policy conflict",
+  monitoring_paused_after_failures: "Monitoring paused after failures",
+  latest_scan_incomplete: "Latest scan incomplete",
+  latest_scan_failed: "Latest scan failed",
+  baseline_pending: "Baseline pending",
+};

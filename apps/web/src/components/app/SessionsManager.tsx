@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, StatusChip } from "@crawlpact/ui";
 import { summarizeUserAgent } from "../../lib/user-agent-summary";
+import { formatDateTimeUtc } from "../../lib/format-date";
 
 type SessionSummary = {
   sessionId: string;
@@ -47,7 +48,7 @@ export function SessionsManager() {
                   {summarizeUserAgent(session.userAgent)}
                 </p>
                 <p className="text-supporting text-neutral-600">
-                  Last active {new Date(session.lastSeenAt).toLocaleString()}
+                  Last active {formatDateTimeUtc(session.lastSeenAt)}
                 </p>
               </div>
               <div className="flex items-center gap-3">

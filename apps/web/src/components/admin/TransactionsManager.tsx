@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { DataTable, StatusChip } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
+import { formatDateUtc } from "../../lib/format-date";
 
 type TransactionRow = {
   transaction: {
@@ -98,7 +99,7 @@ export function TransactionsManager() {
     {
       key: "date",
       header: "Date",
-      render: (row) => new Date(row.transaction.occurredAt).toLocaleDateString(),
+      render: (row) => formatDateUtc(row.transaction.occurredAt),
       hideBelow: "lg",
     },
   ];

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Alert, Button, EmptyState, StatusChip } from "@crawlpact/ui";
 import { track } from "../../lib/analytics-client";
+import { formatDateTimeUtc } from "../../lib/format-date";
 
 type NotificationItem = {
   notificationId: string;
@@ -25,6 +26,21 @@ const TYPE_TONE: Record<string, "error" | "warning" | "info" | "success"> = {
   subscription_issue: "error",
   shared_report_expiry: "info",
   platform_notice: "info",
+};
+
+// Human-readable type names (the raw enum, e.g. "high_severity_policy_change", was previously shown
+// with underscores swapped for spaces).
+const TYPE_LABEL: Record<string, string> = {
+  critical_policy_change: "Critical policy change",
+  high_severity_policy_change: "High-severity policy change",
+  registry_drift: "Registry change",
+  resource_failure: "Resource unavailable",
+  monitoring_paused: "Monitoring paused",
+  new_crawler: "New crawler",
+  crawler_purpose_change: "Crawler purpose change",
+  subscription_issue: "Subscription issue",
+  shared_report_expiry: "Shared report expiring",
+  platform_notice: "Platform notice",
 };
 
 const CATEGORY_OPTIONS: { value: string; label: string }[] = [
@@ -212,7 +228,7 @@ export function NotificationsManager() {
                     <div className="flex items-center gap-2">
                       <StatusChip
                         tone={TYPE_TONE[item.type] ?? "info"}
-                        label={item.type.replace(/_/g, " ")}
+                        label={TYPE_LABEL[item.type] ?? item.type.replace(/_/g, " ")}
                       />
                       <span className="text-supporting text-neutral-500">
                         {item.isRead ? "Read" : "Unread"}
@@ -226,7 +242,7 @@ export function NotificationsManager() {
                     <p className="mt-1 text-body font-medium text-neutral-900">{item.title}</p>
                     <p className="text-supporting text-neutral-600">{item.body}</p>
                     <div className="mt-1 flex items-center gap-3 text-supporting text-neutral-500">
-                      <span>{new Date(item.createdAt).toLocaleString()}</span>
+                      <span>{formatDateTimeUtc(item.createdAt)}</span>
                       {item.domainId && (
                         <a
                           href={`/app/domains/${item.domainId}`}

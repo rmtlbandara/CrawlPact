@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Alert, Button, Card, StatusChip, Textarea } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateTimeUtc, formatDateUtc } from "../../lib/format-date";
 
 type UserDetail = {
   user: {
@@ -179,7 +180,7 @@ export function UserDetailManager({ initial }: { initial: UserDetail }) {
             <h2 className="text-h3 text-neutral-950">{u.displayName}</h2>
             <p className="mt-1 break-all font-mono text-supporting text-neutral-600">{u.id}</p>
             <p className="mt-1 text-supporting text-neutral-600">
-              Created {new Date(u.createdAt).toLocaleDateString()} · Plan {u.planId}
+              Created {formatDateUtc(u.createdAt)} · Plan {u.planId}
             </p>
           </div>
           <StatusChip
@@ -282,7 +283,7 @@ export function UserDetailManager({ initial }: { initial: UserDetail }) {
             <li key={i} className="rounded-card border border-neutral-200 bg-white p-3">
               <p className="text-body text-neutral-800">{n.note.note}</p>
               <p className="mt-1 text-supporting text-neutral-500">
-                {n.authorName ?? "Unknown"} · {new Date(n.note.createdAt).toLocaleString()}
+                {n.authorName ?? "Unknown"} · {formatDateTimeUtc(n.note.createdAt)}
               </p>
             </li>
           ))}

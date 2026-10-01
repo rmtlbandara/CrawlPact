@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { startRegistration, WebAuthnError } from "@simplewebauthn/browser";
 import { Alert, Button, FormField, Input } from "@crawlpact/ui";
+import { formatDateUtc } from "../../lib/format-date";
 
 type Passkey = {
   credentialId: string;
@@ -112,10 +113,8 @@ export function PasskeysManager() {
               <div>
                 <p className="text-body font-medium text-neutral-900">{passkey.label}</p>
                 <p className="text-supporting text-neutral-600">
-                  Added {new Date(passkey.createdAt).toLocaleDateString()}
-                  {passkey.lastUsedAt
-                    ? ` · Last used ${new Date(passkey.lastUsedAt).toLocaleDateString()}`
-                    : ""}
+                  Added {formatDateUtc(passkey.createdAt)}
+                  {passkey.lastUsedAt ? ` · Last used ${formatDateUtc(passkey.lastUsedAt)}` : ""}
                 </p>
               </div>
               <button

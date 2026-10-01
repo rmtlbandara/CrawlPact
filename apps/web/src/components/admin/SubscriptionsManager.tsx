@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { DataTable, StatusChip, Select } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateUtc } from "../../lib/format-date";
 
 type SubscriptionRow = {
   subscription: {
@@ -125,7 +126,7 @@ export function SubscriptionsManager() {
             <span className="block text-metadata text-neutral-500">
               → {row.subscription.scheduledPlanId}
               {row.subscription.scheduledChangeEffectiveAt
-                ? ` on ${new Date(row.subscription.scheduledChangeEffectiveAt).toLocaleDateString()}`
+                ? ` on ${formatDateUtc(row.subscription.scheduledChangeEffectiveAt)}`
                 : ""}
             </span>
           )}
@@ -146,9 +147,7 @@ export function SubscriptionsManager() {
       key: "renewal",
       header: "Renews / ends",
       render: (row) =>
-        row.subscription.currentPeriodEnd
-          ? new Date(row.subscription.currentPeriodEnd).toLocaleDateString()
-          : "—",
+        row.subscription.currentPeriodEnd ? formatDateUtc(row.subscription.currentPeriodEnd) : "—",
       hideBelow: "sm",
     },
     {

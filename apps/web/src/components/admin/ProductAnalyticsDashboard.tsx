@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Card, MetricCard, Select } from "@crawlpact/ui";
+import { formatDateTimeUtc } from "../../lib/format-date";
 
 type RatioMetric = { numerator: number; denominator: number; percent: number | null };
 
@@ -363,7 +364,7 @@ export function ProductAnalyticsDashboard() {
                 label="Last event"
                 value={
                   snapshot.measurementHealth.lastEventAt
-                    ? new Date(snapshot.measurementHealth.lastEventAt).toLocaleString()
+                    ? formatDateTimeUtc(snapshot.measurementHealth.lastEventAt)
                     : "None yet"
                 }
               />

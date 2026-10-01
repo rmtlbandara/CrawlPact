@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, DataTable, FormField, Input, Select, StatusChip, Textarea } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateUtc } from "../../lib/format-date";
 
 type NoticeRow = {
   id: string;
@@ -114,7 +115,7 @@ export function NoticesManager() {
     {
       key: "created",
       header: "Created",
-      render: (r) => new Date(r.createdAt).toLocaleDateString(),
+      render: (r) => formatDateUtc(r.createdAt),
       hideBelow: "md",
     },
     {

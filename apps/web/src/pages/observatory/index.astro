@@ -1,5 +1,6 @@
 ---
 export const prerender = false;
+import { formatDateUtc } from "../../lib/format-date";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
 import { createDb } from "@crawlpact/database";
@@ -94,7 +95,7 @@ const publications = await listPublishedResearchPublications(db);
             {publications.map((pub) => (
               <li>
                 <p class="text-supporting text-neutral-500">
-                  {pub.publishedAt && new Date(pub.publishedAt).toLocaleDateString()}
+                  {pub.publishedAt && formatDateUtc(pub.publishedAt)}
                   {pub.status === "corrected" && (
                     <span class="ml-2 text-amber-700">(corrected)</span>
                   )}

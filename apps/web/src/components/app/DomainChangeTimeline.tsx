@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, StatusChip } from "@crawlpact/ui";
 import type { StatusTone } from "@crawlpact/ui";
+import { formatDateTimeUtc } from "../../lib/format-date";
 
 type TimelineEvent = {
   id: string;
@@ -118,7 +119,7 @@ export function DomainChangeTimeline({ domainId }: { domainId: string }) {
                   dateTime={event.observedAt}
                   className="ml-auto text-supporting text-neutral-500"
                 >
-                  {new Date(event.observedAt).toLocaleString()}
+                  {formatDateTimeUtc(event.observedAt)}
                 </time>
               </div>
               <p className="mt-2 text-body text-neutral-800">{event.summary}</p>

@@ -7,8 +7,10 @@ import { getEnv } from "../../lib/env";
 import { getPageSession } from "../../lib/auth/page-session";
 import { listDomains } from "../../lib/domains";
 import { getPlan } from "../../lib/plan";
+import { formatDateTimeUtc, formatDateUtc } from "../../lib/format-date";
 import { getUnreadCount, listNotifications } from "../../lib/notifications";
-import { CHANGE_ORIGIN_LABEL } from "../../lib/report-labels";
+import { ATTENTION_REASON_LABEL, CHANGE_ORIGIN_LABEL } from "../../lib/report-labels";
+import { getPortfolioSnapshot } from "../../lib/portfolio";
 
 /**
  * Customer overview (SRS §10.30) — answers "what needs my attention right now?" from real data
@@ -22,20 +24,26 @@ const result = await getPageSession(db, Astro.request);
 if (!result) return Astro.redirect("/sign-in");
 const { user } = result;
 
-const [domains, plan, unreadCount, recentNotifications] = await Promise.all([
+const [domains, plan, unreadCount, recentNotifications, snapshot] = await Promise.all([
   listDomains(db, user.id),
   getPlan(db, user.planId),
   getUnreadCount(db, user.id),
   listNotifications(db, user.id, { limit: 5 }),
+  getPortfolioSnapshot(db, user.id),
 ]);
 
-const needsAttention = [...domains]
-  .filter((d) => d.openFindingsCount > 0 || (d.currentScore !== null && d.currentScore < 75))
-  .sort((a, b) => b.openFindingsCount - a.openFindingsCount)
-  .slice(0, 6);
-const needsAttentionTotal = domains.filter(
-  (d) => d.openFindingsCount > 0 || (d.currentScore !== null && d.currentScore < 75),
-).length;
+// One attention definition across the product: the portfolio attention queue (lib/portfolio.ts),
+// the same one the Agency workspace shows — so the two pages can never disagree about how many
+// domains need review. Open-finding counts and scores come from the domain list.
+const domainById = new Map(domains.map((domain) => [domain.domainId, domain]));
+const attentionRows = snapshot
+  .filter((row) => row.attentionReasons.length > 0)
+  .sort((a, b) => (b.changeObservedAt ?? "").localeCompare(a.changeObservedAt ?? ""));
+const needsAttention = attentionRows.slice(0, 6).map((row) => ({
+  ...row,
+  openFindingsCount: domainById.get(row.domainId)?.openFindingsCount ?? 0,
+}));
+const needsAttentionTotal = attentionRows.length;
 const pausedCount = domains.filter((d) => d.monitoringState === "paused").length;
 const neverScanned = domains.filter((d) => d.lastScanAt === null).length;
 const nextScan = domains
@@ -43,12 +51,6 @@ const nextScan = domains
   .sort((a, b) => new Date(a.nextScanAt!).getTime() - new Date(b.nextScanAt!).getTime())[0];
 const recentChanges = domains.filter((d) => d.recentChangeSummary).slice(0, 5);
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
-const dateTimeFormat = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
 function scoreTone(score: number | null): "success" | "warning" | "error" | "unknown" {
   if (score === null) return "unknown";
   if (score >= 75) return "success";
@@ -129,7 +131,7 @@ const monitoringLabel =
       <>
         <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
           <MetricCard
-            label="Need attention"
+            label="In the attention queue"
             value={needsAttentionTotal}
             helpText={`of ${domains.length} saved domain${domains.length === 1 ? "" : "s"}`}
           />
@@ -149,7 +151,7 @@ const monitoringLabel =
           />
           <MetricCard
             label="Next scheduled scan"
-            value={nextScan?.nextScanAt ? dateFormat.format(new Date(nextScan.nextScanAt)) : "None"}
+            value={nextScan?.nextScanAt ? formatDateUtc(nextScan.nextScanAt) : "None"}
             helpText={nextScan ? nextScan.displayName : "No domain is on a monitoring schedule yet"}
           />
         </div>
@@ -169,36 +171,20 @@ const monitoringLabel =
             </div>
             {needsAttention.length === 0 ? (
               <p class="mt-3 rounded-card border border-neutral-200 bg-white px-4 py-6 text-body text-neutral-700">
-                No saved domain has open findings or a Policy Health Score below 75 at its latest
-                scan.
+                Nothing in the attention queue: no saved domain has a change to review, a failed or
+                incomplete latest scan, or a pending baseline.
               </p>
             ) : (
               <ul class="mt-3 divide-y divide-neutral-200 overflow-hidden rounded-card border border-neutral-200 bg-white">
                 {needsAttention.map((domain) => (
-                  <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-neutral-50">
-                    <div class="min-w-0">
+                  <li class="flex flex-col gap-2 px-4 py-3 hover:bg-neutral-50">
+                    <div class="flex flex-wrap items-baseline justify-between gap-2">
                       <a
                         href={`/app/domains/${domain.domainId}`}
                         class="text-body font-medium text-brand-700 underline-offset-2 hover:underline"
                       >
                         {domain.displayName}
                       </a>
-                      <p class="truncate font-mono text-metadata text-neutral-600">
-                        {domain.canonicalOrigin}
-                      </p>
-                      <p class="mt-0.5 text-metadata text-neutral-500">
-                        {domain.lastScanAt
-                          ? `Last scan ${dateTimeFormat.format(new Date(domain.lastScanAt))} UTC`
-                          : "Not scanned yet"}
-                      </p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      {domain.openFindingsCount > 0 && (
-                        <StatusChip
-                          tone="warning"
-                          label={`${domain.openFindingsCount} open finding${domain.openFindingsCount === 1 ? "" : "s"}`}
-                        />
-                      )}
                       <StatusChip
                         tone={scoreTone(domain.currentScore)}
                         label={
@@ -208,6 +194,25 @@ const monitoringLabel =
                         }
                       />
                     </div>
+                    <div class="flex flex-wrap gap-1.5">
+                      {domain.attentionReasons.map((reason) => (
+                        <StatusChip
+                          tone="warning"
+                          label={ATTENTION_REASON_LABEL[reason] ?? reason}
+                        />
+                      ))}
+                      {domain.openFindingsCount > 0 && (
+                        <StatusChip
+                          tone="info"
+                          label={`${domain.openFindingsCount} open finding${domain.openFindingsCount === 1 ? "" : "s"}`}
+                        />
+                      )}
+                    </div>
+                    <p class="text-metadata text-neutral-500">
+                      {domain.lastScanAt
+                        ? `Last scan ${formatDateTimeUtc(domain.lastScanAt)}`
+                        : "Not scanned yet"}
+                    </p>
                   </li>
                 ))}
               </ul>
@@ -248,10 +253,7 @@ const monitoringLabel =
                       </span>
                     </p>
                     <p class="mt-0.5 text-metadata text-neutral-500">
-                      {dateTimeFormat.format(
-                        new Date(notification.lastOccurredAt ?? notification.createdAt),
-                      )}{" "}
-                      UTC
+                      {formatDateTimeUtc(notification.lastOccurredAt ?? notification.createdAt)}
                       {notification.groupCount && notification.groupCount > 1
                         ? ` · ${notification.groupCount} occurrences`
                         : ""}
