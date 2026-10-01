@@ -126,6 +126,12 @@ under `apps/web/public/og/insights/`:
 is missing. Article pages send `max-image-preview:large` (Google Discover's large-image
 requirement); the hub uses the section card `/og/insights.png`.
 
+Visual family (since 2026-10-01): cards use the Evidence Observatory 2.0 image style shared with
+`scripts/og-image-sources/` — warm paper canvas with a faint grid, brand-900 ink, teal accent,
+white panels (`scripts/insight-image-sources/_card.css`). Article bodies use the shared `.cp-prose`
+reading style (`apps/web/src/styles/global.css`); the former scoped `.insight-body` rules were
+generalised into it.
+
 ## Freshness
 
 - **Event-driven analysis** (vendor features, reporting surfaces, protocols): re-verify when the

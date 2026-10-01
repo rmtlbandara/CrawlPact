@@ -40,6 +40,24 @@ Declared as custom `@theme` values in `tokens.css`, matching the SRS tables in �
 §10.10, §10.14, §10.45 exactly. See that file for the authoritative values — they are not
 duplicated here to avoid the two drifting apart.
 
+## Evidence Observatory 2.0 additions (2026-10-01)
+
+Additive only — no existing token value changed. Full rationale:
+`docs/baseline/2026-10-01-product-ui-overhaul-phase1/DESIGN_SYSTEM_DECISION.md`.
+
+- Colours: `brand-200/300/400` (decorative/border use only — never text on white), `paper` and
+  `paper-line` (editorial surface; AA-checked).
+- Type: desktop steps `text-display-lg` (52px), `text-h1-lg` (40px), `text-h2-lg` (30px), applied
+  responsively (`text-h1 xl:text-h1-lg`); `text-h4`; `text-caption` (11px, uppercase labels only).
+- Container: `max-w-site` (1240px) — the public site's outer width.
+- Components layer (`apps/web/src/styles/global.css`): `.cp-prose` (the one reading style for
+  every Markdown body), `.cp-eyebrow`, `.cp-grid-bg` (CSS-only technical grid).
+- Shared page building blocks: `PageIntro.astro` (hub intro band), `components/editorial/*`
+  (`ArticleShell`, `Toc`, `FactSheet`, `RelatedLinks`, `AuditCta`),
+  `components/homepage/PolicySignalMap.astro` (signature diagram).
+- Navigation configs: `config/public-nav.ts`, `config/app-nav.ts`, `config/admin-nav.ts`.
+- Shared report vocabulary: `lib/report-labels.ts` (result, severity, change-origin labels).
+
 ## Monorepo content scanning
 
 `apps/web/src/styles/global.css` imports `tokens.css` and adds an explicit
