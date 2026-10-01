@@ -11,6 +11,7 @@ import {
   StatusChip,
 } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
+import { formatDateUtc } from "../../lib/format-date";
 
 type DomainRow = {
   domainId: string;
@@ -211,7 +212,7 @@ export function PortfolioTable({ domainGroupsEnabled }: { domainGroupsEnabled: b
       key: "last_scan",
       header: "Last scan",
       hideBelow: "md",
-      render: (row) => (row.lastScanAt ? new Date(row.lastScanAt).toLocaleDateString() : "Never"),
+      render: (row) => (row.lastScanAt ? formatDateUtc(row.lastScanAt) : "Never"),
     },
     {
       key: "attention",

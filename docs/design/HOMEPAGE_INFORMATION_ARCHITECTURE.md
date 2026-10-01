@@ -15,6 +15,33 @@ implicit 14-section order documented as historical in `docs/design/PHASE_04_HOME
 
 ## Section order and rationale
 
+**Revised 2026-10-01 (Phase 1 UI overhaul).** The Phase 4 order below this table is historical;
+this is the current composition (`apps/web/src/pages/index.astro`). Rationale and evidence:
+`docs/baseline/2026-10-01-product-ui-overhaul-phase1/`.
+
+| #   | Section                        | Primary message                                                       | CTA                                                          | Data source                               |
+| --- | ------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------- |
+| 1   | Hero + `PolicySignalMap`       | What CrawlPact audits, how, and the proof boundary                    | Audit a domain; sample report; scanner; limits               | `crawlers` collection (example tokens)    |
+| 2   | Factual trust strip            | Vendor-neutral, evidence, documented crawlers, deterministic          | —                                                            | crawler/operator counts computed at build |
+| 3   | Purposes (`#product`)          | SRS §9.8: not a single allow-or-block decision; three common mistakes | Crawler directory; each token links its page                 | `crawlers` collection grouped by purpose  |
+| 4   | `ProofBoundarySection`         | Declared vs observed (in the audit) vs actual behaviour (outside)     | Limitations                                                  | —                                         |
+| 5   | How it works                   | SRS §9.9 four steps                                                   | —                                                            | —                                         |
+| 6   | `SampleReportSection`          | What a report looks like; finding anatomy                             | View the full sample report                                  | `SAMPLE_REPORT` fixture (static render)   |
+| 7   | `MonitoringSection`            | SRS §9.15: website drift vs registry drift                            | Pricing                                                      | labelled illustration                     |
+| 8   | `AgencySection`                | Agencies + four audience paths (merged former VerticalsSection)       | Review Agency pricing; sample report; platforms              | `verticals` collection                    |
+| 9   | Free tools + supported signals | SRS §9.13 signals; tools as the utility layer                         | Each tool; methodology                                       | `FREE_TOOLS` (`lib/tools-catalog.ts`)     |
+| 10  | `TrustLedgerSection`           | Evidence instead of social proof (6 required trust links)             | Methodology, directory, status, security, about, corrections | —                                         |
+| 11  | `LatestInsightsSection`        | Research and analysis                                                 | View all Insights; research; registry                        | `insights` collection                     |
+| 12  | `PricingPreviewSection`        | SRS §9.16 (no prices in a static page)                                | Per-plan CTA to `/pricing/#<plan>`                           | `PLAN_COPY`                               |
+| 13  | FAQ                            | All ten SRS §9.17 questions; FAQPage JSON-LD from the same list       | Methodology; limitations                                     | `lib/homepage-faq.ts`                     |
+| 14  | Final CTA                      | SRS §9.18                                                             | Audit domain; sample report                                  | —                                         |
+
+Retired 2026-10-01: `RiskSection` and `CrawlerPurposeSection` (merged into section 3),
+`VerticalsSection` (merged into section 8), the crawler-directory card preview (section 3 links
+every token instead), `ReportPreview.tsx` (contradicted the fixture), `/branding/artwork1.png`.
+
+### Historical Phase 4 order (2026-08-04)
+
 | #   | Section                                              | Primary message                                         | CTA                                                         | Supporting evidence                                             | Dependencies                                 |
 | --- | ---------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------- |
 | 1   | Hero                                                 | What CrawlPact does, for whom, first action             | Audit a domain (primary) / View a sample report (secondary) | Trust-strip claims (vendor-neutral, evidence-based, etc.)       | `AuditForm`, `WebsiteAuditMark`              |

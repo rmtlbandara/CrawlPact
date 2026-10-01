@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 import MarketingLayout from "../layouts/MarketingLayout.astro";
+import PageIntro from "../components/PageIntro.astro";
 import { AnalyticsBeacon } from "../components/AnalyticsBeacon";
 import { PricingPlans } from "../components/PricingPlans";
 import type { PricingPlanEntry } from "../components/PricingPlans";
@@ -80,18 +81,24 @@ const webApplicationJsonLd = {
 
 <MarketingLayout
   title="Pricing | CrawlPact"
-  description="Monthly and yearly pricing for CrawlPact's AI crawler policy auditing and monitoring plans, from a free single-domain audit to agency-scale portfolio monitoring."
+  description="Monthly and yearly plans for CrawlPact AI crawler policy auditing and monitoring, from a free single-domain audit to agency portfolio monitoring."
   extraJsonLd={[webApplicationJsonLd]}
 >
-  <div class="mx-auto max-w-[1240px] px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">Pricing</h1>
-    <p class="mt-3 max-w-2xl text-body-lg text-neutral-700">
-      Choose a plan based on the number of domains you need to audit and monitor. Upgrade or cancel
-      through your account at any time. All prices are in USD. Applicable taxes may be calculated
-      during Paddle checkout.
-    </p>
-
-    <div class="mt-8">
+  <PageIntro
+    eyebrow="Plans"
+    title="Pricing"
+    lede="Choose a plan based on the number of domains you need to audit and monitor. Every plan, including Free, gets the same complete audit — paid plans add saved domains, monitoring and history."
+  >
+    <Fragment slot="meta">
+      <span>Prices in USD</span>
+      <span aria-hidden="true">·</span>
+      <span>Applicable taxes may be calculated during Paddle checkout</span>
+      <span aria-hidden="true">·</span>
+      <span>Upgrade or cancel from your account at any time</span>
+    </Fragment>
+  </PageIntro>
+  <div class="mx-auto max-w-site px-4 py-12 sm:px-6">
+    <div>
       <PricingPlans
         client:load
         plans={plans}

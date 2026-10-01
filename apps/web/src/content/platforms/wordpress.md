@@ -1,6 +1,6 @@
 ---
 title: "AI crawler policy on WordPress"
-description: "How WordPress's virtual robots.txt, the 'Discourage search engines' setting, and theme/plugin interactions affect what your site tells AI crawlers — verified against official WordPress documentation."
+description: "How WordPress's virtual robots.txt, the 'Discourage search engines' setting and plugins change what your site tells AI crawlers, per WordPress docs."
 platformName: "WordPress"
 platformCategory: "hosted_application"
 summary: "WordPress core generates a virtual robots.txt when no physical file exists, and its 'Discourage search engines from indexing this site' setting behaves differently depending on WordPress version — a meta tag today, a robots.txt change in versions before 5.3."

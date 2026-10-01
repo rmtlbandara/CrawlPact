@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, DataTable, FormField, Input } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateUtc } from "../../lib/format-date";
 
 type OperatorRow = { id: string; name: string; websiteUrl: string | null; createdAt: string };
 
@@ -61,7 +62,7 @@ export function OperatorsManager() {
   const columns: DataTableColumn<OperatorRow>[] = [
     { key: "name", header: "Operator", render: (r) => r.name },
     { key: "website", header: "Website", render: (r) => r.websiteUrl ?? "—" },
-    { key: "created", header: "Added", render: (r) => new Date(r.createdAt).toLocaleDateString() },
+    { key: "created", header: "Added", render: (r) => formatDateUtc(r.createdAt) },
   ];
 
   return (

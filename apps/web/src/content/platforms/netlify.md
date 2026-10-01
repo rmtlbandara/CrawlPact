@@ -1,6 +1,6 @@
 ---
 title: "AI crawler policy on Netlify"
-description: "How Netlify's automatic deploy-preview noindex header, _headers file, and deploy contexts affect what your site tells AI crawlers — verified against official Netlify documentation."
+description: "How Netlify's deploy-preview noindex header, _headers file and deploy contexts change what your site tells AI crawlers, per Netlify's documentation."
 platformName: "Netlify"
 platformCategory: "deployment_platform"
 summary: "Netlify automatically applies X-Robots-Tag: noindex to Deploy Previews, unpublished production deploys, and old branch deploys — only the currently published production deploy and the most recent branch deploys are indexable by default."

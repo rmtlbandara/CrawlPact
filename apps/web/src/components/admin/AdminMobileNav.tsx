@@ -1,11 +1,7 @@
 import { useState } from "react";
 import { Menu } from "lucide-react";
 import { Drawer, IconButton } from "@crawlpact/ui";
-
-export type AdminNavGroup = {
-  heading: string;
-  links: { label: string; href: string }[];
-};
+import { isAdminNavActive, type AdminNavGroup } from "../../config/admin-nav";
 
 /**
  * Below `lg` the desktop sidebar in AdminNav.astro is hidden entirely with
@@ -27,9 +23,7 @@ export function AdminMobileNav({
 }) {
   const [open, setOpen] = useState(false);
 
-  function isActive(href: string): boolean {
-    return href === "/admin" ? currentPath === "/admin" : currentPath.startsWith(href);
-  }
+  const isActive = (href: string) => isAdminNavActive(href, currentPath);
 
   return (
     <div className="lg:hidden">

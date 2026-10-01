@@ -23,23 +23,24 @@ desktop breakpoints, per SRS §10.14.
 
 ## Navigation
 
-Desktop: static horizontal nav (`SiteHeader.astro`, server-rendered, no JS), switching to
-`MobileNav.tsx` below `xl:` (1024px) — moved from `md:` (640px) 2026-07-30 after a real,
-Playwright-confirmed overflow bug (the desktop nav didn't fit at either 640px or 768px; see
-`docs/status/KNOWN_RISKS.md`). Mobile: a single React island (`MobileNav.tsx`) renders a hamburger
-trigger and a `Drawer`-based menu — this is one of only two client-side islands most marketing
-pages load (the other is the audit form), in service of SRS §9.22's "minimise JavaScript".
+**Rebuilt 2026-10-01 (Phase 1 UI overhaul).** All three navigations are driven by a config shared
+between desktop and mobile (`apps/web/src/config/*-nav.ts`).
 
-The customer dashboard (`AppNav.astro`) follows the identical pattern via `AppMobileNav.tsx`
-(added 2026-07-30, same `Drawer`/`IconButton` primitives) below `xl:`.
+- **Public** (`SiteHeader.astro`, sticky): five entries with native `<details>` disclosure menus
+  from `xl:` (1024px); below that `MobileNav.tsx` (a `Drawer` island) renders the same entries as
+  direct links plus labelled group sections, the audit CTA and Sign in. From `md:` (640px) to
+  1023px the audit CTA also stays visible in the bar beside the menu button. The `xl:hidden` /
+  `xl:flex` pair must stay mirrored.
+- **Customer app** (`AppNav.astro`): a 248px light left sidebar (sticky, full height) from `xl:`;
+  a sticky top bar at every width (page context, notifications, pilot feedback, Sign out); below
+  `xl:` a left `Drawer` (`AppMobileNav.tsx`) with the same groups. The sidebar is never shown
+  permanently on mobile.
+- **Super Admin** (`AdminNav.astro`): a 240px dark sidebar from `lg:` (768px); below that
+  `AdminMobileNav.tsx`. The top bar keeps the environment indicator, "Customer view" (icon-only
+  below `xl:`), public-site link (from `sm:`) and Sign out. The breadcrumb appears from `xl:`.
 
-The Super Admin shell's desktop sidebar (`AdminNav.astro`) is `hidden lg:flex` — `lg:` in this
-project's remapped scale is **768px**, not Tailwind's stock 1024px. Below that width it had no
-replacement at all until 2026-07-26, when `AdminMobileNav.tsx` (the same `Drawer`/`IconButton`
-pattern) was added to the admin header — that fixed the sidebar's own links, but a separate bug
-in the header bar surrounding it (the "Customer view" link and display name rendering
-unconditionally, with no responsive treatment) still overflowed at 360/768px until fixed
-2026-07-30 (icon-only "Customer view" below `xl:`, display name hidden below `sm:`).
+Regression coverage: `tests/e2e/responsive-smoke.spec.ts` (no horizontal overflow, 360–1920px,
+public + customer + admin) and `tests/e2e/navigation.spec.ts` (menus, drawer, current-page state).
 
 ## Tables
 

@@ -1,6 +1,7 @@
 ---
 export const prerender = true;
 import MarketingLayout from "../layouts/MarketingLayout.astro";
+import TrustPageShell from "../components/TrustPageShell.astro";
 import { TRUST_CONFIG } from "../lib/trust-config";
 ---
 
@@ -8,8 +9,7 @@ import { TRUST_CONFIG } from "../lib/trust-config";
   title="About CrawlPact"
   description="What CrawlPact is, how it evaluates AI crawler policy, and the principles behind it."
 >
-  <article class="mx-auto max-w-reading px-4 py-16 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">About CrawlPact</h1>
+  <TrustPageShell eyebrow="Company" title="About CrawlPact">
     <p class="mt-4 text-body-lg text-neutral-700">
       CrawlPact audits and monitors what a website's own declared signals — <code>robots.txt</code>,
       meta robots tags, <code>X-Robots-Tag</code> headers, <code>llms.txt</code>, RSL, and Content
@@ -73,5 +73,5 @@ import { TRUST_CONFIG } from "../lib/trust-config";
       <a href="/audit/" class="text-brand-700 underline underline-offset-2">free audit</a> to see the
       methodology applied to a real domain.
     </p>
-  </article>
+  </TrustPageShell>
 </MarketingLayout>

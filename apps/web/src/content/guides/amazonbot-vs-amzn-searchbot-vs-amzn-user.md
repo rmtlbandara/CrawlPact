@@ -1,7 +1,7 @@
 ---
 title: "Amazonbot vs. Amzn-SearchBot vs. Amzn-User: which should you block?"
 seoTitle: "Amazonbot vs. Amzn-SearchBot vs. Amzn-User"
-description: "Amazon documents three separate crawler tokens with different purposes and, critically, different robots.txt compliance. A decision guide for configuring each independently."
+description: "Amazon runs three crawler tokens with different purposes and different robots.txt compliance. How to configure Amazonbot, Amzn-SearchBot and Amzn-User."
 category: "decision"
 publishedDate: "2026-09-08"
 relatedCrawlerSlugs: ["amazonbot", "amzn-searchbot", "amzn-user"]

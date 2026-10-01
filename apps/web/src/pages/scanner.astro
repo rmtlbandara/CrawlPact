@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 import MarketingLayout from "../layouts/MarketingLayout.astro";
+import TrustPageShell from "../components/TrustPageShell.astro";
 import { getEnv } from "../lib/env";
 
 // Phase 11 (docs/performance/PUBLIC_CACHE_POLICY.md): identical content for
@@ -15,9 +16,12 @@ const auditEngineEnabled = getEnv().AUDIT_ENGINE_ENABLED === "true";
   title="Scanner Information | CrawlPact"
   description="What CrawlPact's scanner does and does not do: request limits, user agent, safety boundaries, and current status in this environment."
 >
-  <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">Scanner information</h1>
-
+  <TrustPageShell
+    eyebrow="Evidence and method"
+    title="Scanner information"
+    pageSet="evidence"
+    lede="Exactly what CrawlPact requests from a website, how those requests are contained, and what the scanner never does."
+  >
     <h2 class="mt-8 text-h2 text-neutral-950">Current status</h2>
     {
       auditEngineEnabled ? (
@@ -100,5 +104,5 @@ const auditEngineEnabled = getEnv().AUDIT_ENGINE_ENABLED === "true";
       <a href="/security/" class="text-brand-700 underline underline-offset-2">security</a>{" "}
       and the architecture decision record for scanner isolation.
     </p>
-  </article>
+  </TrustPageShell>
 </MarketingLayout>

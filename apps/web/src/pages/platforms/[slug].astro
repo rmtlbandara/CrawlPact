@@ -6,6 +6,12 @@ export const prerender = true;
 import { getCollection, render } from "astro:content";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
+import { formatInsightDate as formatDate } from "../../lib/insights";
+import ArticleShell from "../../components/editorial/ArticleShell.astro";
+import FactSheet from "../../components/editorial/FactSheet.astro";
+import Toc from "../../components/editorial/Toc.astro";
+import RelatedLinks from "../../components/editorial/RelatedLinks.astro";
+import AuditCta from "../../components/editorial/AuditCta.astro";
 
 export async function getStaticPaths() {
   const platforms = await getCollection("platforms");
@@ -13,7 +19,11 @@ export async function getStaticPaths() {
 }
 
 const { platform } = Astro.props;
-const { Content } = await render(platform);
+const { Content, headings } = await render(platform);
+const tocHeadings = [
+  ...headings.filter((heading) => heading.depth === 2),
+  { slug: "official-references", text: "Official references" },
+];
 
 const relatedGuides = platform.data.relatedGuideSlugs?.length
   ? (await getCollection("guides")).filter((g) => platform.data.relatedGuideSlugs?.includes(g.id))
@@ -51,24 +61,32 @@ const CATEGORY_LABEL: Record<string, string> = {
     { name: platform.data.platformName, url: `/platforms/${platform.id}/` },
   ]}
 >
-  <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <p class="text-metadata font-medium uppercase tracking-wide text-neutral-500">
-      {CATEGORY_LABEL[platform.data.platformCategory] ?? platform.data.platformCategory}
-    </p>
-    <h1 class="mt-1 text-h1 text-neutral-950">{platform.data.title}</h1>
-    <p class="mt-3 text-body-lg text-neutral-700">{platform.data.summary}</p>
-    <p class="mt-2 text-supporting text-neutral-500">
-      Published {new Date(platform.data.publishedDate).toLocaleDateString()}
+  <ArticleShell
+    eyebrow={`Platform guide · ${CATEGORY_LABEL[platform.data.platformCategory] ?? platform.data.platformCategory}`}
+    title={platform.data.title}
+    lede={platform.data.summary}
+  >
+    <Fragment slot="meta">
+      <span
+        >Published <time datetime={platform.data.publishedDate}
+          >{formatDate(platform.data.publishedDate)}</time
+        ></span
+      >
       {
         platform.data.updatedDate && (
-          <> · Updated {new Date(platform.data.updatedDate).toLocaleDateString()}</>
+          <>
+            <span aria-hidden="true">·</span>
+            <span>
+              Updated{" "}
+              <time datetime={platform.data.updatedDate}>
+                {formatDate(platform.data.updatedDate)}
+              </time>
+            </span>
+          </>
         )
       }
-      {" · "}Platform documentation verified{" "}
-      {new Date(platform.data.platformDocsVerifiedDate).toLocaleDateString()}
-    </p>
-
-    <div class="mt-6">
+    </Fragment>
+    <Fragment slot="actions">
       <a
         href="/audit/"
         data-analytics-event="platform_audit_cta_clicked"
@@ -76,21 +94,39 @@ const CATEGORY_LABEL: Record<string, string> = {
       >
         Audit your deployed policy
       </a>
-    </div>
+    </Fragment>
 
-    <div class="prose prose-neutral mt-10 max-w-none wrap-break-word text-body text-neutral-800">
+    <Fragment slot="aside">
+      <FactSheet
+        heading="About this guide"
+        facts={[
+          { label: "Platform", value: platform.data.platformName },
+          {
+            label: "Category",
+            value: CATEGORY_LABEL[platform.data.platformCategory] ?? platform.data.platformCategory,
+          },
+          { label: "Docs verified", value: formatDate(platform.data.platformDocsVerifiedDate) },
+          { label: "Official sources", value: String(platform.data.officialSources.length) },
+        ]}
+      />
+      <Toc headings={tocHeadings} />
+    </Fragment>
+
+    <div class="cp-prose">
       <Content />
     </div>
 
-    <div class="mt-10 border-t border-neutral-200 pt-8">
-      <h2 class="text-h3 text-neutral-950">Official references</h2>
+    <section class="mt-12 border-t border-neutral-200 pt-8">
+      <h2 id="official-references" class="scroll-mt-24 text-h3 text-neutral-950">
+        Official references
+      </h2>
       <p class="mt-2 text-supporting text-neutral-600">
         Every technical claim on this page traces to one of these sources.
       </p>
-      <ul class="mt-4 flex flex-col gap-2">
+      <ol class="mt-4 flex flex-col gap-2">
         {
           platform.data.officialSources.map((source) => (
-            <li>
+            <li class="rounded-control border border-neutral-200 bg-white px-4 py-3">
               <a
                 href={source.url}
                 data-analytics-event="platform_official_source_clicked"
@@ -100,76 +136,46 @@ const CATEGORY_LABEL: Record<string, string> = {
               >
                 {source.title}
               </a>
+              <span class="mt-0.5 block font-mono text-metadata break-all text-neutral-500">
+                {source.url}
+              </span>
             </li>
           ))
         }
-      </ul>
-    </div>
+      </ol>
+    </section>
 
-    {
-      relatedPlatforms.length > 0 && (
-        <div class="mt-10 border-t border-neutral-200 pt-8">
-          <h2 class="text-h3 text-neutral-950">Related platform guides</h2>
-          <ul class="mt-4 grid gap-3 sm:grid-cols-2">
-            {relatedPlatforms.map((other) => (
-              <li>
-                <a
-                  href={`/platforms/${other.id}/`}
-                  data-analytics-event="platform_related_guide_clicked"
-                  class="block rounded-card border border-neutral-200 bg-white p-4 hover:border-brand-300"
-                >
-                  <p class="text-card-heading text-neutral-950">{other.data.title}</p>
-                  <p class="mt-1 text-supporting text-neutral-600">{other.data.description}</p>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )
-    }
+    <RelatedLinks
+      heading="Related platform guides"
+      columns={2}
+      analyticsEvent="platform_related_guide_clicked"
+      items={relatedPlatforms.map((other) => ({
+        href: `/platforms/${other.id}/`,
+        title: other.data.title,
+        description: other.data.description,
+      }))}
+    />
 
-    {
-      relatedGuides.length > 0 && (
-        <div class="mt-10 border-t border-neutral-200 pt-8">
-          <h2 class="text-h3 text-neutral-950">Related guides</h2>
-          <ul class="mt-4 flex flex-col gap-3">
-            {relatedGuides.map((guide) => (
-              <li>
-                <a
-                  href={`/guides/${guide.id}/`}
-                  class="block rounded-card border border-neutral-200 bg-white p-4 hover:border-brand-300"
-                >
-                  <p class="text-card-heading text-neutral-950">{guide.data.title}</p>
-                  <p class="mt-1 text-supporting text-neutral-600">{guide.data.description}</p>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )
-    }
+    <RelatedLinks
+      heading="Related guides"
+      items={relatedGuides.map((guide) => ({
+        href: `/guides/${guide.id}/`,
+        title: guide.data.title,
+        description: guide.data.description,
+      }))}
+    />
 
-    {
-      relatedCrawlers.length > 0 && (
-        <div class="mt-10 border-t border-neutral-200 pt-8">
-          <h2 class="text-h3 text-neutral-950">Related crawlers</h2>
-          <ul class="mt-4 flex flex-col gap-3">
-            {relatedCrawlers.map((crawler) => (
-              <li>
-                <a
-                  href={`/crawlers/${crawler.id}/`}
-                  class="block rounded-card border border-neutral-200 bg-white p-4 hover:border-brand-300"
-                >
-                  <p class="text-card-heading text-neutral-950">{crawler.data.name}</p>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )
-    }
+    <RelatedLinks
+      heading="Related crawlers"
+      columns={2}
+      items={relatedCrawlers.map((crawler) => ({
+        href: `/crawlers/${crawler.id}/`,
+        kicker: crawler.data.operator,
+        title: crawler.data.name,
+      }))}
+    />
 
-    <div
+    <p
       class="mt-10 rounded-card border border-neutral-200 bg-neutral-50 p-5 text-supporting text-neutral-600"
     >
       Found an outdated platform instruction or source? Send the affected page and supporting
@@ -180,10 +186,14 @@ const CATEGORY_LABEL: Record<string, string> = {
         class="text-brand-700 underline underline-offset-2"
       >
         support@crawlpact.com
-      </a>
-      . We respond to enquiries within 24 hours.
-    </div>
-  </article>
+      </a>. We respond to enquiries within 24 hours.
+    </p>
+
+    <AuditCta analyticsEvent="platform_audit_cta_clicked">
+      Platform settings, plugins and CDN rules can change what crawlers actually receive. Audit the
+      live, deployed response — not just the configuration you intended.
+    </AuditCta>
+  </ArticleShell>
   <AnalyticsBeacon
     client:load
     eventName="platform_guide_viewed"

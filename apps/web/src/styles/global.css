@@ -24,3 +24,211 @@
     background: #fff;
   }
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Shared editorial reading system (Phase 1 UI overhaul, 2026-10-01 — closes RISK-041).
+ *
+ * One token-driven style for every Markdown-rendered body: guides, crawler references, platform
+ * guides, audience pages, Insights and research. Before this, those templates carried inert
+ * `prose prose-neutral` classes (no typography plugin is installed) and only Insights had real
+ * reading styles, scoped to `.insight-body`. These rules generalise that proven set rather than add
+ * a dependency. Usage: wrap rendered Markdown in `<div class="cp-prose">`.
+ * ------------------------------------------------------------------------------------------- */
+@layer components {
+  .cp-prose {
+    color: var(--color-neutral-800);
+    font-size: var(--text-body-lg);
+    line-height: 1.7;
+    overflow-wrap: break-word;
+  }
+  .cp-prose > * + * {
+    margin-top: 1.1em;
+  }
+  .cp-prose h2 {
+    margin-top: 2.5rem;
+    padding-top: 0.25rem;
+    font-size: var(--text-h2);
+    line-height: var(--text-h2--line-height);
+    font-weight: var(--text-h2--font-weight);
+    color: var(--color-neutral-950);
+    letter-spacing: -0.01em;
+    scroll-margin-top: 5.5rem;
+  }
+  .cp-prose h3 {
+    margin-top: 1.9rem;
+    font-size: var(--text-h3);
+    line-height: var(--text-h3--line-height);
+    font-weight: var(--text-h3--font-weight);
+    color: var(--color-neutral-950);
+    scroll-margin-top: 5.5rem;
+  }
+  .cp-prose h4 {
+    margin-top: 1.5rem;
+    font-size: var(--text-h4);
+    line-height: var(--text-h4--line-height);
+    font-weight: var(--text-h4--font-weight);
+    color: var(--color-neutral-950);
+  }
+  .cp-prose h2 + *,
+  .cp-prose h3 + *,
+  .cp-prose h4 + * {
+    margin-top: 0.7rem;
+  }
+  .cp-prose ul {
+    list-style: disc;
+    padding-left: 1.4rem;
+  }
+  .cp-prose ol {
+    list-style: decimal;
+    padding-left: 1.6rem;
+  }
+  .cp-prose ul ul {
+    list-style: circle;
+  }
+  .cp-prose li + li,
+  .cp-prose li > ul,
+  .cp-prose li > ol {
+    margin-top: 0.45rem;
+  }
+  .cp-prose li::marker {
+    color: var(--color-neutral-500);
+  }
+  .cp-prose li > p + p {
+    margin-top: 0.5rem;
+  }
+  .cp-prose a {
+    color: var(--color-brand-700);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  .cp-prose a:hover {
+    color: var(--color-brand-600);
+    text-decoration-thickness: 2px;
+  }
+  .cp-prose strong {
+    font-weight: 600;
+    color: var(--color-neutral-950);
+  }
+  .cp-prose :not(pre) > code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    background: var(--color-neutral-100);
+    border: 1px solid var(--color-neutral-200);
+    border-radius: var(--radius-chip);
+    padding: 0.05em 0.35em;
+    color: var(--color-neutral-950);
+    overflow-wrap: anywhere;
+  }
+  .cp-prose pre {
+    font-family: var(--font-mono);
+    font-size: var(--text-code);
+    line-height: 1.6;
+    background: var(--color-brand-900);
+    color: #e6edf2;
+    border-radius: var(--radius-card);
+    padding: 1rem 1.15rem;
+    overflow-x: auto;
+  }
+  .cp-prose pre code {
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+  }
+  .cp-prose pre:focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+  .cp-prose blockquote {
+    border-left: 3px solid var(--color-brand-600);
+    background: var(--color-brand-50);
+    border-radius: 0 var(--radius-card) var(--radius-card) 0;
+    padding: 0.9rem 1.15rem;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    color: var(--color-neutral-800);
+  }
+  .cp-prose blockquote > * + * {
+    margin-top: 0.6rem;
+  }
+  .cp-prose hr {
+    border: 0;
+    border-top: 1px solid var(--color-neutral-200);
+    margin-block: 2.25rem;
+  }
+  .cp-prose figure img {
+    border: 1px solid var(--color-neutral-200);
+    border-radius: var(--radius-card);
+  }
+  .cp-prose figcaption {
+    margin-top: 0.5rem;
+    font-size: var(--text-supporting);
+    color: var(--color-neutral-600);
+  }
+  /* Comparison tables are wrapped in the Markdown source as
+     `<div class="table-scroll" role="region" aria-label="…" tabindex="0">` (a focusable, labelled
+     scroll region — axe "scrollable-region-focusable"), so a wide table scrolls inside the reading
+     column instead of the page at 320px while keeping real table semantics. */
+  .cp-prose .table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--color-neutral-200);
+    border-radius: var(--radius-card);
+    background: white;
+  }
+  .cp-prose .table-scroll:focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+  .cp-prose table {
+    width: 100%;
+    min-width: 36rem;
+    border-collapse: collapse;
+    font-size: var(--text-supporting);
+    line-height: var(--text-supporting--line-height);
+  }
+  .cp-prose th,
+  .cp-prose td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid var(--color-neutral-200);
+  }
+  .cp-prose th {
+    background: var(--color-neutral-50);
+    font-weight: 600;
+    color: var(--color-neutral-950);
+  }
+  .cp-prose tr:last-child td {
+    border-bottom: 0;
+  }
+
+  /* Eyebrow label used across editorial and product sections. */
+  .cp-eyebrow {
+    font-size: var(--text-metadata);
+    line-height: var(--text-metadata--line-height);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-brand-700);
+  }
+
+  /* Faint technical grid used behind evidence diagrams (decorative, CSS-only, no image bytes). */
+  .cp-grid-bg {
+    background-color: var(--color-paper);
+    background-image:
+      linear-gradient(to right, rgb(11 31 51 / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(11 31 51 / 0.045) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+}
+
+/* Forced-colors (Windows High Contrast): keep borders/focus visible where we rely on subtle
+   backgrounds to separate surfaces. */
+@media (forced-colors: active) {
+  .cp-prose pre,
+  .cp-prose blockquote,
+  .cp-prose .table-scroll {
+    border: 1px solid CanvasText;
+  }
+}

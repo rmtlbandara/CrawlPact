@@ -1,0 +1,24 @@
+<!-- {"section": "Guides", "variants": ["og"]} -->
+<div>
+  <h1>Decide, implement and troubleshoot AI crawler policy.</h1>
+  <p class="sub">
+    Practical, source-backed guides — from choosing an objective to checking what your deployed
+    robots.txt really says.
+  </p>
+</div>
+<div>
+  <div class="panel">
+    <p class="label">Objective · allow search, restrict training</p>
+    <div class="row"><span>Search crawlers</span><span class="state s-ok">Allow</span></div>
+    <div class="row"><span>Training crawlers</span><span class="state s-err">Disallow</span></div>
+    <div class="row">
+      <span>User-triggered retrieval</span><span class="state s-warn">Review</span>
+    </div>
+  </div>
+  <div
+    class="ink mono"
+    style="margin-top: calc(var(--u) * 0.6); font-size: calc(var(--u) * 0.66); line-height: 1.6"
+  >
+    User-agent: GPTBot<br />Disallow: /<br /><br />User-agent: OAI-SearchBot<br />Allow: /
+  </div>
+</div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, DataTable, FormField, Input, Select, StatusChip, Textarea } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateTimeUtc, formatDateUtc } from "../../lib/format-date";
 
 type CohortRow = {
   id: string;
@@ -282,7 +283,7 @@ export function PilotManager() {
     {
       key: "created",
       header: "Created",
-      render: (c) => new Date(c.createdAt).toLocaleDateString(),
+      render: (c) => formatDateUtc(c.createdAt),
       hideBelow: "md",
     },
   ];
@@ -439,7 +440,7 @@ export function PilotManager() {
             {feedback.map((f) => (
               <li key={f.id} className="rounded-card border border-neutral-200 p-3 text-supporting">
                 <p className="text-caption text-neutral-500">
-                  {new Date(f.createdAt).toLocaleString()} · {f.category.replace(/_/g, " ")}
+                  {formatDateTimeUtc(f.createdAt)} · {f.category.replace(/_/g, " ")}
                 </p>
                 {f.comment && <p className="mt-1 text-neutral-800">{f.comment}</p>}
               </li>

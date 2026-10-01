@@ -38,6 +38,32 @@ utilities rather than fixed pixel widths.
 | `DiffViewer`                               | Configuration diff foundation                  | added/removed/unchanged lines                                          | Uses `+`/`-` glyphs and `aria-label`, not colour alone (SRS §10.28)                                                                           |
 | `ScoreComponent`                           | Policy Health Score foundation                 | scored, incomplete                                                     | Horizontal band, not a gauge — avoids implying false precision (SRS §10.24)                                                                   |
 
+## Application-level building blocks (Phase 1 UI overhaul, 2026-10-01)
+
+Astro components in `apps/web/src/components` — server-rendered, zero client JavaScript unless
+noted.
+
+| Component                                     | Purpose                                                            | Notes                                                                            |
+| --------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `PageIntro.astro`                             | Hub/landing intro band (eyebrow, H1, lede, `meta`/`actions` slots) | Paper surface + CSS grid                                                         |
+| `editorial/ArticleShell.astro`                | Shared editorial page shell                                        | DOM order header → aside → body; aside becomes a sticky right column from 1280px |
+| `editorial/Toc.astro`                         | "On this page"                                                     | Real in-page anchors                                                             |
+| `editorial/FactSheet.astro`                   | Trust Ledger `<dl>` for an entity                                  | `null` renders "Not available"                                                   |
+| `editorial/RelatedLinks.astro`                | Contextual related content                                         | Renders nothing when empty; never a generic link block                           |
+| `editorial/AuditCta.astro`                    | Closing audit action                                               | One consistent CTA                                                               |
+| `homepage/PolicySignalMap.astro`              | Signature diagram                                                  | Example tokens from the crawler collection; `figcaption` text equivalent         |
+| `homepage/ProofBoundarySection.astro`         | Declared / observed / actual behaviour                             | SRS §2.6                                                                         |
+| `homepage/TrustLedgerSection.astro`           | Evidence instead of social proof                                   | Six trust links                                                                  |
+| `homepage/MonitoringSection.astro`            | Website vs registry drift                                          | Timeline labelled "Illustration — not data"                                      |
+| `app/AppNav.astro` + `AppMobileNav.tsx`       | Customer shell                                                     | `config/app-nav.ts`                                                              |
+| `admin/AdminNav.astro` + `AdminMobileNav.tsx` | Super Admin shell                                                  | `config/admin-nav.ts`; environment text                                          |
+| `SiteHeader.astro` + `MobileNav.tsx`          | Public navigation                                                  | `config/public-nav.ts`; `<details>` menus                                        |
+| `AuditReportView.tsx` → `FindingCard`         | SRS §10.51 finding layout                                          | Omits an evidence row only when it would repeat "what happened" verbatim         |
+
+`ScoreComponent` gained category bars (decorative; the number beside each bar is the value) and a
+"Policy Health Score" label. The shared `.cp-prose` reading style lives in
+`apps/web/src/styles/global.css`.
+
 ## Prohibited usage (applies to all components)
 
 - Do not introduce a second headless component library alongside Radix (ADR-0003).

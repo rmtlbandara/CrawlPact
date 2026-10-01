@@ -1,6 +1,8 @@
 ---
 export const prerender = false;
+import { formatDateUtc } from "../../lib/format-date";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import PageIntro from "../../components/PageIntro.astro";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../lib/env";
@@ -18,8 +20,9 @@ function purposeLabel(purpose: string): string {
 ---
 
 <MarketingLayout
+  ogImage="/og/observatory.png"
   title="Registry Observatory | AI Crawler Policy Observatory | CrawlPact"
-  description="Crawler and operator counts, purpose distribution, lifecycle status, source-verification freshness, and release history — computed from CrawlPact's immutable crawler registry."
+  description="Crawler and operator counts, purpose mix, lifecycle status, verification freshness and release history, computed from CrawlPact's immutable crawler registry."
   canonicalPath="/observatory/registry/"
   breadcrumbs={[
     { name: "Home", url: "/" },
@@ -28,8 +31,8 @@ function purposeLabel(purpose: string): string {
   ]}
 >
   <AnalyticsBeacon client:load eventName="observatory_registry_viewed" />
+  <PageIntro eyebrow="Policy Observatory" title="Registry Observatory" />
   <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">Registry Observatory</h1>
     {
       !observatory ? (
         <p class="mt-4 text-body text-neutral-700">No active registry release exists.</p>
@@ -283,9 +286,7 @@ function purposeLabel(purpose: string): string {
                           <span class="ml-2 text-caption text-success">(active)</span>
                         )}
                       </td>
-                      <td class="py-2 text-neutral-700">
-                        {new Date(r.publishedAt).toLocaleDateString()}
-                      </td>
+                      <td class="py-2 text-neutral-700">{formatDateUtc(r.publishedAt)}</td>
                       <td class="py-2 text-right text-neutral-950">{r.added}</td>
                       <td class="py-2 text-right text-neutral-950">{r.removed}</td>
                       <td class="py-2 text-right text-neutral-950">{r.purposeChanges}</td>

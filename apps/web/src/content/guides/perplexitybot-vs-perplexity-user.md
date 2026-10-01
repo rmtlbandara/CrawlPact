@@ -1,7 +1,7 @@
 ---
 title: "PerplexityBot vs. Perplexity-User: which should you block?"
 seoTitle: "PerplexityBot vs. Perplexity-User: which to block?"
-description: "Perplexity separates its search-indexing crawler from its user-triggered fetcher — and only one of them actually honours robots.txt. A decision guide for configuring each independently."
+description: "Perplexity separates search indexing from user-triggered fetching, and only one honours robots.txt. How to configure PerplexityBot and Perplexity-User."
 category: "decision"
 publishedDate: "2026-07-24"
 updatedDate: "2026-09-08"

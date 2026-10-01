@@ -3,6 +3,13 @@
 **Level 1 document (Current authoritative).** Every component the homepage and `/sample-report`
 use, established Phase 4, 2026-08-04.
 
+> **Update 2026-10-01 (Phase 1 UI overhaul).** The table below is the Phase 4 map. Current homepage
+> components: `PolicySignalMap`, `ProofBoundarySection`, `SampleReportSection` (static, renders
+> the fixture — no island), `MonitoringSection`, `AgencySection` (now includes the four audience
+> paths), `TrustLedgerSection`, `LatestInsightsSection`, `PricingPreviewSection`, plus `AuditForm`
+> (×2) and the FAQ `Accordion` islands. Removed: `RiskSection`, `CrawlerPurposeSection`,
+> `VerticalsSection`, `ReportPreview`. Section order: `HOMEPAGE_INFORMATION_ARCHITECTURE.md`.
+
 | Component                  | File                                                           | Purpose                                   | Rendering                                                            | Data source                                                            | Tests                                                          | Accessibility notes                                       | Performance notes                                                      | Reuse                                                      |
 | -------------------------- | -------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
 | `RiskSection`              | `apps/web/src/components/homepage/RiskSection.astro`           | Section 2, three risk cards               | Server-rendered, static                                              | Inline constant                                                        | `homepage-sections.test.ts`                                    | One H2, three H3s                                         | No JS shipped                                                          | Homepage only                                              |

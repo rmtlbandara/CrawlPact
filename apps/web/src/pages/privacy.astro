@@ -1,6 +1,7 @@
 ---
 export const prerender = true;
 import MarketingLayout from "../layouts/MarketingLayout.astro";
+import TrustPageShell from "../components/TrustPageShell.astro";
 import { TRUST_CONFIG } from "../lib/trust-config";
 
 const effectiveDate = new Date(TRUST_CONFIG.privacyPolicyEffectiveDate).toLocaleDateString(
@@ -18,14 +19,12 @@ const effectiveDate = new Date(TRUST_CONFIG.privacyPolicyEffectiveDate).toLocale
   title="Privacy Policy | CrawlPact"
   description="What data CrawlPact collects, why, how long it is retained, and the third parties involved in operating the service."
 >
-  <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">Privacy policy</h1>
-    <p class="mt-3 text-supporting text-neutral-500">
-      This page describes CrawlPact's actual technical data practices as implemented.
-    </p>
-    <p class="mt-1 text-supporting text-neutral-500">
-      Effective and last updated: {effectiveDate}.
-    </p>
+  <TrustPageShell
+    eyebrow="Legal"
+    title="Privacy policy"
+    lede="What data CrawlPact collects, why, how long it is kept, and the third parties involved — describing the technical practices as actually implemented."
+  >
+    <Fragment slot="meta">Effective and last updated: {effectiveDate}.</Fragment>
 
     <h2 class="mt-8 text-h2 text-neutral-950">1. Who operates CrawlPact</h2>
     <p class="mt-3 text-body text-neutral-700">
@@ -357,5 +356,5 @@ const effectiveDate = new Date(TRUST_CONFIG.privacyPolicyEffectiveDate).toLocale
         >contact page</a
       > for other categories.
     </p>
-  </article>
+  </TrustPageShell>
 </MarketingLayout>

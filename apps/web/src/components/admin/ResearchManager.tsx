@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, DataTable, StatusChip } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateTimeUtc } from "../../lib/format-date";
 
 type PublicationRow = {
   id: string;
@@ -177,7 +178,7 @@ export function ResearchManager() {
     {
       key: "created",
       header: "Created",
-      render: (r) => new Date(r.createdAt).toLocaleString(),
+      render: (r) => formatDateTimeUtc(r.createdAt),
       hideBelow: "lg",
     },
     {

@@ -6,7 +6,7 @@ per-page parent/child link plan this document implements.
 
 ## Homepage
 
-Adds one new homepage section (`apps/web/src/components/homepage/VerticalsSection.astro`) linking
+(2026-10-01: these links now live in `AgencySection.astro` — "Guidance by role" — and in the public header's Product menu, the mobile drawer and the footer; `VerticalsSection` was merged.) Adds one new homepage section (`apps/web/src/components/homepage/VerticalsSection.astro`) linking
 to all four vertical pages and the platform hub — placed after `CrawlerPurposeSection`, before
 `AgencySection`, matching the existing homepage's audience-progression order (general crawler
 education → audience-specific fit → agency-specific deep dive). Does not add all 4 vertical pages

@@ -1,0 +1,269 @@
+/* CrawlPact social/SEO image system — Evidence Observatory 2.0 (2026-10-01).
+   Rendered by scripts/generate-og-images.mjs. Every size scales from --u so one source renders
+   cleanly at 1200x630 (og), 1200x675, 1200x900 and 1200x1200. Palette = the site's design tokens:
+   paper canvas, brand-900 ink, brand-600/500 signal teal, neutral rules. No gradients-as-decoration,
+   no glow, no imagery that pretends to be a real scan. */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html,
+body {
+  width: var(--w);
+  height: var(--h);
+}
+body {
+  --ink: #0b1f33;
+  --ink2: #12324f;
+  --teal: #176b87;
+  --teal2: #1e88a8;
+  --teal-soft: #dff3f7;
+  --paper: #f8f7f3;
+  --line: #e6e3da;
+  --muted: #42515c;
+  --muted2: #5c6b75;
+  --ok: #157347;
+  --ok-bg: #e9f7ef;
+  --warn: #955700;
+  --warn-bg: #fff4d8;
+  --err: #b42318;
+  --err-bg: #fdecea;
+  font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, rgba(11, 31, 51, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 31, 51, 0.05) 1px, transparent 1px);
+  background-size: calc(var(--u) * 1.6) calc(var(--u) * 1.6);
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--u) * 2.4) calc(var(--u) * 3);
+  gap: calc(var(--u) * 1.2);
+  overflow: hidden;
+}
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.7);
+}
+.top img {
+  width: calc(var(--u) * 2.1);
+  height: calc(var(--u) * 2.1);
+}
+.brand {
+  font-weight: 700;
+  font-size: calc(var(--u) * 1.3);
+  letter-spacing: -0.01em;
+}
+.section {
+  margin-left: auto;
+  font-size: calc(var(--u) * 0.72);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--teal);
+  border: 1px solid #8ccbdb;
+  background: #fff;
+  border-radius: calc(var(--u) * 0.3);
+  padding: calc(var(--u) * 0.3) calc(var(--u) * 0.6);
+}
+.main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: calc(var(--u) * 2.2);
+  align-items: center;
+  min-height: 0;
+}
+body.tall .main {
+  grid-template-columns: 1fr;
+  align-content: center;
+  gap: calc(var(--u) * 1.6);
+}
+h1 {
+  font-size: calc(var(--u) * 2.55);
+  line-height: 1.07;
+  letter-spacing: -0.025em;
+  font-weight: 750;
+}
+.sub {
+  margin-top: calc(var(--u) * 0.8);
+  font-size: calc(var(--u) * 1.02);
+  line-height: 1.4;
+  color: var(--muted);
+  max-width: 30ch;
+}
+body.tall .sub {
+  max-width: 46ch;
+}
+.eyebrow {
+  font-size: calc(var(--u) * 0.66);
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted2);
+}
+.boundary {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.6);
+  font-size: calc(var(--u) * 0.72);
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: calc(var(--u) * 0.8);
+}
+.boundary b {
+  color: var(--ink);
+  font-weight: 650;
+}
+.boundary .url {
+  margin-left: auto;
+  color: var(--teal);
+  font-weight: 600;
+}
+.panel {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--u) * 0.6);
+  padding: calc(var(--u) * 1);
+}
+.ink {
+  background: var(--ink);
+  color: #fff;
+  border-radius: calc(var(--u) * 0.55);
+  padding: calc(var(--u) * 0.85) calc(var(--u) * 1);
+}
+.chip {
+  display: inline-block;
+  font-size: calc(var(--u) * 0.62);
+  border: 1px solid #c8d0d6;
+  background: #fff;
+  color: var(--ink2);
+  border-radius: calc(var(--u) * 0.25);
+  padding: calc(var(--u) * 0.18) calc(var(--u) * 0.42);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 0.32);
+}
+.arrow {
+  text-align: center;
+  color: var(--teal);
+  font-size: calc(var(--u) * 0.9);
+  line-height: 1;
+  margin: calc(var(--u) * 0.35) 0;
+}
+.lanes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 0.4);
+}
+.lane {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--u) * 0.4);
+  padding: calc(var(--u) * 0.5) calc(var(--u) * 0.6);
+}
+.lane b {
+  display: block;
+  font-size: calc(var(--u) * 0.78);
+}
+.lane span {
+  display: block;
+  font-size: calc(var(--u) * 0.56);
+  color: var(--muted2);
+  margin-top: calc(var(--u) * 0.15);
+}
+.steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 0.25) calc(var(--u) * 0.8);
+  margin-top: calc(var(--u) * 0.5);
+}
+.steps div {
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  padding-top: calc(var(--u) * 0.3);
+  font-size: calc(var(--u) * 0.56);
+  color: #c8d0d6;
+}
+.steps b {
+  color: #8ccbdb;
+  font-weight: 650;
+  margin-right: calc(var(--u) * 0.3);
+}
+.label {
+  font-size: calc(var(--u) * 0.6);
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted2);
+  margin-bottom: calc(var(--u) * 0.4);
+}
+.ink .label {
+  color: var(--teal-soft);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 0.7);
+  font-size: calc(var(--u) * 0.56);
+  color: var(--muted);
+  margin-top: calc(var(--u) * 0.45);
+}
+.dot {
+  display: inline-block;
+  width: calc(var(--u) * 0.42);
+  height: calc(var(--u) * 0.42);
+  border-radius: 50%;
+  margin-right: calc(var(--u) * 0.22);
+  vertical-align: middle;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 0.6);
+  border-top: 1px solid var(--line);
+  padding: calc(var(--u) * 0.42) 0;
+  font-size: calc(var(--u) * 0.68);
+}
+.row:first-child {
+  border-top: 0;
+}
+.state {
+  font-size: calc(var(--u) * 0.56);
+  font-weight: 650;
+  border-radius: 999px;
+  padding: calc(var(--u) * 0.12) calc(var(--u) * 0.5);
+  white-space: nowrap;
+}
+.s-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.s-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.s-err {
+  background: var(--err-bg);
+  color: var(--err);
+}
+.s-unk {
+  background: #f2f4f7;
+  color: #57636d;
+}
+.dashed {
+  border: 1px dashed #75838d;
+  border-radius: calc(var(--u) * 0.4);
+  padding: calc(var(--u) * 0.45) calc(var(--u) * 0.6);
+  font-size: calc(var(--u) * 0.58);
+  color: var(--muted);
+  margin-top: calc(var(--u) * 0.5);
+}

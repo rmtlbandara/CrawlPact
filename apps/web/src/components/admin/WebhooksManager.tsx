@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { DataTable, Select, StatusChip } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateTimeUtc } from "../../lib/format-date";
 
 type WebhookRow = {
   id: string;
@@ -112,13 +113,13 @@ export function WebhooksManager() {
     {
       key: "occurredAt",
       header: "Occurred",
-      render: (row) => new Date(row.occurredAt).toLocaleString(),
+      render: (row) => formatDateTimeUtc(row.occurredAt),
       hideBelow: "md",
     },
     {
       key: "receivedAt",
       header: "Received",
-      render: (row) => new Date(row.receivedAt).toLocaleString(),
+      render: (row) => formatDateTimeUtc(row.receivedAt),
       hideBelow: "lg",
     },
     { key: "error", header: "Error", render: (row) => row.error ?? "—", hideBelow: "md" },

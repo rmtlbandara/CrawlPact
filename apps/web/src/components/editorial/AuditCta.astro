@@ -1,0 +1,29 @@
+---
+// Closing action for editorial pages: a single, consistent audit call to action.
+export type Props = {
+  title?: string;
+  analyticsEvent?: string;
+};
+const { title = "See how this applies to your own site", analyticsEvent } = Astro.props;
+---
+
+<section class="mt-12 overflow-hidden rounded-panel border border-neutral-200 bg-white">
+  <div class="cp-grid-bg border-b border-paper-line px-6 py-6">
+    <h2 class="text-h3 text-neutral-950">{title}</h2>
+    <p class="mt-1.5 text-body text-neutral-700"><slot /></p>
+  </div>
+  <div class="flex flex-wrap items-center gap-3 px-6 py-4">
+    <a
+      href="/audit/"
+      data-analytics-event={analyticsEvent}
+      class="rounded-control bg-brand-600 px-5 py-2.5 text-body font-medium text-white hover:bg-brand-700"
+    >
+      Audit a domain
+    </a>
+    <a
+      href="/sample-report/"
+      class="text-body font-medium text-brand-700 underline underline-offset-2"
+      >View a sample report</a
+    >
+  </div>
+</section>

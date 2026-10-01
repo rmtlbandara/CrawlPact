@@ -2,6 +2,7 @@
 export const prerender = true;
 import { getCollection } from "astro:content";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import PageIntro from "../../components/PageIntro.astro";
 
 const guides = await getCollection("guides");
 
@@ -13,6 +14,12 @@ const CATEGORY_LABEL: Record<(typeof CATEGORY_ORDER)[number], string> = {
   decision: "Decision guides",
   implementation: "Implementation guides",
   troubleshooting: "Troubleshooting guides",
+};
+const CATEGORY_HELP: Record<(typeof CATEGORY_ORDER)[number], string> = {
+  decision: "Choosing what to allow, restrict or leave unspecified — and what each choice affects.",
+  implementation:
+    "Setting a decided policy up correctly in robots.txt, headers and related signals.",
+  troubleshooting: "When the deployed policy does not behave the way it was intended to.",
 };
 const groups = CATEGORY_ORDER.map((category) => ({
   category,
@@ -30,29 +37,58 @@ const groups = CATEGORY_ORDER.map((category) => ({
   description="Decision, implementation, and troubleshooting guides for configuring AI crawler access in robots.txt and related signals."
   ogImage="/og/guides.png"
 >
-  <div class="mx-auto max-w-[1240px] px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">Guides</h1>
-    <p class="mt-3 max-w-2xl text-body-lg text-neutral-700">
-      Practical guides for configuring and troubleshooting AI crawler policy — decision guides for
-      choosing an approach, implementation guides for setting it up, and troubleshooting guides for
-      when something doesn't behave as expected.
-    </p>
+  <PageIntro
+    eyebrow="Resources"
+    title="Guides"
+    lede="Practical guides for AI crawler policy — decide an approach, implement it correctly, and troubleshoot it when the deployed result differs from the intent."
+  >
+    <Fragment slot="meta">
+      {
+        groups.map((group, index) => (
+          <>
+            {index > 0 && <span aria-hidden="true">·</span>}
+            <a
+              href={`#${group.category}`}
+              class="underline underline-offset-2 hover:text-brand-700"
+            >
+              {group.label} ({group.guides.length})
+            </a>
+          </>
+        ))
+      }
+    </Fragment>
+  </PageIntro>
+  <div class="mx-auto max-w-site px-4 py-12 sm:px-6">
     {
       groups.map((group) => (
-        <section class="mt-10 first:mt-8">
-          <h2 class="text-h3 text-neutral-950">{group.label}</h2>
-          <ul class="mt-4 grid gap-4 sm:grid-cols-2">
-            {group.guides.map((guide) => (
-              <li class="rounded-card border border-neutral-200 bg-white p-5">
-                <h3 class="text-card-heading text-neutral-950">
-                  <a href={`/guides/${guide.id}/`} class="hover:text-brand-700">
-                    {guide.data.title}
-                  </a>
-                </h3>
-                <p class="mt-2 text-body text-neutral-700">{guide.data.description}</p>
-              </li>
-            ))}
-          </ul>
+        <section
+          id={group.category}
+          aria-labelledby={`${group.category}-heading`}
+          class="scroll-mt-24 border-t border-neutral-200 pt-6 pb-10 first:border-t-0 first:pt-0"
+        >
+          <div class="grid gap-6 2xl:grid-cols-[17rem_minmax(0,1fr)] 2xl:gap-12">
+            <div>
+              <h2 id={`${group.category}-heading`} class="text-h2 text-neutral-950">
+                {group.label}
+              </h2>
+              <p class="mt-2 text-supporting text-neutral-600">{CATEGORY_HELP[group.category]}</p>
+            </div>
+            <ul class="grid gap-3 md:grid-cols-2">
+              {group.guides.map((guide) => (
+                <li class="relative rounded-card border border-neutral-200 bg-white p-5 hover:border-brand-300">
+                  <h3 class="text-card-heading text-neutral-950">
+                    <a
+                      href={`/guides/${guide.id}/`}
+                      class="after:absolute after:inset-0 hover:text-brand-700"
+                    >
+                      {guide.data.title}
+                    </a>
+                  </h3>
+                  <p class="mt-2 text-supporting text-neutral-700">{guide.data.description}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
       ))
     }

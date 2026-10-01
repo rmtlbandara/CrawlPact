@@ -31,6 +31,12 @@
   --color-brand-700: #184a70;
   --color-brand-600: #176b87;
   --color-brand-500: #1e88a8;
+  /* Phase 1 UI overhaul (2026-10-01): 400/300/200 added because components already referenced
+     `hover:border-brand-300` etc. while the scale skipped those steps, so the classes silently
+     generated nothing. Decorative/border use only — never text on white (insufficient contrast). */
+  --color-brand-400: #4fa6c0;
+  --color-brand-300: #8ccbdb;
+  --color-brand-200: #bfe3ec;
   --color-brand-100: #dff3f7;
   --color-brand-50: #f2fafb;
 
@@ -49,6 +55,12 @@
   --color-neutral-200: #dde3e7;
   --color-neutral-100: #edf1f3;
   --color-neutral-50: #f7f9fa;
+
+  /* Editorial "paper" surface (Evidence Observatory 2.0). A warm, low-chroma neutral used only for
+     hero/editorial bands and evidence diagrams, so they read as a printed technical document rather
+     than a generic SaaS gradient. neutral-500 text on paper is 4.6:1, neutral-600 is 5.1:1 (AA). */
+  --color-paper: #f8f7f3;
+  --color-paper-line: #e6e3da;
 
   /* Status colours (SRS §10.5) — always paired with text/icon/label, never
      colour alone (SRS §10.6, §10.23). */
@@ -82,9 +94,26 @@
   --text-h2: 1.5rem; /* 24px mobile */
   --text-h2--line-height: 1.3;
   --text-h2--font-weight: 650;
+  /* Desktop steps (SRS §10.7 desktop column) — applied responsively, e.g. `text-h1 xl:text-h1-lg`.
+     Before 2026-10-01 only the mobile sizes existed, so desktop headings never reached the SRS
+     desktop range. */
+  --text-display-lg: 3.25rem; /* 52px */
+  --text-display-lg--line-height: 1.1;
+  --text-display-lg--font-weight: 700;
+  --text-h1-lg: 2.5rem; /* 40px */
+  --text-h1-lg--line-height: 1.15;
+  --text-h1-lg--font-weight: 700;
+  --text-h2-lg: 1.875rem; /* 30px */
+  --text-h2-lg--line-height: 1.25;
+  --text-h2-lg--font-weight: 650;
   --text-h3: 1.125rem; /* 18px */
   --text-h3--line-height: 1.4;
   --text-h3--font-weight: 600;
+  /* `text-h4` and `text-caption` were referenced by layouts/admin chrome before they existed
+     (generating nothing); defined here so those references render as intended. */
+  --text-h4: 1rem; /* 16px */
+  --text-h4--line-height: 1.4;
+  --text-h4--font-weight: 600;
   --text-card-heading: 1rem; /* 16px */
   --text-card-heading--line-height: 1.4;
   --text-card-heading--font-weight: 600;
@@ -96,6 +125,8 @@
   --text-supporting--line-height: 1.5;
   --text-metadata: 0.75rem; /* 12px */
   --text-metadata--line-height: 1.4;
+  --text-caption: 0.6875rem; /* 11px — uppercase group labels only, never body copy */
+  --text-caption--line-height: 1.4;
   --text-code: 0.8125rem; /* 13px */
   --text-code--line-height: 1.5;
 
@@ -110,9 +141,20 @@
   --shadow-elevated: 0 2px 8px 0 rgb(16 24 32 / 0.08);
   --shadow-modal: 0 12px 32px -8px rgb(16 24 32 / 0.24);
 
-  /* Z-index (SRS §10.53) */
-  --z-dropdown: 100;
+  /* Z-index (SRS §10.53). Tailwind v4 generates `z-*` utilities only from the `--z-index-*`
+     namespace. Until 2026-10-01 these were declared as `--z-*`, so `z-sticky`, `z-drawer`,
+     `z-dropdown`, `z-modal`, `z-toast` and `z-tooltip` silently generated no CSS — sticky headers
+     had no stacking order and positioned page content scrolled over them. The `--z-*` names are
+     kept as aliases for any `var()` use. Order: content < sticky chrome < dropdown < drawer <
+     modal < toast < tooltip (a header menu must sit above the header, a drawer above both). */
+  --z-index-sticky: 200;
+  --z-index-dropdown: 250;
+  --z-index-drawer: 300;
+  --z-index-modal: 400;
+  --z-index-toast: 500;
+  --z-index-tooltip: 600;
   --z-sticky: 200;
+  --z-dropdown: 250;
   --z-drawer: 300;
   --z-modal: 400;
   --z-toast: 500;
@@ -134,6 +176,9 @@
 
   /* Container widths (SRS §10.14) */
   --container-marketing: 1200px;
+  /* The public site's actual outer width (header, footer, sections), previously repeated as the
+     arbitrary value `max-w-[1240px]` in 25 places. */
+  --container-site: 1240px;
   --container-app: 1440px;
   --container-reading: 720px;
 }

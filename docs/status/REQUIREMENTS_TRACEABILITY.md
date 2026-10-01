@@ -92,6 +92,32 @@ look complete:
    below the SRS's own commercial target — an accepted tradeoff at current volume, not a silent
    gap (`docs/risks/ACTIVE_RISKS.md`).
 
+## Phase 1 UI overhaul updates (2026-10-01)
+
+Recorded as an addendum rather than by rewriting the table rows above; evidence in
+`docs/baseline/2026-10-01-product-ui-overhaul-phase1/`. Production evidence is added there once
+the release is verified live.
+
+| SRS ref        | Change                                                                                                                                                      | Status                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| §9.3           | Homepage description rewritten to 141 characters (the SRS text is "recommended" and is 165 characters, over Bing's 160); intent unchanged.                  | satisfied                                                                     |
+| §9.4–§9.5      | Hero keeps the SRS headline, supporting copy, no-install statement, example domain, scanner and limitations links; audit form first-viewport at 360–1920px. | satisfied                                                                     |
+| §9.6           | Five-entry header with disclosure groups; all SRS primary destinations remain in primary navigation (Guides, Methodology one disclosure deep).              | satisfied — interpretation recorded in `INFORMATION_ARCHITECTURE_DECISION.md` |
+| §9.7           | Trust strip computed from the crawler collection; no invented metrics.                                                                                      | satisfied                                                                     |
+| §9.8           | Section uses the SRS heading verbatim, with real tokens per purpose.                                                                                        | satisfied                                                                     |
+| §9.10          | Sample preview renders the fixture (previous preview contradicted it).                                                                                      | satisfied                                                                     |
+| §9.16          | "Most Popular" → "Recommended" (no supporting data; §9.21 forbids unsupported superlatives).                                                                | satisfied                                                                     |
+| §9.17          | FAQ now covers all ten required questions (previously six); JSON-LD from the same list.                                                                     | satisfied                                                                     |
+| §10.7          | Desktop type steps added (52/40/30px).                                                                                                                      | satisfied                                                                     |
+| §10.15         | Customer app desktop left sidebar + mobile drawer (previously a horizontal bar).                                                                            | satisfied                                                                     |
+| §10.16         | Task-grouped customer navigation; SRS items that are sections rather than routes are not given empty routes.                                                | partially-satisfied (by design)                                               |
+| §10.17         | Admin regrouped; Product analytics linked; billing group separated.                                                                                         | satisfied                                                                     |
+| §10.24         | Score shows category bars, never a gauge.                                                                                                                   | satisfied                                                                     |
+| §10.32         | Audit submission shows honest, time-based progress and the SRS slow-response copy; no fake step or percentage.                                              | satisfied                                                                     |
+| §10.43         | Admin environment indicator states app and Paddle environments in text.                                                                                     | satisfied                                                                     |
+| §10.51         | Findings render as labelled What happened / Why it matters / Evidence / Recommended action / Limitation.                                                    | satisfied                                                                     |
+| §10.57 item 20 | A structured design review was performed and recorded (`CURRENT_UX_FINDINGS.md`); an independent human design review remains a product-owner task.          | partially-satisfied                                                           |
+
 ## How to update this document
 
 When a requirement's implementation state changes, update its row in the same change — not as a

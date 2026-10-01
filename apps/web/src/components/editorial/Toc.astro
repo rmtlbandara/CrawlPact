@@ -1,0 +1,27 @@
+---
+// "On this page" navigation for long editorial pages. Real in-page anchors (crawlable, no JS).
+export type Props = { headings: { slug: string; text: string }[] };
+const { headings } = Astro.props;
+---
+
+{
+  headings.length > 0 && (
+    <nav aria-label="Table of contents" class="rounded-card border border-neutral-200 bg-white p-4">
+      <p class="text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+        On this page
+      </p>
+      <ol class="mt-2.5 flex flex-col gap-0.5 border-l border-neutral-200">
+        {headings.map((heading) => (
+          <li>
+            <a
+              href={`#${heading.slug}`}
+              class="-ml-px block border-l border-transparent py-1 pl-3 text-supporting text-neutral-700 hover:border-brand-600 hover:text-brand-700"
+            >
+              {heading.text}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )
+}

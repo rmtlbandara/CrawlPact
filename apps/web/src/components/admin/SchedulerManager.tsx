@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, DataTable, StatusChip } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateTimeUtc } from "../../lib/format-date";
 
 type JobRun = {
   id: number;
@@ -100,7 +101,7 @@ export function SchedulerManager() {
       hideBelow: "sm",
     },
     { key: "scansFailed", header: "Failed", render: (r) => r.scansFailed, hideBelow: "sm" },
-    { key: "started", header: "Started", render: (r) => new Date(r.startedAt).toLocaleString() },
+    { key: "started", header: "Started", render: (r) => formatDateTimeUtc(r.startedAt) },
     { key: "error", header: "Error", render: (r) => r.errorSummary ?? "—", hideBelow: "lg" },
   ];
 

@@ -195,22 +195,23 @@ for (const file of files) {
   errors.push(...auditJsonLd(html, canonical).map((issue) => `${route}: ${issue}`));
 
   // Meta description length: Bing Webmaster Tools flags descriptions outside 25–160 characters
-  // (Insights, 2026-09-30). An error on Insights pages; reported for review everywhere else.
+  // (Insights, 2026-09-30). Promoted from a warning to an error on every prerendered page on
+  // 2026-10-01, once all of them were rewritten into range (RISK-045).
   const description = metaContent(html, "name", "description");
   if (description !== null) {
     const length = [...decodeEntities(description)].length;
     if (length < DESCRIPTION_MIN || length > DESCRIPTION_MAX) {
-      (route.startsWith("/insights/") ? errors : warnings).push(
+      errors.push(
         `${route}: meta description is ${length} characters (Bing flags outside ${DESCRIPTION_MIN}–${DESCRIPTION_MAX})`,
       );
     }
   }
 
+  // A referenced social image that is not in the build is a 404 in production: an error on every
+  // page since 2026-10-01 (RISK-042 closed — /og/platforms.png and /og/for.png now exist).
   const ogImage = metaContent(html, "property", "og:image");
   if (ogImage && !existsSync(distFileFor(ogImage))) {
-    (route.startsWith("/insights/") ? errors : warnings).push(
-      `${route}: og:image "${new URL(ogImage).pathname}" does not exist in the build`,
-    );
+    errors.push(`${route}: og:image "${new URL(ogImage).pathname}" does not exist in the build`);
   }
 
   if (route.startsWith("/insights/") && route !== "/insights/") {

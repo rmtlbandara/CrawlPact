@@ -7,26 +7,80 @@ import type { PolicySummaryLabel } from "../lib/policy-summary";
 import { STATUS_LABEL, STATUS_TONE } from "../lib/scan-status-labels";
 import { AuditConversionCta } from "./AuditConversionCta";
 import { BrandMark } from "./BrandMark";
+import { CRAWLER_PURPOSE_LABELS, type CrawlerPurpose } from "@crawlpact/registry";
+import { RESULT_LABEL, RESULT_TONE, SEVERITY_TONE } from "../lib/report-labels";
 
-const RESULT_TONE: Record<string, StatusTone> = {
-  allowed: "success",
-  blocked: "error",
-  no_explicit_rule: "warning",
-  mixed: "warning",
-  unknown: "unknown",
-  resource_unavailable: "unknown",
-  not_evaluated: "unknown",
+// Report timestamps are always shown in UTC with an explicit "UTC" suffix: a locale-default
+// `toLocaleString()` rendered differently on the server and in the browser (and silently in the
+// reader's own timezone), which is wrong for an evidence record two people may compare.
+const UTC_DATE_TIME = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
+const SEVERITY_LABEL: Record<string, string> = {
+  critical: "Critical",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+  information: "Information",
 };
 
-const RESULT_LABEL: Record<string, string> = {
-  allowed: "Allowed",
-  blocked: "Blocked",
-  no_explicit_rule: "No explicit rule",
-  mixed: "Mixed",
-  unknown: "Unknown",
-  resource_unavailable: "Resource unavailable",
-  not_evaluated: "Not evaluated",
-};
+/**
+ * One finding, laid out in SRS §10.51's order — what happened, why it matters, evidence, action,
+ * limitation — as labelled rows (Evidence Observatory "Observation → Interpretation → Action").
+ * The evidence row is omitted only when the generator produced the same text as "what happened"
+ * (packages/policy currently assigns both from one source for some findings), so the reader never
+ * sees one sentence twice; nothing else is ever dropped, and a missing limitation is simply absent.
+ */
+function FindingCard({ finding }: { finding: AuditReportResponse["findings"][number] }) {
+  const rows: Array<[string, string]> = [["What happened", finding.whatHappened]];
+  rows.push(["Why it matters", finding.whyItMatters]);
+  if (finding.evidenceSummary && finding.evidenceSummary !== finding.whatHappened) {
+    rows.push(["Evidence", finding.evidenceSummary]);
+  }
+  rows.push(["Recommended action", finding.recommendedAction]);
+  if (finding.limitation) rows.push(["Limitation", finding.limitation]);
+  return (
+    <article className="break-inside-avoid rounded-card border border-neutral-200 bg-white">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-neutral-100 px-5 py-3.5">
+        <StatusChip
+          tone={SEVERITY_TONE[finding.severity] ?? "info"}
+          label={SEVERITY_LABEL[finding.severity] ?? finding.severity}
+        />
+        <h3 className="min-w-0 flex-1 text-card-heading text-neutral-950">{finding.title}</h3>
+        <span className="font-mono text-metadata text-neutral-500">{finding.code}</span>
+      </header>
+      <dl className="grid gap-x-6 gap-y-3 px-5 py-4 md:grid-cols-[10rem_minmax(0,1fr)]">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-metadata font-semibold tracking-wide text-neutral-500 uppercase md:pt-0.5">
+              {label}
+            </dt>
+            <dd
+              className={
+                label === "Recommended action"
+                  ? "text-body font-medium text-neutral-950"
+                  : label === "Limitation"
+                    ? "text-supporting text-neutral-600"
+                    : "text-body text-neutral-800"
+              }
+            >
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {finding.rulesetVersion && (
+        <p className="border-t border-neutral-100 px-5 py-2 text-metadata text-neutral-500">
+          Ruleset {finding.rulesetVersion}
+          {finding.confidence ? ` · ${finding.confidence} confidence` : ""}
+        </p>
+      )}
+    </article>
+  );
+}
 
 const SUMMARY_TONE: Record<PolicySummaryLabel, StatusTone> = {
   "No explicit issue detected": "success",
@@ -42,14 +96,6 @@ const SUMMARY_TONE: Record<PolicySummaryLabel, StatusTone> = {
   "Incomplete evidence": "warning",
   "Not enabled": "unknown",
   Active: "success",
-};
-
-const SEVERITY_TONE: Record<string, StatusTone> = {
-  critical: "critical",
-  high: "error",
-  medium: "warning",
-  low: "info",
-  information: "unknown",
 };
 
 /** Which tool a visitor arrived from — reorders sections so the relevant
@@ -151,7 +197,7 @@ export function AuditReportView({
 
   const sections: Record<string, React.ReactNode> = {
     crawlers: (
-      <section key="crawlers" id="crawlers">
+      <section key="crawlers" id="crawlers" className="scroll-mt-24">
         <h2 className="text-h3 text-neutral-950">Crawler access matrix</h2>
         {/* A scrollable region must itself be keyboard-focusable (WCAG 2.1.1;
             axe-core's "scrollable-region-focusable" rule) even though `role="region"`
@@ -164,31 +210,45 @@ export function AuditReportView({
           role="region"
           aria-label="Crawler access matrix table"
         >
-          <table className="w-full text-left text-body">
-            <thead className="bg-neutral-50 text-supporting font-medium text-neutral-600">
+          <table className="w-full min-w-[44rem] text-left text-body">
+            <thead className="bg-neutral-50 text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
               <tr>
-                <th className="px-4 py-3">Crawler</th>
-                <th className="px-4 py-3">Operator</th>
-                <th className="px-4 py-3">Purpose</th>
-                <th className="px-4 py-3">Result</th>
-                <th className="px-4 py-3">Matched rule</th>
-                <th className="px-4 py-3">Line</th>
+                <th scope="col" className="px-4 py-3">
+                  Crawler
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Operator
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Purpose
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Declared result
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Matched rule
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Line
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200">
               {report.crawlerMatrix.map((row) => (
                 <tr key={row.crawlerId}>
-                  <td className="px-4 py-3 font-medium text-neutral-900">
+                  <th scope="row" className="px-4 py-3 font-medium text-neutral-900">
                     {row.crawlerName}
                     {row.robotsComplianceCaveat && (
                       <p className="mt-1 max-w-xs text-metadata font-normal text-neutral-500">
                         {row.robotsComplianceCaveat}
                       </p>
                     )}
-                  </td>
+                  </th>
                   <td className="px-4 py-3 text-neutral-700">{row.operator}</td>
-                  <td className="px-4 py-3 text-neutral-700">{row.purpose.replace("_", " ")}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 text-neutral-700">
+                    {CRAWLER_PURPOSE_LABELS[row.purpose as CrawlerPurpose] ?? row.purpose}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
                     <StatusChip
                       tone={RESULT_TONE[row.result] ?? "unknown"}
                       label={RESULT_LABEL[row.result] ?? row.result}
@@ -209,7 +269,7 @@ export function AuditReportView({
     ),
 
     findings: (
-      <section key="findings">
+      <section key="findings" id="findings" className="scroll-mt-24">
         <h2 className="text-h3 text-neutral-950">Findings</h2>
         {report.findingsOmittedCount > 0 && (
           <Alert tone="info" title="Showing the most important findings">
@@ -222,22 +282,14 @@ export function AuditReportView({
           </Alert>
         )}
         {report.findings.length === 0 ? (
-          <p className="mt-3 text-body text-neutral-600">
-            No conflicts were detected against the selected preset.
+          <p className="mt-3 rounded-card border border-neutral-200 bg-white px-5 py-4 text-body text-neutral-700">
+            No conflicts were detected against the selected objective. This describes the published
+            policy only — see the limitations below.
           </p>
         ) : (
           <div className="mt-4 flex flex-col gap-3">
             {report.findings.map((finding) => (
-              <Alert
-                key={finding.code + finding.evidenceSummary}
-                tone={SEVERITY_TONE[finding.severity] ?? "info"}
-                title={finding.title}
-              >
-                <p>{finding.whatHappened}</p>
-                <p className="mt-1 font-medium">Why it matters: {finding.whyItMatters}</p>
-                <p className="mt-1">Recommended action: {finding.recommendedAction}</p>
-                {finding.limitation && <p className="mt-1 text-supporting">{finding.limitation}</p>}
-              </Alert>
+              <FindingCard key={finding.code + finding.evidenceSummary} finding={finding} />
             ))}
           </div>
         )}
@@ -245,7 +297,7 @@ export function AuditReportView({
     ),
 
     recommendation: diffLines && diffLines.some((line) => line.type === "added") && (
-      <section key="recommendation">
+      <section key="recommendation" id="recommendation" className="scroll-mt-24">
         <h2 className="text-h3 text-neutral-950">Recommended configuration</h2>
         <p className="mt-2 text-body text-neutral-700">
           Copyable additions to your robots.txt. CrawlPact never modifies your website directly.
@@ -268,7 +320,7 @@ export function AuditReportView({
     ),
 
     llms: (
-      <section key="llms">
+      <section key="llms" id="signals" className="scroll-mt-24">
         <h2 className="text-h3 text-neutral-950">llms.txt</h2>
         <div className="mt-4 flex flex-col gap-5 rounded-card border border-neutral-200 bg-white p-5">
           <LlmsTxtBlock label="llms.txt" path="/llms.txt" signal={report.llmsTxt} />
@@ -441,13 +493,13 @@ export function AuditReportView({
           domain={report.domain}
           reportState={{ tone: STATUS_TONE[report.status], label: STATUS_LABEL[report.status] }}
           fields={[
-            { label: "Scan time", value: new Date(report.scanDate).toLocaleString() },
+            { label: "Scanned", value: `${UTC_DATE_TIME.format(new Date(report.scanDate))} UTC` },
             { label: "Registry version", value: report.registryVersion },
             { label: "Ruleset version", value: report.rulesetVersion },
-            { label: "Preset", value: report.preset },
+            { label: "Objective", value: report.preset },
           ]}
         />
-        <div className="mt-5 max-w-sm">
+        <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
           <ScoreComponent
             score={report.score}
             categoryBreakdown={
@@ -455,43 +507,70 @@ export function AuditReportView({
             }
             methodologyHref="/scoring/"
           />
-        </div>
-      </section>
-
-      <section aria-labelledby="policy-impact-summary-heading">
-        <h2 id="policy-impact-summary-heading" className="text-h3 text-neutral-950">
-          Policy impact summary
-        </h2>
-        <p className="mt-2 text-supporting text-neutral-500">
-          Derived from the crawler results and findings below — describes the published policy
-          signals, not actual crawler behaviour.{" "}
-          <a href="#crawlers" className="text-brand-700 underline underline-offset-2">
-            See detailed evidence
-          </a>
-          .
-        </p>
-        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-          {(
-            [
-              ["AI-search discoverability", policySummary.aiSearchDiscoverability],
-              ["Training-policy declaration", policySummary.trainingPolicyDeclaration],
-              ["User-triggered retrieval", policySummary.userTriggeredRetrieval],
-              ["Agent access", policySummary.agentAccess],
-              ["Cross-signal consistency", policySummary.crossSignalConsistency],
-              ["Monitoring", policySummary.monitoring],
-            ] as const
-          ).map(([label, value]) => (
-            <div
-              key={label}
-              className="flex items-center justify-between gap-3 rounded-card border border-neutral-200 p-3"
+          <section
+            aria-labelledby="policy-impact-summary-heading"
+            className="rounded-card border border-neutral-200 p-4"
+          >
+            <h2
+              id="policy-impact-summary-heading"
+              className="text-metadata font-semibold tracking-wide text-neutral-500 uppercase"
             >
-              <dt className="text-body text-neutral-700">{label}</dt>
-              <dd>
-                <StatusChip tone={SUMMARY_TONE[value]} label={value} />
-              </dd>
-            </div>
-          ))}
-        </dl>
+              Policy impact summary
+            </h2>
+            <dl className="mt-3 divide-y divide-neutral-100">
+              {(
+                [
+                  ["AI-search discoverability", policySummary.aiSearchDiscoverability],
+                  ["Training-policy declaration", policySummary.trainingPolicyDeclaration],
+                  ["User-triggered retrieval", policySummary.userTriggeredRetrieval],
+                  ["Agent access", policySummary.agentAccess],
+                  ["Cross-signal consistency", policySummary.crossSignalConsistency],
+                  ["Monitoring", policySummary.monitoring],
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label} className="flex items-center justify-between gap-3 py-2">
+                  <dt className="text-body text-neutral-700">{label}</dt>
+                  <dd>
+                    <StatusChip tone={SUMMARY_TONE[value]} label={value} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-2 text-supporting text-neutral-500">
+              Derived from the crawler results and findings below — describes the published policy
+              signals, not actual crawler behaviour.{" "}
+              <a href="#crawlers" className="text-brand-700 underline underline-offset-2">
+                See detailed evidence
+              </a>
+              .
+            </p>
+          </section>
+        </div>
+        <nav
+          aria-label="Report sections"
+          className="no-print mt-5 border-t border-neutral-100 pt-4"
+        >
+          <ul className="flex flex-wrap gap-2 text-supporting">
+            {[
+              ["#crawlers", "Crawler matrix"],
+              ["#findings", `Findings (${report.findings.length})`],
+              ...(diffLines && diffLines.some((line) => line.type === "added")
+                ? [["#recommendation", "Recommended configuration"]]
+                : []),
+              ["#signals", "Other signals"],
+              ["#limitations", "Limitations"],
+            ].map(([href, label]) => (
+              <li key={href}>
+                <a
+                  href={href}
+                  className="inline-block rounded-pill border border-neutral-200 px-3 py-1 text-neutral-700 hover:border-brand-300 hover:text-brand-700"
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </section>
 
       {conversionCta && (
@@ -506,9 +585,15 @@ export function AuditReportView({
 
       {order.map((key) => sections[key])}
 
-      <section>
+      <section
+        id="limitations"
+        className="scroll-mt-24 rounded-card border border-dashed border-neutral-400 p-5"
+      >
         <h2 className="text-h3 text-neutral-950">Limitations</h2>
-        <ul className="mt-3 list-disc pl-5 text-body text-neutral-700">
+        <p className="mt-1 text-supporting text-neutral-600">
+          What this report does not show. Read these before acting on a result.
+        </p>
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-body text-neutral-700 marker:text-neutral-400">
           {report.limitations.map((limitation) => (
             <li key={limitation}>{limitation}</li>
           ))}

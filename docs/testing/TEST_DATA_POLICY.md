@@ -9,7 +9,7 @@ convention.
 ## What is allowed
 
 - **Clearly labelled synthetic examples** — e.g. the landing page's report preview
-  (`apps/web/src/components/ReportPreview.tsx`), which is visibly captioned "Illustrative
+  (formerly `ReportPreview.tsx`; since 2026-10-01 `components/homepage/SampleReportSection.astro`, rendered from `lib/sample-report.fixture.ts` and labelled "synthetic domain, not a real scan"), which is visibly captioned "Illustrative
   example using a synthetic demonstration domain — not a real scan result."
 - **Real, source-backed reference data** — the crawler registry seed
   (`packages/database/seed/seed.sql`) and content collection (`apps/web/src/content/

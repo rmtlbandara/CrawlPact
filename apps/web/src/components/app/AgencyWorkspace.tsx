@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Card, EmptyState, MetricCard, StatusChip } from "@crawlpact/ui";
+import { formatDateTimeUtc, formatDateUtc } from "../../lib/format-date";
+import { ATTENTION_REASON_LABEL } from "../../lib/report-labels";
 
 type Summary = {
   asOf: string;
@@ -38,17 +40,6 @@ type ChangeFeedItem = {
 };
 
 type Group = { groupId: string; name: string; domainCount: number };
-
-const ATTENTION_REASON_LABEL: Record<string, string> = {
-  high_attention_finding: "High-attention finding",
-  registry_driven_review: "Registry-driven change to review",
-  website_policy_review: "Website-policy change to review",
-  mixed_conflict: "Mixed policy conflict",
-  monitoring_paused_after_failures: "Monitoring paused after failures",
-  latest_scan_incomplete: "Latest scan incomplete",
-  latest_scan_failed: "Latest scan failed",
-  baseline_pending: "Baseline pending",
-};
 
 const CHANGE_ORIGIN_LABEL: Record<string, string> = {
   website_policy: "Website-policy change",
@@ -91,7 +82,7 @@ export function AgencyWorkspace() {
           </h2>
           {summary && (
             <p className="text-supporting text-neutral-500">
-              Data as of {new Date(summary.asOf).toLocaleString()}
+              Data as of {formatDateTimeUtc(summary.asOf)}
             </p>
           )}
         </div>
@@ -219,7 +210,7 @@ export function AgencyWorkspace() {
                       <span className="text-supporting text-neutral-500">{item.groupName}</span>
                     )}
                     <span className="text-supporting text-neutral-500">
-                      {new Date(item.observedAt).toLocaleDateString()}
+                      {formatDateUtc(item.observedAt)}
                     </span>
                   </div>
                   <p className="text-supporting text-neutral-700">

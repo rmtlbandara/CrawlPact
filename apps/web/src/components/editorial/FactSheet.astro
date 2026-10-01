@@ -1,0 +1,36 @@
+---
+// Trust Ledger pattern (Evidence Observatory 2.0) for an entity: label/value pairs as a <dl>, with
+// an honest "Not available" for missing values — never a blank or a guess.
+export type Props = {
+  heading: string;
+  facts: { label: string; value: string | null; mono?: boolean }[];
+};
+const { heading, facts } = Astro.props;
+---
+
+<section aria-label={heading} class="rounded-card border border-neutral-200 bg-white">
+  <p
+    class="border-b border-neutral-200 px-4 py-3 text-metadata font-semibold tracking-wide text-neutral-500 uppercase"
+  >
+    {heading}
+  </p>
+  <dl class="divide-y divide-neutral-100">
+    {
+      facts.map((fact) => (
+        <div class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 px-4 py-2.5">
+          <dt class="text-supporting text-neutral-600">{fact.label}</dt>
+          <dd
+            class:list={[
+              "text-supporting break-words text-neutral-950",
+              fact.mono && "font-mono",
+              fact.value === null && "text-neutral-500",
+            ]}
+          >
+            {fact.value ?? "Not available"}
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
+  <slot />
+</section>

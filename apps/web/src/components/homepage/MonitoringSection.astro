@@ -1,0 +1,96 @@
+---
+/**
+ * Monitoring and change detection (SRS §9.15). Separates website drift from registry drift — the
+ * distinction CrawlPact's change records actually make (see lib/change-attribution.ts). The
+ * timeline is an explicitly labelled illustration of the record types, not data.
+ */
+import { Globe, ListChecks } from "lucide-react";
+
+const ILLUSTRATIVE_TIMELINE = [
+  { kind: "Baseline", label: "First scan establishes the declared policy", tone: "neutral" },
+  { kind: "Website change", label: "A deployment rewrites robots.txt", tone: "warning" },
+  { kind: "Registry change", label: "An operator documents a new crawler token", tone: "info" },
+  { kind: "Recheck", label: "Scheduled scan confirms the current state", tone: "neutral" },
+];
+---
+
+<section aria-labelledby="monitoring-heading" class="mx-auto max-w-site px-4 py-20 sm:px-6">
+  <div class="grid gap-12 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] xl:gap-16">
+    <div>
+      <p class="cp-eyebrow">Monitoring</p>
+      <h2 id="monitoring-heading" class="mt-3 text-h2 text-balance text-neutral-950 xl:text-h2-lg">
+        A correct policy today can become outdated tomorrow.
+      </h2>
+      <p class="mt-4 text-body-lg text-neutral-700">
+        Saved domains are rechecked on a schedule, and every change is attributed to its cause —
+        your website, or what CrawlPact knows about crawlers.
+      </p>
+      <div class="mt-8 grid gap-4 md:grid-cols-2">
+        <div class="rounded-card border border-neutral-200 bg-white p-5">
+          <h3 class="flex items-center gap-2 text-card-heading text-neutral-950">
+            <Globe aria-hidden="true" className="size-4 text-brand-600" />
+            Website-policy changes
+          </h3>
+          <ul
+            class="mt-3 list-disc space-y-1.5 pl-5 text-supporting text-neutral-700 marker:text-neutral-400"
+          >
+            <li>robots.txt, header or meta directive changed</li>
+            <li>A resource became unavailable</li>
+            <li>A CDN or plugin rewrote the public response</li>
+            <li>A deployment changed the effective policy</li>
+          </ul>
+        </div>
+        <div class="rounded-card border border-neutral-200 bg-white p-5">
+          <h3 class="flex items-center gap-2 text-card-heading text-neutral-950">
+            <ListChecks aria-hidden="true" className="size-4 text-brand-600" />
+            Registry-driven changes
+          </h3>
+          <ul
+            class="mt-3 list-disc space-y-1.5 pl-5 text-supporting text-neutral-700 marker:text-neutral-400"
+          >
+            <li>A new crawler token was documented</li>
+            <li>An operator changed a documented purpose</li>
+            <li>Source verification changed</li>
+            <li>Saved domains re-evaluated against the release</li>
+          </ul>
+        </div>
+      </div>
+      <p class="mt-6 text-supporting text-neutral-600">
+        Monitoring frequency depends on your plan — see{" "}
+        <a href="/pricing/" class="font-medium text-brand-700 underline underline-offset-2"
+          >pricing</a
+        >. Changes surface in an in-app notification centre and a private Atom feed.
+      </p>
+    </div>
+
+    <figure class="self-start rounded-panel border border-neutral-200 bg-white p-6">
+      <figcaption class="flex items-center justify-between gap-3">
+        <span class="text-card-heading text-neutral-950">Change record</span>
+        <span class="rounded-chip bg-unknown-bg px-2 py-0.5 text-metadata font-medium text-unknown">
+          Illustration — not data
+        </span>
+      </figcaption>
+      <ol class="mt-5 border-l border-neutral-200 pl-5">
+        {
+          ILLUSTRATIVE_TIMELINE.map((entry) => (
+            <li class="relative pb-5 last:pb-0">
+              <span
+                aria-hidden="true"
+                class:list={[
+                  "absolute top-1.5 -left-[26px] size-2.5 rounded-full ring-4 ring-white",
+                  entry.tone === "warning" && "bg-warning",
+                  entry.tone === "info" && "bg-info",
+                  entry.tone === "neutral" && "bg-neutral-400",
+                ]}
+              />
+              <p class="text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+                {entry.kind}
+              </p>
+              <p class="mt-0.5 text-body text-neutral-800">{entry.label}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </figure>
+  </div>
+</section>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, DataTable, FormField, Input, StatusChip } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateTimeUtc } from "../../lib/format-date";
 
 type ReleaseRow = {
   id: string;
@@ -176,7 +177,7 @@ export function RegistryReleasesManager() {
     {
       key: "created",
       header: "Created",
-      render: (r) => new Date(r.createdAt).toLocaleString(),
+      render: (r) => formatDateTimeUtc(r.createdAt),
       hideBelow: "lg",
     },
     {

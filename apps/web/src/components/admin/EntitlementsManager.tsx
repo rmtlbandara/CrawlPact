@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, DataTable, FormField, Input, Select, StatusChip } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateTimeUtc } from "../../lib/format-date";
 
 type EntitlementRow = {
   entitlement: {
@@ -126,7 +127,7 @@ export function EntitlementsManager() {
     {
       key: "expires",
       header: "Expires",
-      render: (row) => new Date(row.entitlement.expiresAt).toLocaleString(),
+      render: (row) => formatDateTimeUtc(row.entitlement.expiresAt),
     },
     {
       key: "grantedBy",

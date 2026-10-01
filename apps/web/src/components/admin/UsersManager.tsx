@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { DataTable, SearchField, Select, StatusChip } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
+import { formatDateUtc } from "../../lib/format-date";
 
 type UserRow = {
   id: string;
@@ -83,7 +84,7 @@ export function UsersManager() {
     {
       key: "createdAt",
       header: "Created",
-      render: (row) => new Date(row.createdAt).toLocaleDateString(),
+      render: (row) => formatDateUtc(row.createdAt),
       hideBelow: "lg",
     },
   ];

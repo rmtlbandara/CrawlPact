@@ -7,6 +7,8 @@ export const prerender = false;
 import { getEntry, getCollection, render } from "astro:content";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
+import ArticleShell from "../../components/editorial/ArticleShell.astro";
+import RelatedLinks from "../../components/editorial/RelatedLinks.astro";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../lib/env";
 import { getPlanCatalog, PLAN_COPY } from "../../lib/billing/plan-catalog";
@@ -92,14 +94,12 @@ if (entry) {
         { name: entry.data.audience, url: `/for/${entry.id}/` },
       ]}
     >
-      <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-        <p class="text-metadata font-medium uppercase tracking-wide text-neutral-500">
-          For {entry.data.audience}
-        </p>
-        <h1 class="mt-1 text-h1 text-neutral-950">{entry.data.title}</h1>
-        <p class="mt-3 text-body-lg text-neutral-700">{entry.data.primaryProblem}</p>
-
-        <div class="mt-6 flex flex-wrap gap-4">
+      <ArticleShell
+        eyebrow={`For ${entry.data.audience}`}
+        title={entry.data.title}
+        lede={entry.data.primaryProblem}
+      >
+        <Fragment slot="actions">
           <a
             href="/audit/"
             data-analytics-event="vertical_audit_cta_clicked"
@@ -110,103 +110,79 @@ if (entry) {
           <a
             href="/sample-report/"
             data-analytics-event="vertical_sample_report_clicked"
-            class="rounded-control border border-neutral-300 px-5 py-2.5 text-body font-medium text-neutral-800 hover:bg-neutral-50"
+            class="rounded-control border border-neutral-300 bg-white px-5 py-2.5 text-body font-medium text-neutral-800 hover:bg-neutral-50"
           >
             View a sample report
           </a>
-        </div>
-
-        <div class="prose prose-neutral mt-10 max-w-none wrap-break-word text-body text-neutral-800">
-          {Content && <Content />}
-        </div>
+        </Fragment>
 
         {recommended && (
-          <div class="mt-10 rounded-card border border-neutral-200 bg-neutral-50 p-6">
-            <p class="text-metadata font-medium uppercase tracking-wide text-neutral-500">
-              Plan guidance
-            </p>
-            <h2 class="mt-1 text-h3 text-neutral-950">
-              {PLAN_COPY[entry.data.recommendedPlan as PlanId].name} is the usual fit
-            </h2>
-            {recommended.pricing && (
-              <p class="mt-2 text-body text-neutral-700">
-                ${(recommended.pricing.month.amountUsdCents / 100).toFixed(0)}/month or $
-                {(recommended.pricing.year.amountUsdCents / 100).toFixed(0)}/year —{" "}
-                {recommended.savedDomainLimit} saved domains,{" "}
-                {recommended.monitoringFrequency === "none"
-                  ? "no automatic monitoring"
-                  : `${recommended.monitoringFrequency} monitoring`}
-                . Every plan, including Free, gets the same complete, accurate audit — paid plans
-                add saved domains, monitoring, history, and export/sharing capacity, not a more
-                accurate result.
-              </p>
-            )}
-            <a
-              href={`/pricing/#${entry.data.recommendedPlan}`}
-              data-analytics-event="vertical_pricing_clicked"
-              class="mt-4 inline-block text-body font-medium text-brand-700 underline underline-offset-2"
+          <Fragment slot="aside">
+            <section
+              aria-labelledby="plan-guidance-heading"
+              class="rounded-card border border-brand-200 bg-brand-50 p-5"
             >
-              Review {PLAN_COPY[entry.data.recommendedPlan as PlanId].name} pricing
-            </a>
-          </div>
+              <p class="text-metadata font-semibold tracking-wide text-brand-700 uppercase">
+                Plan guidance
+              </p>
+              <h2 id="plan-guidance-heading" class="mt-1 text-h3 text-neutral-950">
+                {PLAN_COPY[entry.data.recommendedPlan as PlanId].name} is the usual fit
+              </h2>
+              {recommended.pricing && (
+                <p class="mt-2 text-supporting text-neutral-700">
+                  ${(recommended.pricing.month.amountUsdCents / 100).toFixed(0)}/month or $
+                  {(recommended.pricing.year.amountUsdCents / 100).toFixed(0)}/year —{" "}
+                  {recommended.savedDomainLimit} saved domains,{" "}
+                  {recommended.monitoringFrequency === "none"
+                    ? "no automatic monitoring"
+                    : `${recommended.monitoringFrequency} monitoring`}
+                  . Every plan, including Free, gets the same complete, accurate audit — paid plans
+                  add saved domains, monitoring, history, and export/sharing capacity, not a more
+                  accurate result.
+                </p>
+              )}
+              <a
+                href={`/pricing/#${entry.data.recommendedPlan}`}
+                data-analytics-event="vertical_pricing_clicked"
+                class="mt-3 inline-block text-supporting font-medium text-brand-700 underline underline-offset-2"
+              >
+                Review {PLAN_COPY[entry.data.recommendedPlan as PlanId].name} pricing
+              </a>
+            </section>
+          </Fragment>
         )}
 
-        {relatedPlatforms.length > 0 && (
-          <div class="mt-10 border-t border-neutral-200 pt-8">
-            <h2 class="text-h3 text-neutral-950">Relevant platform guides</h2>
-            <ul class="mt-4 grid gap-3 sm:grid-cols-2">
-              {relatedPlatforms.map((platform) => (
-                <li>
-                  <a
-                    href={`/platforms/${platform.id}/`}
-                    class="block rounded-card border border-neutral-200 bg-white p-4 hover:border-brand-300"
-                  >
-                    <p class="text-card-heading text-neutral-950">{platform.data.title}</p>
-                    <p class="mt-1 text-supporting text-neutral-600">{platform.data.description}</p>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <div class="cp-prose">{Content && <Content />}</div>
 
-        {relatedGuides.length > 0 && (
-          <div class="mt-10 border-t border-neutral-200 pt-8">
-            <h2 class="text-h3 text-neutral-950">Related guides</h2>
-            <ul class="mt-4 flex flex-col gap-3">
-              {relatedGuides.map((guide) => (
-                <li>
-                  <a
-                    href={`/guides/${guide.id}/`}
-                    class="block rounded-card border border-neutral-200 bg-white p-4 hover:border-brand-300"
-                  >
-                    <p class="text-card-heading text-neutral-950">{guide.data.title}</p>
-                    <p class="mt-1 text-supporting text-neutral-600">{guide.data.description}</p>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <RelatedLinks
+          heading="Relevant platform guides"
+          columns={2}
+          items={relatedPlatforms.map((platform) => ({
+            href: `/platforms/${platform.id}/`,
+            title: platform.data.title,
+            description: platform.data.description,
+          }))}
+        />
 
-        {otherVerticals.length > 0 && (
-          <div class="mt-10 border-t border-neutral-200 pt-8">
-            <h2 class="text-h3 text-neutral-950">Other teams CrawlPact serves</h2>
-            <ul class="mt-4 grid gap-3 sm:grid-cols-3">
-              {otherVerticals.map((other) => (
-                <li>
-                  <a
-                    href={`/for/${other.id}/`}
-                    class="block rounded-card border border-neutral-200 bg-white p-4 hover:border-brand-300"
-                  >
-                    <p class="text-card-heading text-neutral-950">{other.data.audience}</p>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </article>
+        <RelatedLinks
+          heading="Related guides"
+          items={relatedGuides.map((guide) => ({
+            href: `/guides/${guide.id}/`,
+            title: guide.data.title,
+            description: guide.data.description,
+          }))}
+        />
+
+        <RelatedLinks
+          heading="Other teams CrawlPact serves"
+          columns={2}
+          items={otherVerticals.map((other) => ({
+            href: `/for/${other.id}/`,
+            title: other.data.audience,
+            description: other.data.primaryProblem,
+          }))}
+        />
+      </ArticleShell>
       <AnalyticsBeacon
         client:load
         eventName="vertical_page_viewed"

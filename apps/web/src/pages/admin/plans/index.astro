@@ -1,5 +1,6 @@
 ---
 export const prerender = false;
+import { formatDateUtc } from "../../../lib/format-date";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import AdminPageHeader from "../../../components/admin/AdminPageHeader.astro";
 import { StatusChip, Alert } from "@crawlpact/ui";
@@ -24,7 +25,7 @@ function formatUsd(cents: number): string {
   return (cents / 100).toFixed(2);
 }
 function formatDate(value: string | null): string {
-  return value ? new Date(value).toLocaleDateString() : "—";
+  return value ? formatDateUtc(value) : "—";
 }
 ---
 

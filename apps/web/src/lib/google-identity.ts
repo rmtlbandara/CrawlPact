@@ -35,6 +35,8 @@ export type GoogleButtonConfiguration = {
   shape?: "rectangular" | "pill" | "circle" | "square";
   logo_alignment?: "left" | "center";
   width?: number;
+  /** BCP-47 button language. Set explicitly so the button matches the page language instead of the visitor's browser locale. */
+  locale?: string;
   /** The only per-button differentiator (renderButton, not initialize) — returned verbatim as `state` on the CredentialResponse, so the callback can tell which button was actually clicked. */
   state?: string;
 };

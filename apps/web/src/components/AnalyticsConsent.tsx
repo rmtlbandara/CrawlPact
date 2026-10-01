@@ -153,7 +153,7 @@ export function AnalyticsConsent({ gaEligible, initialConsentState }: Props) {
           aria-label="Analytics preferences"
           className="fixed inset-x-0 bottom-0 z-50 border-t border-neutral-200 bg-white px-4 py-4 shadow-lg sm:px-6"
         >
-          <div className="mx-auto flex max-w-[1240px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mx-auto flex max-w-site flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-body font-semibold text-neutral-950">Analytics preferences</p>
               <p className="mt-1 max-w-2xl text-supporting text-neutral-600">

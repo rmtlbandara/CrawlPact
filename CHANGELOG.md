@@ -14,7 +14,79 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
-_Nothing pending._
+### Phase 1 product-wide UI/UX, trust, SEO and image overhaul (PR #247)
+
+Evidence and decisions: `docs/baseline/2026-10-01-product-ui-overhaul-phase1/`.
+
+#### Added
+
+- Evidence Observatory 2.0 design layer: additive tokens (paper surface, desktop type steps,
+  site container, previously-undefined `text-h4`/`text-caption`/`brand-200–400`), the shared
+  `.cp-prose` reading system, `PageIntro`, and the editorial kit (`ArticleShell`, `Toc`,
+  `FactSheet`, `RelatedLinks`, `AuditCta`).
+- Policy Signal Map (inline homepage diagram) and its rasterised signature image
+  (`/og/policy-signal-map*.png|webp`), plus new `/og/platforms.png`, `/og/for.png`,
+  `/og/observatory.png`; deterministic HTML/CSS sources in `scripts/og-image-sources/`.
+- Navigation configs (`config/public-nav.ts`, `app-nav.ts`, `admin-nav.ts`) with tests that
+  every link resolves, public hrefs are canonical, no admin page is orphaned and every
+  `ogImage` file exists; `e2e/navigation.spec.ts`.
+- `lib/format-date.ts` (UTC timestamps), `lib/report-labels.ts`, `lib/tools-catalog.ts`,
+  `lib/homepage-faq.ts`.
+
+#### Changed
+
+- Public header: five entries with crawlable `<details>` menus; grouped mobile drawer; navy
+  site-map footer.
+- Homepage rebuilt (14 sections; all ten SRS §9.17 FAQ questions; homepage og:image is the
+  signature image).
+- Guides, crawler pages, platform guides, audience pages, Insights and hubs on the shared
+  editorial system; Insight images re-themed into the same family.
+- Report: score beside the purpose impact summary, UTC scan time, readable purposes, SRS §10.51
+  finding cards, section navigation, explicit limitations block.
+- Customer app: left-sidebar shell, grouped drawer, task-focused Overview using the portfolio
+  attention queue; Super Admin: seven groups, explicit app/Paddle environment, breadcrumb.
+- 15 meta descriptions rewritten into 25–160 characters; `seo:rendered:validate` now errors on
+  out-of-range descriptions and missing `og:image` files.
+- Pricing badge "Most Popular" → "Recommended".
+- Sign-in redesigned (owner review, 2026-10-01): branded auth layout, elevated auth card with a
+  Sign in / Create account segmented control, the passkey as the primary action, Google below
+  it in English and sized to its container, recovery code as a secondary path, and a structured
+  "how signing in works" panel instead of a paragraph above the form. Authentication logic is
+  unchanged.
+- Company, trust, legal and method pages (owner review): About, Contact, Security, Status,
+  Limitations, Privacy, Terms, Acceptable use, Methodology, Policy Health Score, Scanner
+  information and Changelog share `TrustPageShell` — intro band, a page-family switcher (chips on
+  mobile, sticky list on desktop) and an automatic "On this page" contents list; Contact uses
+  channel cards. Pricing, the five tool pages, Observatory and Research use the shared intro
+  band; tool pages mirror `/audit/` (form on an elevated panel).
+- Remaining public templates (owner review sweep — every non-app public page now uses a shared
+  layout): research publications (intro band with provenance strip, publication-record fact
+  sheet, contents, proportion bars in the key-findings table, explicit limitations/corrections),
+  Insight articles on `ArticleShell` (fact sheet + contents beside the body), report pages
+  (sample, audit result, shared) behind a `ReportContextBand`, a wayfinding 404, and a
+  trust-forward payment handoff page.
+
+#### Fixed
+
+- `/og/platforms.png` and `/og/for.png` 404 (RISK-042); inert Markdown typography (RISK-041).
+- Homepage preview contradicted the sample-report fixture (Google-Extended).
+- Empty customer accounts were told "Nothing needs attention right now".
+- Overview and Agency workspace reported different attention counts.
+- 51 timestamps rendered in each viewer's locale/timezone without a zone label.
+- `/admin/analytics` had no navigation entry.
+- Page content could scroll over the sticky headers (owner-reported): z-index tokens were
+  declared as `--z-*`, but Tailwind v4 only generates `z-*` utilities from `--z-index-*`, so
+  `z-sticky`, `z-dropdown`, `z-drawer`, `z-modal`, `z-toast` and `z-tooltip` compiled to nothing.
+  Fixed in `tokens.css`; `apps/web/src/lib/design-tokens.test.ts` now fails if any named token utility lacks its theme
+  variable, and `navigation.spec.ts` checks the header is never covered after scrolling.
+- Horizontal overflow at 320–390px on `/scanner/` (unbroken user-agent string) and on the research
+  publication (an unbroken methodology token — also present in production); both wrap now, and
+  `responsive-smoke.spec.ts` covers the company/legal/method/tool/sign-in pages.
+
+#### Removed
+
+- `/branding/artwork1.png` (608 KB, downloaded even on mobile), `ReportPreview.tsx`,
+  `RiskSection`, `CrawlerPurposeSection`, `VerticalsSection` (merged), the SVG OG sources.
 
 ## Production deployment (2026-09-30, second) — Insights meta descriptions
 

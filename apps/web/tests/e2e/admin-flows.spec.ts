@@ -65,10 +65,14 @@ test.describe("Super Admin Control Center", () => {
     });
     // Filtering must not error out even when it produces an empty result —
     // the table's empty state is itself part of what's under test here.
-    const tableOrEmptyState = page
+    // Scoped to the page's own content: unscoped, /no /i also matched the Astro dev toolbar's
+    // hidden "No accessibility or performance issues detected." heading in local dev runs.
+    const main = page.locator("#main-content");
+    const tableOrEmptyState = main
       .locator("table, [role='table']")
       .first()
-      .or(page.getByText(/no /i).first());
+      .or(main.getByText(/no /i).first())
+      .first();
     await expect(tableOrEmptyState).toBeVisible();
   });
 

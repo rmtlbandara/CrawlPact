@@ -22,8 +22,6 @@
 export const DECORATIVE_IMAGE_SOURCES = [
   // BrandMark.astro / BrandMark.tsx — always rendered beside the visible "CrawlPact" wordmark.
   "/branding/crawlpact-icon.webp",
-  // Homepage hero illustration (generic browser windows + magnifier) — no information content.
-  "/branding/artwork1.png",
 ];
 
 export type ImgTag = { raw: string; attributes: Map<string, string | null> };

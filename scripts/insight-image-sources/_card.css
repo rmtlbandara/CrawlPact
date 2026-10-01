@@ -1,5 +1,7 @@
-/* Shared visual system for Insights diagram cards (scripts/generate-insight-images.mjs). Matches the
-   existing /og/*.png section cards: #101820 ground, system sans, brand icon top-left. */
+/* Shared visual system for Insights diagram cards (scripts/generate-insight-images.mjs). Re-themed
+   2026-10-01 to the Evidence Observatory 2.0 image family shared with scripts/og-image-sources/:
+   warm paper canvas with a faint technical grid, brand-900 ink, teal signal accent, white panels.
+   Content and layout are unchanged — only colour tokens moved from the old dark ground. */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -9,8 +11,8 @@ html,
 body {
   width: var(--w);
   height: var(--h);
-  background: #101820;
-  color: #f7f9fa;
+  background: #f8f7f3;
+  color: #0b1f33;
   font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -19,17 +21,19 @@ body {
   flex-direction: column;
   padding: calc(var(--u) * 3) calc(var(--u) * 4);
   gap: calc(var(--u) * 1.4);
-  background:
-    radial-gradient(circle at 100% 0%, rgba(30, 136, 168, 0.22), transparent 42%),
-    radial-gradient(circle at 0% 100%, rgba(92, 201, 138, 0.1), transparent 38%), #101820;
+  background-color: #f8f7f3;
+  background-image:
+    linear-gradient(to right, rgba(11, 31, 51, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 31, 51, 0.05) 1px, transparent 1px);
+  background-size: calc(var(--u) * 1.6) calc(var(--u) * 1.6);
 }
 .top {
   display: flex;
   align-items: center;
   gap: calc(var(--u) * 0.9);
   font-size: calc(var(--u) * 1.15);
-  color: #c8d0d6;
-  font-weight: 600;
+  color: #0b1f33;
+  font-weight: 700;
   letter-spacing: 0.01em;
 }
 .top img {
@@ -38,13 +42,15 @@ body {
 }
 .pill {
   margin-left: auto;
-  border: 1px solid rgba(200, 208, 214, 0.35);
+  border: 1px solid #8ccbdb;
+  background: #fff;
   border-radius: 999px;
   padding: calc(var(--u) * 0.35) calc(var(--u) * 0.9);
   font-size: calc(var(--u) * 0.95);
-  color: #9fb3c0;
+  color: #176b87;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+  font-weight: 600;
 }
 h1 {
   font-size: calc(var(--u) * 2.75);
@@ -69,13 +75,13 @@ h1 {
 }
 /* Flat ground for the PNG social card: gradients inflate PNG size ~5x for no information. */
 body.flat {
-  background: #101820;
+  background-color: #f8f7f3;
 }
 .box {
   flex: 1;
-  border: 1.5px solid rgba(200, 208, 214, 0.28);
+  border: 1.5px solid #dde3e7;
   border-radius: calc(var(--u) * 0.8);
-  background: rgba(255, 255, 255, 0.04);
+  background: #ffffff;
   padding: calc(var(--u) * 1.1) calc(var(--u) * 1.2);
   display: flex;
   flex-direction: column;
@@ -83,22 +89,22 @@ body.flat {
   min-width: 0;
 }
 .box.accent {
-  border-color: rgba(59, 180, 214, 0.75);
-  background: rgba(59, 180, 214, 0.1);
+  border-color: #1e88a8;
+  background: #f2fafb;
 }
 .box.good {
-  border-color: rgba(92, 201, 138, 0.7);
-  background: rgba(92, 201, 138, 0.08);
+  border-color: #3c9a68;
+  background: #f1f9f4;
 }
 .box.warn {
-  border-color: rgba(240, 160, 75, 0.75);
-  background: rgba(240, 160, 75, 0.08);
+  border-color: #c98a2b;
+  background: #fffaf0;
 }
 .label {
   font-size: calc(var(--u) * 0.85);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #9fb3c0;
+  color: #5c6b75;
   font-weight: 700;
 }
 .big {
@@ -109,7 +115,7 @@ body.flat {
 .body {
   font-size: calc(var(--u) * 1.05);
   line-height: 1.35;
-  color: #c8d0d6;
+  color: #42515c;
 }
 .mono {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
@@ -121,7 +127,7 @@ body.flat {
   align-self: center;
   font-size: calc(var(--u) * 2.4);
   font-weight: 800;
-  color: #3bb4d6;
+  color: #176b87;
   flex: 0 0 auto;
 }
 .tall .op {
@@ -133,13 +139,15 @@ body.flat {
 }
 .foot {
   font-size: calc(var(--u) * 1.05);
-  color: #9fb3c0;
+  color: #5c6b75;
   display: flex;
+  border-top: 1px solid #e6e3da;
+  padding-top: calc(var(--u) * 0.7);
   justify-content: space-between;
   gap: calc(var(--u) * 1);
 }
 .foot strong {
-  color: #f7f9fa;
+  color: #0b1f33;
 }
 .grid .box {
   padding: calc(var(--u) * 0.9) calc(var(--u) * 1.1);
@@ -160,17 +168,17 @@ body.flat {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #101820;
-  background: #3bb4d6;
+  color: #ffffff;
+  background: #176b87;
   border-radius: 999px;
   padding: 0.15em 0.6em;
   vertical-align: middle;
 }
 .ok {
-  color: #5cc98a;
+  color: #157347;
   font-weight: 700;
 }
 .no {
-  color: #f0a04b;
+  color: #955700;
   font-weight: 700;
 }

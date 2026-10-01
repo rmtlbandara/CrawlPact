@@ -1,79 +1,128 @@
 ---
+import { ChevronDown } from "lucide-react";
 import { MobileNav } from "./MobileNav";
 import BrandMark from "./BrandMark.astro";
 import { BRAND } from "../config/brand";
+import { PUBLIC_NAV, isCurrentPublicGroup, isCurrentPublicSection } from "../config/public-nav";
 import { toAppUrl } from "../lib/origin";
 
-// Phase 4 (controlled production cutover): SiteHeader is exclusively used by
-// MarketingLayout, i.e. every render of it is on the public apex — "Sign in"
-// must link directly to the app host, not rely on the legacy apex redirect
+// SiteHeader is exclusively used by MarketingLayout, i.e. every render of it is on the public
+// apex — "Sign in" must link directly to the app host, not rely on the legacy apex redirect
 // (ADR-0010, Phase 4 directive §8–9).
 const signInUrl = toAppUrl("/sign-in");
-
-const links = [
-  { label: "Product", href: "/#product" },
-  { label: "Free tools", href: "/tools/" },
-  { label: "AI crawlers", href: "/crawlers/" },
-  { label: "Guides", href: "/guides/" },
-  { label: "Platforms", href: "/platforms/" },
-  { label: "Pricing", href: "/pricing/" },
-  { label: "Methodology", href: "/methodology/" },
-];
-
 const currentPath = Astro.url.pathname;
 
-// This project remaps Tailwind's breakpoint scale (packages/ui/src/tokens/tokens.css —
-// md:640px, lg:768px, xl:1024px, not Tailwind's stock 768/1024/1280). The desktop nav
-// below previously switched on at `md:` (640px, confirmed via the real remap, not the
-// 768px this bug was originally — incorrectly — described as) and didn't fit: the full
-// row (logo + 6 links + Sign in + Audit a domain) needs more than 640px or 768px. Now
-// switches on at `xl:` (1024px), matching MobileNav.tsx below — see
-// docs/status/KNOWN_RISKS.md for the original bug report and
-// apps/web/tests/e2e/responsive-smoke.spec.ts for the regression coverage.
-
-// "Product" is a homepage anchor, not a distinct section, so it's excluded
-// from current-page indication — only real standalone routes are marked.
-function isCurrentSection(href: string): boolean {
-  const path = href.split("#")[0] ?? "";
-  return path !== "" && path !== "/" && currentPath.startsWith(path);
-}
+// Breakpoints: this project remaps Tailwind's scale (packages/ui/src/tokens/tokens.css — md 640,
+// lg 768, xl 1024). The desktop row (brand + five entries + Sign in + Audit CTA) fits from `xl`
+// (1024px); below that MobileNav's drawer takes over. Its `xl:hidden` must stay the exact mirror
+// of the `xl:flex` below — apps/web/tests/e2e/responsive-smoke.spec.ts guards both sides.
+//
+// Group menus are native <details>/<summary> disclosures: every destination is a real `<a href>`
+// in the server HTML whether or not a panel is open (crawlable, and usable without JavaScript).
+// The small script at the bottom only adds conveniences — one open menu at a time, Escape, and
+// closing on outside click / focus leaving the menu.
 ---
 
-<header class="no-print border-b border-neutral-200 bg-white">
-  <div class="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
+<header
+  class="no-print sticky top-0 z-sticky border-b border-neutral-200 bg-white"
+  data-site-header
+>
+  <div class="mx-auto flex h-16 max-w-site items-center justify-between gap-4 px-4 sm:px-6">
     <a
       href="/"
-      class="flex items-center gap-2 text-h3 font-semibold text-neutral-950"
+      class="flex shrink-0 items-center gap-2 rounded-control text-h3 font-semibold tracking-tight text-neutral-950"
       aria-label={`${BRAND.productName} home`}
     >
       <BrandMark class="size-8" />
       {BRAND.productName}
     </a>
 
-    <nav aria-label="Primary" class="hidden xl:block">
-      <ul class="flex items-center gap-6 text-body text-neutral-700">
+    <nav aria-label="Primary" class="hidden h-full xl:flex">
+      <ul class="flex h-full items-center gap-1 text-body text-neutral-700">
         {
-          links.map((link) => (
-            <li>
-              <a
-                href={link.href}
-                aria-current={isCurrentSection(link.href) ? "page" : undefined}
-                class={
-                  isCurrentSection(link.href)
-                    ? "font-medium text-brand-700"
-                    : "hover:text-brand-700"
-                }
-              >
-                {link.label}
-              </a>
-            </li>
-          ))
+          PUBLIC_NAV.map((entry) => {
+            const current = isCurrentPublicGroup(entry, currentPath);
+            if (entry.kind === "link") {
+              return (
+                <li class="flex h-full items-center">
+                  <a
+                    href={entry.href}
+                    aria-current={current ? "page" : undefined}
+                    class:list={[
+                      "cp-nav-item rounded-control px-3 py-2 hover:bg-neutral-100 hover:text-neutral-950",
+                      current && "is-current font-medium text-neutral-950",
+                    ]}
+                  >
+                    {entry.label}
+                  </a>
+                </li>
+              );
+            }
+            return (
+              <li class="relative flex h-full items-center">
+                <details class="cp-nav-group" data-nav-group>
+                  <summary
+                    class:list={[
+                      "cp-nav-item flex cursor-pointer list-none items-center gap-1 rounded-control px-3 py-2 hover:bg-neutral-100 hover:text-neutral-950",
+                      current && "is-current font-medium text-neutral-950",
+                    ]}
+                  >
+                    {entry.label}
+                    {current && <span class="sr-only"> (current section)</span>}
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="cp-nav-chevron size-4 text-neutral-500"
+                    />
+                  </summary>
+                  <div class="absolute top-full left-0 z-dropdown mt-px w-[36rem] rounded-b-panel border border-t-0 border-neutral-200 bg-white p-5 shadow-modal">
+                    <div class="grid grid-cols-2 gap-6">
+                      {entry.columns.map((column) => (
+                        <div>
+                          <p class="cp-eyebrow text-neutral-500">{column.heading}</p>
+                          <ul class="mt-2 flex flex-col gap-0.5">
+                            {column.links.map((link) => {
+                              const linkCurrent = isCurrentPublicSection(link.href, currentPath);
+                              return (
+                                <li>
+                                  <a
+                                    href={link.href}
+                                    aria-current={linkCurrent ? "page" : undefined}
+                                    class:list={[
+                                      "-mx-2 block rounded-control px-2 py-2 hover:bg-neutral-50",
+                                      linkCurrent && "bg-brand-50",
+                                    ]}
+                                  >
+                                    <span class="block text-body font-medium text-neutral-950">
+                                      {link.label}
+                                    </span>
+                                    {link.description && (
+                                      <span class="mt-0.5 block text-supporting text-neutral-600">
+                                        {link.description}
+                                      </span>
+                                    )}
+                                  </a>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </details>
+              </li>
+            );
+          })
         }
       </ul>
     </nav>
 
-    <div class="hidden items-center gap-3 xl:flex">
-      <a href={signInUrl} class="text-body text-neutral-700 hover:text-brand-700">Sign in</a>
+    <div class="hidden shrink-0 items-center gap-2 xl:flex">
+      <a
+        href={signInUrl}
+        class="rounded-control px-3 py-2 text-body text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950"
+        >Sign in</a
+      >
       <a
         href="/audit/"
         class="rounded-control bg-brand-600 px-4 py-2.5 text-body font-medium text-white hover:bg-brand-700"
@@ -84,10 +133,70 @@ function isCurrentSection(href: string): boolean {
 
     <MobileNav
       client:idle
-      links={[...links, { label: "Sign in", href: signInUrl }]}
+      nav={PUBLIC_NAV}
+      signInHref={signInUrl}
       ctaHref="/audit/"
       ctaLabel="Audit a domain"
       currentPath={currentPath}
     />
   </div>
 </header>
+
+<style>
+  .cp-nav-group > summary::-webkit-details-marker {
+    display: none;
+  }
+  .cp-nav-group[open] > summary {
+    background: var(--color-neutral-100);
+    color: var(--color-neutral-950);
+  }
+  .cp-nav-group[open] :global(.cp-nav-chevron) {
+    transform: rotate(180deg);
+  }
+  :global(.cp-nav-chevron) {
+    transition: transform var(--duration-quick) var(--ease-standard);
+  }
+  /* Current-section indicator: a 2px rule under the item, not colour alone (the link also carries
+     aria-current and, for groups, a screen-reader "(current section)" suffix). */
+  .cp-nav-item.is-current {
+    box-shadow: inset 0 -2px 0 var(--color-brand-600);
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+  }
+  .cp-nav-item:focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+</style>
+
+<script>
+  const groups = Array.from(
+    document.querySelectorAll<HTMLDetailsElement>("[data-site-header] [data-nav-group]"),
+  );
+
+  function closeAll(except?: HTMLDetailsElement) {
+    for (const group of groups) {
+      if (group !== except) group.open = false;
+    }
+  }
+
+  for (const group of groups) {
+    group.addEventListener("toggle", () => {
+      if (group.open) closeAll(group);
+    });
+    group.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && group.open) {
+        group.open = false;
+        group.querySelector("summary")?.focus();
+      }
+    });
+    group.addEventListener("focusout", (event) => {
+      const next = event.relatedTarget as Node | null;
+      if (next && !group.contains(next)) group.open = false;
+    });
+  }
+
+  document.addEventListener("click", (event) => {
+    const target = event.target as Node;
+    if (!groups.some((group) => group.contains(target))) closeAll();
+  });
+</script>

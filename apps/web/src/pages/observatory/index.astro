@@ -1,6 +1,8 @@
 ---
 export const prerender = false;
+import { formatDateUtc } from "../../lib/format-date";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import PageIntro from "../../components/PageIntro.astro";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../lib/env";
@@ -20,6 +22,7 @@ const publications = await listPublishedResearchPublications(db);
 ---
 
 <MarketingLayout
+  ogImage="/og/observatory.png"
   title="AI Crawler Policy Observatory | CrawlPact"
   description="Source-backed research on crawler registries and publicly declared AI crawler policy, with visible methodology, denominators, and limitations."
   canonicalPath="/observatory/"
@@ -29,8 +32,8 @@ const publications = await listPublishedResearchPublications(db);
   ]}
 >
   <AnalyticsBeacon client:load eventName="observatory_viewed" />
+  <PageIntro eyebrow="Policy Observatory" title="AI Crawler Policy Observatory" />
   <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">AI Crawler Policy Observatory</h1>
     <p class="mt-3 text-body text-neutral-700">
       CrawlPact's public, reproducible research and measurement layer for understanding how AI
       crawler-policy signals and crawler-registry information change over time. This is a different
@@ -93,7 +96,7 @@ const publications = await listPublishedResearchPublications(db);
             {publications.map((pub) => (
               <li>
                 <p class="text-supporting text-neutral-500">
-                  {pub.publishedAt && new Date(pub.publishedAt).toLocaleDateString()}
+                  {pub.publishedAt && formatDateUtc(pub.publishedAt)}
                   {pub.status === "corrected" && (
                     <span class="ml-2 text-amber-700">(corrected)</span>
                   )}

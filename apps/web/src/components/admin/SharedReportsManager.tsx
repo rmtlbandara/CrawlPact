@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { DataTable, StatusChip } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateUtc } from "../../lib/format-date";
 
 type ShareRow = {
   share: {
@@ -85,14 +86,13 @@ export function SharedReportsManager() {
     {
       key: "expires",
       header: "Expires",
-      render: (r) =>
-        r.share.expiresAt ? new Date(r.share.expiresAt).toLocaleDateString() : "Never",
+      render: (r) => (r.share.expiresAt ? formatDateUtc(r.share.expiresAt) : "Never"),
       hideBelow: "sm",
     },
     {
       key: "created",
       header: "Created",
-      render: (r) => new Date(r.share.createdAt).toLocaleDateString(),
+      render: (r) => formatDateUtc(r.share.createdAt),
       hideBelow: "lg",
     },
     {

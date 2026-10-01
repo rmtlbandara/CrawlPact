@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, DataTable, FormField, Input, Select, StatusChip, Textarea } from "@crawlpact/ui";
 import type { DataTableColumn } from "@crawlpact/ui";
 import { AdminActionDialog } from "./AdminActionDialog";
+import { formatDateUtc } from "../../lib/format-date";
 
 type CrawlerRow = {
   crawler: {
@@ -173,10 +174,7 @@ export function CrawlersManager({ operators }: { operators: OperatorOption[] }) 
     {
       key: "verified",
       header: "Last verified",
-      render: (r) =>
-        r.crawler.lastVerifiedAt
-          ? new Date(r.crawler.lastVerifiedAt).toLocaleDateString()
-          : "Never",
+      render: (r) => (r.crawler.lastVerifiedAt ? formatDateUtc(r.crawler.lastVerifiedAt) : "Never"),
       hideBelow: "lg",
     },
     {

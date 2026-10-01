@@ -13,30 +13,60 @@ function read(relativePath: string): string {
   return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf-8");
 }
 
-describe("RiskSection.astro", () => {
-  const content = read("./RiskSection.astro");
+describe("PolicySignalMap.astro (Phase 1 UI overhaul signature diagram)", () => {
+  const content = read("./PolicySignalMap.astro");
+  const template = content.split(/^---$/m).slice(2).join("---");
 
-  it("has exactly one H2 and three risk H3s", () => {
-    expect(content.match(/<h2/g)?.length).toBe(1);
-    expect(content.match(/<h3/g)?.length).toBe(1); // template literal, rendered once per risk at runtime
+  it("is static: no client island and no image request", () => {
+    expect(template).not.toMatch(/client:|<img|<script/);
   });
 
-  it("does not claim every website needs the same policy", () => {
-    expect(content).toContain("Not every website needs the same policy");
+  it("reads its example tokens from the real crawler collection, never a hand-typed list", () => {
+    expect(content).toContain('getCollection("crawlers")');
+  });
+
+  it("gives assistive technology a text equivalent and hides the visual duplicate", () => {
+    expect(template).toContain("<figcaption");
+    expect(template).toContain('aria-hidden="true"');
+  });
+
+  it("states the proof boundary instead of implying observed crawler behaviour", () => {
+    expect(template).toContain("Outside the audit:");
   });
 });
 
-describe("CrawlerPurposeSection.astro", () => {
-  const content = read("./CrawlerPurposeSection.astro");
+describe("ProofBoundarySection.astro", () => {
+  const content = read("./ProofBoundarySection.astro");
 
-  it("covers all four required crawler purposes", () => {
-    for (const purpose of ["Search", "Training", "User-triggered retrieval", "Agents"]) {
-      expect(content).toContain(purpose);
+  it("separates declared policy, observed response and actual behaviour (SRS §2.6)", () => {
+    for (const term of ["Declared policy", "Observed response", "Actual crawler behaviour"]) {
+      expect(content).toContain(term);
     }
+    expect(content).toContain("Outside the audit");
+  });
+});
+
+describe("TrustLedgerSection.astro", () => {
+  const content = read("./TrustLedgerSection.astro");
+  const template = content.split(/^---$/m).slice(2).join("---");
+
+  it("uses no invented social proof", () => {
+    expect(template).not.toMatch(
+      /trusted by|\d+\+? (customers|teams|companies)|★|aggregateRating|<blockquote/i,
+    );
   });
 
-  it("links to the crawler directory (canonical trailing-slash form)", () => {
-    expect(content).toContain('href="/crawlers/"');
+  it("links the six required trust destinations", () => {
+    for (const href of [
+      "/methodology/",
+      "/crawlers/",
+      "/status/",
+      "/security/",
+      "/about/",
+      "/methodology/#corrections",
+    ]) {
+      expect(content).toContain(`href: "${href}"`);
+    }
   });
 });
 
@@ -84,6 +114,14 @@ describe("SampleReportSection.astro", () => {
 
   it("clearly labels the preview as illustrative, not a real scan", () => {
     expect(content).toContain("not a real scan result");
+    expect(content).toContain("synthetic domain, not a real scan");
+  });
+
+  it("renders the matrix and score from the fixture, statically (no hand-written preview data)", () => {
+    const template = content.split(/^---$/m).slice(2).join("---");
+    expect(template).not.toMatch(/client:/);
+    expect(template).toContain("SAMPLE_REPORT.crawlerMatrix");
+    expect(template).not.toContain("<ReportPreview");
   });
 });
 
@@ -128,5 +166,38 @@ describe("lib/insights.ts ordering", async () => {
   it("formats calendar dates without a timezone shift", () => {
     expect(formatInsightDate("2026-09-30")).toBe("30 September 2026");
     expect(formatInsightDate("2026-01-01")).toBe("1 January 2026");
+  });
+});
+
+describe("homepage FAQ (SRS §9.17)", async () => {
+  const { HOMEPAGE_FAQ } = await import("../../lib/homepage-faq");
+  const titles = HOMEPAGE_FAQ.map((item) => item.title);
+
+  it("covers all ten SRS §9.17 questions", () => {
+    for (const pattern of [
+      /block AI crawlers/i,
+      /guarantee that crawlers obey/i,
+      /install anything/i,
+      /use AI\?/i,
+      /allow AI search but block AI training/i,
+      /What websites can CrawlPact audit/i,
+      /crawler purposes verified/i,
+      /crawler changes/i,
+      /legal advice/i,
+      /paid monitoring and notifications/i,
+    ]) {
+      expect(
+        titles.some((title) => pattern.test(title)),
+        String(pattern),
+      ).toBe(true);
+    }
+  });
+
+  it("feeds both the visible accordion and the FAQPage JSON-LD from one list", () => {
+    const page = readFileSync(
+      fileURLToPath(new URL("../../pages/index.astro", import.meta.url)),
+      "utf-8",
+    );
+    expect(page.match(/HOMEPAGE_FAQ\.map/g)?.length).toBe(2);
   });
 });

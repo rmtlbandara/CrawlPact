@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Checkbox, FormField, Input, Modal, Textarea } from "@crawlpact/ui";
 import type { ShareSummary } from "@crawlpact/core";
 import { toLogoDisplayUrl } from "../../lib/agency-logo";
+import { formatDateUtc } from "../../lib/format-date";
 
 type Props = {
   auditId: string;
@@ -188,7 +189,7 @@ export function ShareReportDialog({ auditId, agencyBrandingAllowed, publicOrigin
             </Button>
             <p className="text-supporting text-neutral-600">
               {share.expiresAt
-                ? `Expires ${new Date(share.expiresAt).toLocaleDateString()}.`
+                ? `Expires ${formatDateUtc(share.expiresAt)}.`
                 : "This link does not expire."}{" "}
               You can revoke it from the report's share history at any time.
             </p>

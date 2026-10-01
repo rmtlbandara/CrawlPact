@@ -30,6 +30,12 @@ const crawlers = defineCollection({
     officialSourceUrl: z.string().url(),
     lastVerified: z.string(),
     summary: z.string(),
+    /**
+     * Optional search snippet (the `<meta name="description">`), only for entries whose
+     * registry-governed `summary` exceeds Bing's 160-character guidance (RISK-045). The summary
+     * itself is registry content and is never shortened outside the registry process.
+     */
+    metaDescription: z.string().min(25).max(160).optional(),
   }),
 });
 

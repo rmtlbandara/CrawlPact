@@ -127,7 +127,7 @@ export function PricingPlans({
           >
             {plan.recommended && (
               <p className="mb-2 text-metadata font-medium uppercase tracking-wide text-brand-700">
-                Most Popular
+                Recommended
               </p>
             )}
             <h2 className="text-card-heading text-neutral-950">{plan.name}</h2>
@@ -221,7 +221,7 @@ export function PricingPlans({
                       >
                         {plan.recommended && (
                           <span className="block text-metadata font-medium uppercase tracking-wide text-brand-700">
-                            Most Popular
+                            Recommended
                           </span>
                         )}
                         <span className="block">{plan.name}</span>

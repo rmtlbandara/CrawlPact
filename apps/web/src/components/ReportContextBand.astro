@@ -1,0 +1,25 @@
+---
+/**
+ * Context band above a rendered report (sample, live audit result, shared link) — Phase 1 UI
+ * overhaul, 2026-10-01. Says what kind of report the reader is looking at before the report
+ * itself, with the one relevant action. The report's own H1 lives inside AuditReportView, so this
+ * band uses a paragraph title, never a heading, to keep exactly one H1 per page.
+ */
+export type Props = { eyebrow: string; title: string; tone?: "neutral" | "warning" };
+const { eyebrow, title, tone = "neutral" } = Astro.props;
+---
+
+<section class="cp-grid-bg no-print border-b border-paper-line">
+  <div
+    class="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-4 px-4 py-6 sm:px-6"
+  >
+    <div class="min-w-0">
+      <p class:list={["cp-eyebrow", tone === "warning" && "text-warning"]}>{eyebrow}</p>
+      <p class="mt-1 text-body text-neutral-800">{title}</p>
+      <slot name="note" />
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <slot name="actions" />
+    </div>
+  </div>
+</section>

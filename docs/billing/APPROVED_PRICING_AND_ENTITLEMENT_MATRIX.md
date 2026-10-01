@@ -35,7 +35,10 @@ yearly amount):
 | Agency | ≈ $32.42/month |
 
 - Billing toggle label: `Monthly | Yearly — Save up to 18%`.
-- **Pro is marked "Most Popular." Agency is never marked "Most Popular."**
+- **Pro is marked "Recommended." Agency is never marked "Recommended."** (Was "Most Popular" until
+  2026-10-01. Renamed in the Phase 1 UI overhaul because popularity is an empirical claim with no
+  supporting data — production had 0 external paying customers — and SRS §9.16/§9.21 ask for the
+  _recommended_ plan without unsupported superlatives. Placement and styling are unchanged.)
 - Currency/tax copy: _"All prices are in USD. Applicable taxes may be calculated during Paddle
   checkout."_ No local-currency overrides, no country-specific price overrides, no public
   country/jurisdiction reference anywhere near pricing.

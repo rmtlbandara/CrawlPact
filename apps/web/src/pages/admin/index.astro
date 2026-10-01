@@ -1,5 +1,6 @@
 ---
 export const prerender = false;
+import { formatDateUtc } from "../../lib/format-date";
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import AdminPageHeader from "../../components/admin/AdminPageHeader.astro";
 import { MetricCard, StatusChip } from "@crawlpact/ui";
@@ -36,7 +37,7 @@ function formatUsd(cents: number): string {
   <AdminPageHeader
     title="Global dashboard"
     description="Platform-wide operational and revenue overview."
-    metadata={`Flow metrics for ${DATE_RANGE_LABELS[range.preset]} (${new Date(range.from).toLocaleDateString()} – ${new Date(range.to).toLocaleDateString()}). Snapshot metrics reflect current state regardless of range.`}
+    metadata={`Flow metrics for ${DATE_RANGE_LABELS[range.preset]} (${formatDateUtc(range.from)} – ${formatDateUtc(range.to)}). Snapshot metrics reflect current state regardless of range.`}
   />
 
   <div class="mt-6 flex flex-wrap items-center gap-2">

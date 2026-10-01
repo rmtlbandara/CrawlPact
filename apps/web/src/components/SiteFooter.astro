@@ -2,6 +2,10 @@
 import BrandMark from "./BrandMark.astro";
 import { BRAND } from "../config/brand";
 
+// SRS §9.19 footer. Grouped so the footer is a real site map (every public section, including
+// the ones the five-entry header nests one level deep), not an SEO link block. Trust links
+// (About, Contact, Privacy, Terms, Acceptable use, Security, Status) are required on every public
+// page — guarded by site-footer-trust-links.test.ts and scripts/trust-validate.mjs.
 const year = new Date().getFullYear();
 
 const columns = [
@@ -9,9 +13,10 @@ const columns = [
     title: "Product",
     links: [
       { label: "Domain audit", href: "/audit/" },
+      { label: "Sample report", href: "/sample-report/" },
       { label: "Pricing", href: "/pricing/" },
-      { label: "Crawler directory", href: "/crawlers/" },
       { label: "Free tools", href: "/tools/" },
+      { label: "Policy Health Score", href: "/scoring/" },
       { label: "Changelog", href: "/changelog/" },
     ],
   },
@@ -28,11 +33,12 @@ const columns = [
   {
     title: "Resources",
     links: [
+      { label: "Crawler directory", href: "/crawlers/" },
       { label: "Guides", href: "/guides/" },
       { label: "Insights", href: "/insights/" },
       { label: "Observatory", href: "/observatory/" },
+      { label: "Research", href: "/research/" },
       { label: "Methodology", href: "/methodology/" },
-      { label: "Scoring methodology", href: "/scoring/" },
       { label: "Scanner information", href: "/scanner/" },
     ],
   },
@@ -41,47 +47,70 @@ const columns = [
     links: [
       { label: "About CrawlPact", href: "/about/" },
       { label: "Contact", href: "/contact/" },
+      { label: "Security", href: "/security/" },
+      { label: "Status", href: "/status/" },
+      { label: "Limitations", href: "/limitations/" },
       { label: "Privacy policy", href: "/privacy/" },
       { label: "Terms of service", href: "/terms/" },
       { label: "Acceptable use", href: "/acceptable-use/" },
-      { label: "Security", href: "/security/" },
-      { label: "Limitations", href: "/limitations/" },
-      { label: "Status", href: "/status/" },
     ],
   },
 ];
 ---
 
-<footer class="no-print border-t border-neutral-200 bg-white">
-  <div
-    class="mx-auto grid max-w-[1240px] gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.1fr_1fr_1fr_1fr_1fr]"
-  >
-    <div>
-      <div class="flex items-center gap-2">
-        <BrandMark class="size-7" />
-        <p class="text-h3 font-semibold text-neutral-950">{BRAND.productName}</p>
+<footer class="no-print bg-brand-900 text-neutral-300">
+  <div class="mx-auto max-w-site px-4 pt-14 pb-10 sm:px-6">
+    <div class="grid gap-10 lg:grid-cols-2 2xl:grid-cols-[1.3fr_1fr_1fr_1fr_1fr]">
+      <div class="lg:col-span-2 2xl:col-span-1">
+        <a href="/" class="inline-flex items-center gap-2 rounded-control text-white">
+          <span class="flex size-9 items-center justify-center rounded-control bg-white">
+            <BrandMark class="size-7" />
+          </span>
+          <span class="text-h3 font-semibold tracking-tight">{BRAND.productName}</span>
+        </a>
+        <p class="mt-3 max-w-sm text-supporting text-neutral-300">
+          {BRAND.publicCategory}. Audit and monitor your website's declared AI crawler policy —
+          vendor neutral, evidence based, no AI model required.
+        </p>
+        <p class="mt-4 max-w-sm border-l-2 border-brand-500 pl-3 text-metadata text-neutral-300">
+          {BRAND.approvedBoundaryStatement}
+        </p>
       </div>
-      <p class="mt-2 max-w-xs text-supporting text-neutral-600">
-        {BRAND.publicCategory}. Audit and monitor your website's declared AI crawler policy — vendor
-        neutral, evidence based, no AI model required.
-      </p>
-      <p class="mt-4 text-metadata text-neutral-500">© {year} {BRAND.productName}</p>
+      <div class="grid grid-cols-2 gap-8 lg:col-span-2 lg:grid-cols-4 2xl:contents">
+        {
+          columns.map((column) => (
+            <div>
+              <h2 class="text-metadata font-semibold tracking-wide text-white uppercase">
+                {column.title}
+              </h2>
+              <ul class="mt-3 flex flex-col gap-1">
+                {column.links.map((link) => (
+                  <li>
+                    <a
+                      href={link.href}
+                      class="inline-block py-1 text-supporting text-neutral-300 hover:text-white hover:underline hover:underline-offset-2"
+                    >
+                      {link.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </div>
     </div>
-    {
-      columns.map((column) => (
-        <div>
-          <p class="text-supporting font-medium text-neutral-500">{column.title}</p>
-          <ul class="mt-3 flex flex-col gap-2">
-            {column.links.map((link) => (
-              <li>
-                <a href={link.href} class="text-body text-neutral-700 hover:text-brand-700">
-                  {link.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))
-    }
+    <div
+      class="mt-12 flex flex-col gap-2 border-t border-white/15 pt-6 text-metadata text-neutral-300 md:flex-row md:items-center md:justify-between"
+    >
+      <p>© {year} {BRAND.productName}. Not legal advice. No crawler behaviour is guaranteed.</p>
+      <p>
+        <a href="/status/" class="hover:text-white hover:underline">System status</a>
+        <span aria-hidden="true" class="px-1.5">·</span>
+        <a href="/methodology/#corrections" class="hover:text-white hover:underline"
+          >Report a correction</a
+        >
+      </p>
+    </div>
   </div>
 </footer>

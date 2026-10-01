@@ -5,6 +5,9 @@ export const prerender = true;
 import { getCollection, render } from "astro:content";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
 import InsightsAnalytics from "../../components/InsightsAnalytics.astro";
+import ArticleShell from "../../components/editorial/ArticleShell.astro";
+import FactSheet from "../../components/editorial/FactSheet.astro";
+import Toc from "../../components/editorial/Toc.astro";
 import { editorialDocumentTitle } from "../../lib/seo-title";
 import {
   formatInsightDate,
@@ -79,29 +82,50 @@ const showToc = tocHeadings.length >= 4;
     { name: data.title, url: canonicalPath },
   ]}
 >
-  <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <p class="text-metadata font-medium uppercase tracking-wide text-neutral-500">
-      {INSIGHT_CATEGORY_LABEL[data.category]}
-    </p>
-    <h1 class="mt-1 text-h1 text-neutral-950">{data.title}</h1>
-    <p class="mt-3 text-supporting text-neutral-500">
-      By CrawlPact · Published <time datetime={data.publishedDate}
-        >{formatInsightDate(data.publishedDate)}</time
+  <ArticleShell
+    eyebrow={`Insight · ${INSIGHT_CATEGORY_LABEL[data.category]}`}
+    title={data.title}
+    lede={data.description}
+  >
+    <Fragment slot="meta">
+      <span>By CrawlPact</span>
+      <span aria-hidden="true">·</span>
+      <span
+        >Published <time datetime={data.publishedDate}>{formatInsightDate(data.publishedDate)}</time
+        ></span
       >
       {
         data.updatedDate && (
           <>
-            {" "}
-            · Updated <time datetime={data.updatedDate}>{formatInsightDate(data.updatedDate)}</time>
+            <span aria-hidden="true">·</span>
+            <span>
+              Updated <time datetime={data.updatedDate}>{formatInsightDate(data.updatedDate)}</time>
+            </span>
           </>
         )
       }
-      {" "}· Sources verified <time datetime={data.sourceVerifiedDate}
-        >{formatInsightDate(data.sourceVerifiedDate)}</time
-      >
-    </p>
+    </Fragment>
 
-    <figure class="mt-6">
+    <Fragment slot="aside">
+      <FactSheet
+        heading="About this Insight"
+        facts={[
+          { label: "Category", value: INSIGHT_CATEGORY_LABEL[data.category] },
+          { label: "Sources", value: `${data.sources.length} cited` },
+          { label: "Verified", value: formatInsightDate(data.sourceVerifiedDate) },
+        ]}
+      >
+        <p class="border-t border-neutral-200 px-4 py-3 text-supporting text-neutral-600">
+          Sources verified{" "}
+          <time datetime={data.sourceVerifiedDate}
+            >{formatInsightDate(data.sourceVerifiedDate)}</time
+          >. Vendor features change — check the dated sources below.
+        </p>
+      </FactSheet>
+      {showToc && <Toc headings={tocHeadings} />}
+    </Fragment>
+
+    <figure>
       <img
         src={images.wide}
         srcset={`${images.wideSmall} 640w, ${images.wide} 1200w`}
@@ -111,33 +135,11 @@ const showToc = tocHeadings.length >= 4;
         alt={data.image.alt}
         decoding="async"
         fetchpriority="high"
-        class="aspect-video h-auto w-full rounded-card border border-neutral-200 bg-neutral-950"
+        class="aspect-video h-auto w-full rounded-card border border-neutral-200 bg-neutral-100"
       />
     </figure>
 
-    {
-      showToc && (
-        <nav
-          aria-label="Table of contents"
-          class="mt-6 rounded-card border border-neutral-200 bg-neutral-50 p-4"
-        >
-          <p class="text-metadata font-medium uppercase tracking-wide text-neutral-500">
-            On this page
-          </p>
-          <ul class="mt-2 flex flex-col gap-1.5">
-            {tocHeadings.map((heading) => (
-              <li>
-                <a href={`#${heading.slug}`} class="text-supporting text-brand-700 hover:underline">
-                  {heading.text}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )
-    }
-
-    <div class="insight-body mt-8 wrap-break-word text-body-lg text-neutral-800">
+    <div class="cp-prose mt-8">
       <Content />
     </div>
 
@@ -218,114 +220,6 @@ const showToc = tocHeadings.length >= 4;
         class="text-brand-700 underline underline-offset-2">corrections process</a
       >.
     </p>
-  </article>
+  </ArticleShell>
   <InsightsAnalytics viewEvent="insight_viewed" insightId={insight.id} category={data.category} />
 </MarketingLayout>
-
-<style>
-  /* Long-form reading styles, scoped to Insights bodies. The site ships no typography plugin, so
-     the `prose` classes other Markdown templates carry are inert (a pre-existing, sitewide gap
-     recorded in docs/status/KNOWN_RISKS.md); Insights articles are long enough, and use enough
-     tables, that they need real structure. Every value comes from the design tokens. */
-  .insight-body > :global(* + *) {
-    margin-top: 1rem;
-  }
-  .insight-body :global(h2) {
-    margin-top: 2.5rem;
-    font-size: var(--text-h2);
-    line-height: var(--text-h2--line-height);
-    font-weight: var(--text-h2--font-weight);
-    color: var(--color-neutral-950);
-    scroll-margin-top: 1.5rem;
-  }
-  .insight-body :global(h3) {
-    margin-top: 1.75rem;
-    font-size: var(--text-h3);
-    line-height: var(--text-h3--line-height);
-    font-weight: var(--text-h3--font-weight);
-    color: var(--color-neutral-950);
-    scroll-margin-top: 1.5rem;
-  }
-  .insight-body :global(h2 + *),
-  .insight-body :global(h3 + *) {
-    margin-top: 0.75rem;
-  }
-  .insight-body :global(ul) {
-    list-style: disc;
-    padding-left: 1.4rem;
-  }
-  .insight-body :global(ol) {
-    list-style: decimal;
-    padding-left: 1.6rem;
-  }
-  .insight-body :global(li + li) {
-    margin-top: 0.4rem;
-  }
-  .insight-body :global(li)::marker {
-    color: var(--color-neutral-500);
-  }
-  .insight-body :global(a) {
-    color: var(--color-brand-700);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-  .insight-body :global(a:hover) {
-    color: var(--color-brand-600);
-  }
-  .insight-body :global(strong) {
-    font-weight: 600;
-    color: var(--color-neutral-950);
-  }
-  .insight-body :global(code) {
-    font-family: var(--font-mono);
-    font-size: 0.9em;
-    background: var(--color-neutral-100);
-    border-radius: var(--radius-chip);
-    padding: 0.1em 0.35em;
-  }
-  .insight-body :global(blockquote) {
-    border-left: 4px solid var(--color-brand-600);
-    background: var(--color-neutral-100);
-    border-radius: 0 var(--radius-card) var(--radius-card) 0;
-    padding: 1rem 1.25rem;
-    font-size: var(--text-body);
-    line-height: var(--text-body--line-height);
-  }
-  /* Comparison tables are wrapped in the Markdown source as
-     `<div class="table-scroll" role="region" aria-label="…" tabindex="0">` (a focusable, labelled
-     scroll region — axe "scrollable-region-focusable"), so a wide table scrolls inside the reading
-     column instead of the page at 320px while keeping real table semantics. */
-  .insight-body :global(.table-scroll) {
-    max-width: 100%;
-    overflow-x: auto;
-    border: 1px solid var(--color-neutral-200);
-    border-radius: var(--radius-card);
-    background: white;
-  }
-  .insight-body :global(.table-scroll:focus-visible) {
-    outline: 2px solid var(--color-brand-600);
-    outline-offset: 2px;
-  }
-  .insight-body :global(table) {
-    width: 100%;
-    min-width: 36rem;
-    border-collapse: collapse;
-    font-size: var(--text-supporting);
-    line-height: var(--text-supporting--line-height);
-  }
-  .insight-body :global(th),
-  .insight-body :global(td) {
-    text-align: left;
-    vertical-align: top;
-    padding: 0.6rem 0.8rem;
-    border-bottom: 1px solid var(--color-neutral-200);
-  }
-  .insight-body :global(th) {
-    background: var(--color-neutral-50);
-    font-weight: 600;
-    color: var(--color-neutral-950);
-  }
-  .insight-body :global(tr:last-child td) {
-    border-bottom: 0;
-  }
-</style>

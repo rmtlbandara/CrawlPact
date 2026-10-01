@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { normalizeTarget } from "@crawlpact/core";
 import { Button, Input } from "@crawlpact/ui";
@@ -32,6 +32,18 @@ export function AuditForm({
   const [state, setState] = useState<SubmitState>({ status: "idle" });
   const inputId = useId();
   const errorId = `${idPrefix}-error`;
+  const statusId = `${idPrefix}-status`;
+  // SRS §10.32: explain what is happening without a false step or percentage — the API is one
+  // request, so the copy is time-based only. After 8s, the SRS's own slow-response wording.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (state.status !== "submitting") {
+      setSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlow(true), 8_000);
+    return () => window.clearTimeout(timer);
+  }, [state.status]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -117,6 +129,13 @@ export function AuditForm({
         {state.status === "error" && (
           <p id={errorId} role="alert" className="mt-1.5 text-supporting text-error">
             {state.message}
+          </p>
+        )}
+        {state.status === "submitting" && (
+          <p id={statusId} role="status" className="mt-1.5 text-supporting text-neutral-600">
+            {slow
+              ? "The website is responding more slowly than usual. Still retrieving its public policy resources…"
+              : "Retrieving public policy resources and evaluating them — this usually takes a few seconds."}
           </p>
         )}
         {state.status === "disabled" && (

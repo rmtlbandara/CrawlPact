@@ -6,6 +6,7 @@ purpose: "user_triggered"
 lifecycleStatus: "active"
 officialSourceUrl: "https://developer.amazon.com/amazonbot"
 lastVerified: "2026-09-08"
+metaDescription: "Amzn-User fetches pages for Amazon users and apps, such as Alexa answers. Not used for model training; Amazon says it may not follow all robots.txt rules."
 summary: "Fetches a page on behalf of an end user or Amazon application, such as responding to an Alexa query that needs up-to-date information; not used for generative AI model training; Amazon's own documentation states it may not follow all robots.txt directives."
 ---
 

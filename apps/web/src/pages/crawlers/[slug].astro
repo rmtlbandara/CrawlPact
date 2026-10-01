@@ -3,7 +3,12 @@ export const prerender = true;
 import { getCollection, render } from "astro:content";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
-import { CRAWLER_PURPOSE_LABELS } from "@crawlpact/registry";
+import { CRAWLER_PURPOSE_DESCRIPTIONS, CRAWLER_PURPOSE_LABELS } from "@crawlpact/registry";
+import { formatInsightDate as formatDate } from "../../lib/insights";
+import ArticleShell from "../../components/editorial/ArticleShell.astro";
+import FactSheet from "../../components/editorial/FactSheet.astro";
+import RelatedLinks from "../../components/editorial/RelatedLinks.astro";
+import AuditCta from "../../components/editorial/AuditCta.astro";
 
 export async function getStaticPaths() {
   const crawlers = await getCollection("crawlers");
@@ -14,14 +19,34 @@ const { crawler } = Astro.props;
 const { Content } = await render(crawler);
 
 const allCrawlers = await getCollection("crawlers");
-const relatedCrawlers = allCrawlers
+// Same operator first (the most useful comparison: e.g. GPTBot vs OAI-SearchBot vs ChatGPT-User),
+// then same purpose from other operators — real collection data, never keyword guesses.
+const sameOperator = allCrawlers.filter(
+  (other) => other.id !== crawler.id && other.data.operator === crawler.data.operator,
+);
+const samePurpose = allCrawlers
   .filter(
     (other) =>
       other.id !== crawler.id &&
-      (other.data.operator === crawler.data.operator ||
-        other.data.purpose === crawler.data.purpose),
+      other.data.operator !== crawler.data.operator &&
+      other.data.purpose === crawler.data.purpose,
   )
-  .slice(0, 3);
+  .slice(0, 4);
+
+const LIFECYCLE_LABEL: Record<string, string> = {
+  active: "Active",
+  deprecated: "Deprecated",
+  replaced: "Replaced",
+  unverified: "Unverified",
+  retired: "Retired",
+};
+const sourceHost = (() => {
+  try {
+    return new URL(crawler.data.officialSourceUrl).hostname;
+  } catch {
+    return null;
+  }
+})();
 
 const allGuides = await getCollection("guides");
 const relatedGuides = allGuides.filter((guide) =>
@@ -32,7 +57,7 @@ const relatedGuides = allGuides.filter((guide) =>
 <MarketingLayout
   title={`${crawler.data.name} (${crawler.data.operator}) | CrawlPact Crawler Directory`}
   headline={`${crawler.data.name} (${crawler.data.operator})`}
-  description={crawler.data.summary}
+  description={crawler.data.metaDescription ?? crawler.data.summary}
   canonicalPath={`/crawlers/${crawler.id}/`}
   ogImage="/og/crawlers.png"
   ogType="article"
@@ -42,134 +67,111 @@ const relatedGuides = allGuides.filter((guide) =>
     { name: crawler.data.name, url: `/crawlers/${crawler.id}/` },
   ]}
 >
-  <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <p class="text-metadata font-medium uppercase tracking-wide text-neutral-500">
-      {crawler.data.operator}
-    </p>
-    <h1 class="mt-1 text-h1 text-neutral-950">{crawler.data.name}</h1>
-    <dl
-      class="mt-4 grid grid-cols-2 gap-4 rounded-card border border-neutral-200 bg-neutral-50 p-4 text-supporting sm:grid-cols-4"
-    >
-      <div>
-        <dt class="text-neutral-500">User-agent token</dt>
-        <dd class="font-mono text-neutral-900">{crawler.data.userAgentToken}</dd>
-      </div>
-      <div>
-        <dt class="text-neutral-500">Purpose</dt>
-        <dd class="text-neutral-900">{CRAWLER_PURPOSE_LABELS[crawler.data.purpose]}</dd>
-      </div>
-      <div>
-        <dt class="text-neutral-500">Status</dt>
-        <dd class="text-neutral-900">{crawler.data.lifecycleStatus}</dd>
-      </div>
-      <div>
-        <dt class="text-neutral-500">Last verified</dt>
-        <dd class="text-neutral-900">{crawler.data.lastVerified}</dd>
-      </div>
-    </dl>
+  <ArticleShell
+    eyebrow={`${crawler.data.operator} · ${CRAWLER_PURPOSE_LABELS[crawler.data.purpose]} crawler`}
+    title={crawler.data.name}
+    lede={crawler.data.summary}
+  >
+    <Fragment slot="meta">
+      <span>
+        Verified <time datetime={crawler.data.lastVerified}
+          >{formatDate(crawler.data.lastVerified)}</time
+        > against the operator's documentation
+      </span>
+    </Fragment>
 
-    <div class="prose prose-neutral mt-8 max-w-none wrap-break-word text-body text-neutral-800">
-      <Content />
-    </div>
-
-    <h2 class="mt-8 text-h3 text-neutral-950">Example robots.txt configuration</h2>
-    <p class="mt-2 text-body text-neutral-700">
-      To disallow {crawler.data.name} specifically, without affecting any other crawler:
-    </p>
-    <pre
-      class="mt-3 overflow-x-auto rounded-card bg-neutral-950 p-4 text-supporting text-neutral-50"><code>User-agent: {crawler.data.userAgentToken}
-Disallow: /</code></pre>
-    <p class="mt-3 text-body text-neutral-700">
-      If no dedicated <code>User-agent: {crawler.data.userAgentToken}</code> group exists in a domain's{
-        " "
-      }
-      <code>robots.txt</code>, this crawler falls back to whatever the wildcard{" "}
-      <code>User-agent: *</code> group says (RFC 9309) — see{" "}
-      <a
-        href="/guides/robots-txt-syntax-basics/"
-        class="text-brand-700 underline underline-offset-2">robots.txt syntax basics</a
-      > for how group selection works.
-    </p>
-
-    <a
-      href={crawler.data.officialSourceUrl}
-      class="mt-6 block wrap-break-word text-body text-brand-700 underline underline-offset-2"
-      rel="noopener"
-    >
-      Official source: {crawler.data.officialSourceUrl}
-    </a>
-    <p class="mt-2 text-supporting text-neutral-500">
-      Verified against the source above as of {crawler.data.lastVerified} — see{" "}
-      <a
-        href="/methodology/#registry-verification"
-        class="text-brand-700 underline underline-offset-2"
-        >how CrawlPact verifies crawler information</a
-      >.
-    </p>
-
-    {
-      relatedGuides.length > 0 && (
-        <div class="mt-12 border-t border-neutral-200 pt-8">
-          <h2 class="text-h3 text-neutral-950">Related guides</h2>
-          <ul class="mt-4 flex flex-col gap-3">
-            {relatedGuides.map((guide) => (
-              <li>
-                <a
-                  href={`/guides/${guide.id}/`}
-                  class="block rounded-card border border-neutral-200 bg-white p-4 hover:border-brand-300"
-                >
-                  <p class="text-card-heading text-neutral-950">{guide.data.title}</p>
-                  <p class="mt-1 text-supporting text-neutral-600">{guide.data.description}</p>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )
-    }
-
-    {
-      relatedCrawlers.length > 0 && (
-        <div class="mt-12 border-t border-neutral-200 pt-8">
-          <h2 class="text-h3 text-neutral-950">Related crawlers</h2>
-          <ul class="mt-4 flex flex-col gap-3">
-            {relatedCrawlers.map((related) => (
-              <li>
-                <a
-                  href={`/crawlers/${related.id}/`}
-                  class="block rounded-card border border-neutral-200 bg-white p-4 hover:border-brand-300"
-                >
-                  <p class="text-metadata font-medium uppercase tracking-wide text-neutral-500">
-                    {related.data.operator}
-                  </p>
-                  <p class="mt-1 text-card-heading text-neutral-950">{related.data.name}</p>
-                  <p class="mt-1 text-supporting text-neutral-600">
-                    {CRAWLER_PURPOSE_LABELS[related.data.purpose]}
-                  </p>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )
-    }
-
-    <div class="mt-8 rounded-card border border-neutral-200 bg-neutral-50 p-6 text-center">
-      <p class="text-card-heading text-neutral-950">See how this applies to your own site</p>
-      <p class="mt-1.5 text-supporting text-neutral-600">
-        Run a free audit to check your declared AI crawler policy against your own domain, or use
-        the <a href="/tools/ai-crawler-checker/" class="text-brand-700 underline underline-offset-2"
-          >AI crawler checker</a
-        > to check this one crawler specifically.
-      </p>
-      <a
-        href="/audit/"
-        class="mt-4 inline-block rounded-control bg-brand-600 px-5 py-2.5 text-body font-medium text-white hover:bg-brand-700"
+    <Fragment slot="aside">
+      <FactSheet
+        heading="Registry record"
+        facts={[
+          { label: "User-agent token", value: crawler.data.userAgentToken, mono: true },
+          { label: "Operator", value: crawler.data.operator },
+          { label: "Purpose", value: CRAWLER_PURPOSE_LABELS[crawler.data.purpose] },
+          {
+            label: "Status",
+            value: LIFECYCLE_LABEL[crawler.data.lifecycleStatus] ?? crawler.data.lifecycleStatus,
+          },
+          { label: "Last verified", value: formatDate(crawler.data.lastVerified) },
+          { label: "Source", value: sourceHost, mono: true },
+        ]}
       >
-        Audit a domain
+        <p class="border-t border-neutral-200 px-4 py-3 text-supporting text-neutral-600">
+          {CRAWLER_PURPOSE_DESCRIPTIONS[crawler.data.purpose]}
+        </p>
+      </FactSheet>
+      <a
+        href="/tools/ai-crawler-checker/"
+        class="rounded-card border border-neutral-200 bg-white px-4 py-3 text-supporting font-medium text-brand-700 hover:border-brand-300"
+      >
+        Check {crawler.data.name} on your domain &rarr;
       </a>
+    </Fragment>
+
+    <div class="cp-prose">
+      <Content />
+
+      <h2 id="example-robots-txt">Example robots.txt configuration</h2>
+      <p>To disallow {crawler.data.name} specifically, without affecting any other crawler:</p>
+      <pre
+        tabindex="0"
+        aria-label={`robots.txt rule for ${crawler.data.name}`}><code>User-agent: {crawler.data.userAgentToken}
+Disallow: /</code></pre>
+      <p>
+        If no dedicated <code>User-agent: {crawler.data.userAgentToken}</code> group exists in a domain's
+        <code>robots.txt</code>, this crawler falls back to whatever the wildcard{" "}
+        <code>User-agent: *</code> group says (RFC 9309) — see{" "}
+        <a href="/guides/robots-txt-syntax-basics/">robots.txt syntax basics</a> for how group selection
+        works. A robots.txt rule is a published instruction; it does not technically prevent access.
+      </p>
+
+      <h2 id="source">Official source</h2>
+      <p>
+        <a href={crawler.data.officialSourceUrl} rel="noopener">{crawler.data.officialSourceUrl}</a>
+      </p>
+      <p>
+        Verified against the source above as of {formatDate(crawler.data.lastVerified)} — see{" "}
+        <a href="/methodology/#registry-verification">how CrawlPact verifies crawler information</a
+        >.
+      </p>
     </div>
-  </article>
+
+    <RelatedLinks
+      heading="Related guides"
+      items={relatedGuides.map((guide) => ({
+        href: `/guides/${guide.id}/`,
+        title: guide.data.title,
+        description: guide.data.description,
+      }))}
+    />
+
+    <RelatedLinks
+      heading={`Other ${crawler.data.operator} crawlers`}
+      columns={2}
+      items={sameOperator.map((related) => ({
+        href: `/crawlers/${related.id}/`,
+        kicker: CRAWLER_PURPOSE_LABELS[related.data.purpose],
+        title: related.data.name,
+        description: related.data.summary,
+      }))}
+    />
+
+    <RelatedLinks
+      heading={`Other ${CRAWLER_PURPOSE_LABELS[crawler.data.purpose].toLowerCase()} crawlers`}
+      columns={2}
+      items={samePurpose.map((related) => ({
+        href: `/crawlers/${related.id}/`,
+        kicker: related.data.operator,
+        title: related.data.name,
+      }))}
+    />
+
+    <AuditCta>
+      Run a free audit to check your declared AI crawler policy against your own domain, or use the <a
+        href="/tools/ai-crawler-checker/"
+        class="text-brand-700 underline underline-offset-2">AI crawler checker</a
+      > to check this one crawler specifically.
+    </AuditCta>
+  </ArticleShell>
   <AnalyticsBeacon
     client:load
     eventName="crawler_reference_page_opened"

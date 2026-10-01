@@ -1,70 +1,166 @@
 ---
+/**
+ * Customer application shell (SRS §10.15) — rebuilt 2026-10-01 from a horizontal seven-link bar
+ * into the SRS desktop shell: a left sidebar from `xl` (1024px in this project's remapped
+ * breakpoint scale) with product identity, grouped primary navigation and help links, plus a top
+ * bar carrying notification access, pilot feedback, the signed-in name and Sign out. Below `xl`
+ * the sidebar is replaced (never squeezed) by a compact top bar and a left drawer
+ * (`AppMobileNav.tsx`) built from the same `APP_NAV` config.
+ *
+ * Deliberately lighter than the dark Super Admin sidebar: same system, different job.
+ */
+import { Bell, BookOpen, CircleHelp, Activity } from "lucide-react";
 import { SignOutButton } from "../auth/SignOutButton";
 import { NotificationBadge } from "./NotificationBadge";
 import { AppMobileNav } from "./AppMobileNav";
 import { PilotFeedbackLink } from "./PilotFeedbackLink";
 import BrandMark from "../BrandMark.astro";
+import { APP_NAV, isAppNavItemActive } from "../../config/app-nav";
+import { toPublicUrl } from "../../lib/origin";
 
-export type Props = { displayName: string };
-const { displayName } = Astro.props;
-
-const links = [
-  { label: "Overview", href: "/app" },
-  { label: "Workspace", href: "/app/workspace" },
-  { label: "Domains", href: "/app/domains" },
-  { label: "Groups", href: "/app/groups" },
-  { label: "Notifications", href: "/app/notifications" },
-  { label: "Billing", href: "/app/billing" },
-  { label: "Account", href: "/app/account" },
-];
-
+export type Props = { displayName: string; title: string };
+const { displayName, title } = Astro.props;
 const currentPath = Astro.url.pathname;
-function isActive(href: string): boolean {
-  return href === "/app" ? currentPath === "/app" : currentPath.startsWith(href);
-}
+
+// Help destinations are public-site pages: always absolute public-origin URLs (ADR-0010), since
+// this shell is served from the app host.
+const helpLinks = [
+  { label: "Methodology", href: toPublicUrl("/methodology/"), icon: BookOpen },
+  { label: "Limitations", href: toPublicUrl("/limitations/"), icon: CircleHelp },
+  { label: "Service status", href: toPublicUrl("/status/"), icon: Activity },
+];
+const initial = displayName.trim().charAt(0).toUpperCase() || "?";
+const notificationsActive = currentPath.startsWith("/app/notifications");
 ---
 
-<header class="border-b border-neutral-200 bg-white">
-  <div class="mx-auto flex max-w-[1100px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-    <div class="flex items-center gap-1">
-      <a href="/" class="mr-4 flex items-center gap-2 text-body font-semibold text-neutral-950">
+<div class="min-h-screen bg-neutral-50 xl:grid xl:grid-cols-[15.5rem_minmax(0,1fr)]">
+  <aside
+    class="no-print hidden border-r border-neutral-200 bg-white xl:sticky xl:top-0 xl:flex xl:h-screen xl:flex-col"
+    aria-label="Dashboard"
+  >
+    <div class="flex h-16 items-center gap-2 border-b border-neutral-200 px-5">
+      <a
+        href="/app"
+        class="flex items-center gap-2 rounded-control text-body font-semibold text-neutral-950"
+      >
         <BrandMark class="size-7" />
         CrawlPact
       </a>
+    </div>
+    <nav aria-label="Dashboard navigation" class="flex-1 overflow-y-auto px-3 py-5">
       {
-        /* This project remaps Tailwind's breakpoint scale (packages/ui/src/tokens/tokens.css
-          — md:640px, lg:768px, xl:1024px). Below `xl`, AppMobileNav takes over — confirmed
-          via a real Playwright test that this link list has no room at 360/768px
-          (516px of horizontal overflow) since it was previously always rendered. See
-          docs/status/KNOWN_RISKS.md and apps/web/tests/e2e/responsive-smoke.spec.ts. */
+        APP_NAV.map((group) => (
+          <div class="mb-6 last:mb-0">
+            <p class="px-2.5 text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+              {group.heading}
+            </p>
+            <ul class="mt-1.5 flex flex-col gap-0.5">
+              {group.items.map((item) => {
+                const active = isAppNavItemActive(item, currentPath);
+                return (
+                  <li>
+                    <a
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      class:list={[
+                        "relative flex items-center justify-between gap-2 rounded-control px-2.5 py-2 text-body",
+                        active
+                          ? "bg-brand-50 font-medium text-brand-800 before:absolute before:top-1.5 before:bottom-1.5 before:-left-3 before:w-[3px] before:rounded-r before:bg-brand-600"
+                          : "text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950",
+                      ]}
+                    >
+                      {item.label}
+                      {item.badge === "notifications" && <NotificationBadge client:load />}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))
       }
-      <nav class="hidden items-center gap-1 xl:flex" aria-label="Dashboard navigation">
+    </nav>
+    <div class="border-t border-neutral-200 px-3 py-4">
+      <p class="px-2.5 text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+        Help
+      </p>
+      <ul class="mt-1.5 flex flex-col gap-0.5">
         {
-          links.map((link) => (
-            <a
-              href={link.href}
-              aria-current={isActive(link.href) ? "page" : undefined}
-              class={`rounded-control px-3 py-2 text-body font-medium ${
-                isActive(link.href)
-                  ? "bg-brand-50 text-brand-700"
-                  : "text-neutral-700 hover:bg-neutral-100"
-              }`}
-            >
-              {link.label}
-              {link.href === "/app/notifications" && <NotificationBadge client:load />}
-            </a>
+          helpLinks.map((link) => (
+            <li>
+              <a
+                href={link.href}
+                class="flex items-center gap-2 rounded-control px-2.5 py-1.5 text-supporting text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950"
+              >
+                <link.icon aria-hidden="true" className="size-4 text-neutral-500" />
+                {link.label}
+              </a>
+            </li>
           ))
         }
-      </nav>
-      <AppMobileNav client:idle links={links} currentPath={currentPath} />
+      </ul>
     </div>
-    <div class="flex items-center gap-3">
-      <PilotFeedbackLink client:idle />
+    <div class="flex items-center gap-3 border-t border-neutral-200 px-5 py-4">
       <span
-        class="hidden max-w-[9rem] truncate text-supporting text-neutral-600 sm:inline"
-        title={displayName}>{displayName}</span
+        aria-hidden="true"
+        class="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-900 text-supporting font-semibold text-white"
+        >{initial}</span
       >
-      <SignOutButton client:load />
+      <span class="min-w-0">
+        <span
+          class="block truncate text-supporting font-medium text-neutral-950"
+          title={displayName}>{displayName}</span
+        >
+        <a href="/app/account" class="text-metadata text-neutral-600 hover:text-brand-700"
+          >Account and security</a
+        >
+      </span>
     </div>
+  </aside>
+
+  <div class="flex min-w-0 flex-col">
+    <header class="no-print sticky top-0 z-sticky border-b border-neutral-200 bg-white">
+      <div class="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+        <div class="flex min-w-0 items-center gap-2">
+          <AppMobileNav client:idle groups={APP_NAV} currentPath={currentPath} />
+          <a
+            href="/app"
+            class="flex items-center gap-2 xl:hidden"
+            aria-label="CrawlPact dashboard home"
+          >
+            <BrandMark class="size-7" />
+          </a>
+          <p class="truncate text-body font-medium text-neutral-800" aria-hidden="true">{title}</p>
+        </div>
+        <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+          <PilotFeedbackLink client:idle />
+          <a
+            href="/app/notifications"
+            aria-current={notificationsActive ? "page" : undefined}
+            class:list={[
+              "relative flex size-11 items-center justify-center rounded-control border",
+              notificationsActive
+                ? "border-brand-300 bg-brand-50 text-brand-800"
+                : "border-neutral-200 text-neutral-700 hover:bg-neutral-100",
+            ]}
+          >
+            <Bell aria-hidden="true" className="size-5" />
+            <span class="sr-only">Notifications</span>
+          </a>
+          <span
+            class="hidden max-w-[10rem] truncate text-supporting text-neutral-600 2xl:inline"
+            title={displayName}>{displayName}</span
+          >
+          <SignOutButton client:load />
+        </div>
+      </div>
+    </header>
+    <main
+      id="main-content"
+      tabindex="-1"
+      class="mx-auto w-full max-w-[1180px] flex-1 px-4 py-8 sm:px-6 xl:px-10"
+    >
+      <slot />
+    </main>
   </div>
-</header>
+</div>

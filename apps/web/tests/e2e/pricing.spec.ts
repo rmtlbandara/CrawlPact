@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { retryUntilSettled } from "./helpers/hydration";
 
 /**
  * Phase 19 pricing-comparison prompt §56: E2E coverage for the strengthened /pricing comparison
@@ -9,7 +10,7 @@ import { expect, test } from "@playwright/test";
  * require a real account.
  */
 test.describe("Pricing page comparison", () => {
-  test("renders four plan cards with Pro marked Most Popular and Agency not", async ({ page }) => {
+  test("renders four plan cards with Pro marked Recommended and Agency not", async ({ page }) => {
     await page.goto("/pricing");
     await expect(page.getByRole("heading", { level: 1, name: "Pricing" })).toBeVisible();
 
@@ -18,8 +19,8 @@ test.describe("Pricing page comparison", () => {
         page.locator(`#${name.toLowerCase()}`).getByRole("heading", { name }),
       ).toBeVisible();
     }
-    await expect(page.locator("#pro").getByText("Most Popular")).toBeVisible();
-    await expect(page.locator("#agency").getByText("Most Popular")).toHaveCount(0);
+    await expect(page.locator("#pro").getByText("Recommended")).toBeVisible();
+    await expect(page.locator("#agency").getByText("Recommended")).toHaveCount(0);
   });
 
   test("renders all four comparison sections with a table for every plan", async ({ page }) => {
@@ -105,8 +106,15 @@ test.describe("Pricing page comparison", () => {
     });
     await expect(coreRegion.getByRole("columnheader", { name: /Solo/ })).toContainText("$89/year");
 
-    await page.getByRole("button", { name: "Monthly", exact: true }).click();
-    await expect(coreRegion.getByRole("columnheader", { name: /Solo/ })).toContainText("$9/month");
+    // PricingPlans is a `client:load` island: a click before hydration has no effect (CI flake,
+    // 2026-10-01), so retry against the concrete effect like the rest of the suite.
+    await retryUntilSettled(async () => {
+      await page.getByRole("button", { name: "Monthly", exact: true }).click({ timeout: 1_000 });
+      await expect(coreRegion.getByRole("columnheader", { name: /Solo/ })).toContainText(
+        "$9/month",
+        { timeout: 1_000 },
+      );
+    });
   });
 
   test("an unauthenticated visitor's Pro CTA preserves plan and interval, pointing directly at the app host", async ({
