@@ -10,8 +10,11 @@ import { describe, expect, it } from "vitest";
  * without a stacking order until 2026-10-01, letting page content scroll over them. This test
  * fails if any named token utility in the codebase has no matching theme variable.
  */
-const tokens = readFileSync(fileURLToPath(new URL("./tokens.css", import.meta.url)), "utf-8");
-const roots = ["../../../../apps/web/src", "../../src"].map((r) =>
+const tokens = readFileSync(
+  fileURLToPath(new URL("../../../../packages/ui/src/tokens/tokens.css", import.meta.url)),
+  "utf-8",
+);
+const roots = ["..", "../../../../packages/ui/src"].map((r) =>
   fileURLToPath(new URL(r, import.meta.url)),
 );
 

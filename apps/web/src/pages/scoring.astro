@@ -1,6 +1,7 @@
 ---
 export const prerender = true;
 import MarketingLayout from "../layouts/MarketingLayout.astro";
+import TrustPageShell from "../components/TrustPageShell.astro";
 
 const weights = [
   { category: "Resource availability and validity", weight: "15%" },
@@ -25,8 +26,7 @@ const labels = [
   title="Policy Health Score Methodology | CrawlPact"
   description="How CrawlPact's Policy Health Score is weighted and labelled, and why it is not a compliance, legal, or security score."
 >
-  <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">Policy Health Score</h1>
+  <TrustPageShell eyebrow="Evidence and method" title="Policy Health Score" pageSet="evidence">
     <p class="mt-4 text-body-lg text-neutral-700">
       The Policy Health Score ranges from 0 to 100 when sufficient evidence is available. It is not
       a compliance score, a legal score, a security score, or a protection score — it is a weighted
@@ -90,5 +90,5 @@ const labels = [
       scores across a registry update is comparing against a different, newer yardstick, not evidence
       the site got better or worse.
     </p>
-  </article>
+  </TrustPageShell>
 </MarketingLayout>

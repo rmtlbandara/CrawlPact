@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 import MarketingLayout from "../layouts/MarketingLayout.astro";
+import TrustPageShell from "../components/TrustPageShell.astro";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../lib/env";
 import { getAdminEnvironment } from "../lib/admin/environment";
@@ -65,8 +66,7 @@ function formatTimestamp(iso: string): string {
   title="Status | CrawlPact"
   description="Current CrawlPact platform status, active incidents, scheduled maintenance, and recently resolved incidents."
 >
-  <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">Status</h1>
+  <TrustPageShell eyebrow="Trust" title="Status">
     <p class="mt-3 text-body text-neutral-700">
       This page reflects real, currently-recorded incidents and configuration state — never a
       hardcoded "Operational."
@@ -177,5 +177,5 @@ function formatTimestamp(iso: string): string {
       · See <a href="/security/" class="text-brand-700 underline underline-offset-2">security</a> for
       how CrawlPact handles vulnerability reports.
     </p>
-  </article>
+  </TrustPageShell>
 </MarketingLayout>

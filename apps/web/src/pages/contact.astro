@@ -1,94 +1,97 @@
 ---
 export const prerender = true;
 import MarketingLayout from "../layouts/MarketingLayout.astro";
+import TrustPageShell from "../components/TrustPageShell.astro";
 import { TRUST_CONFIG } from "../lib/trust-config";
+
+const CHANNELS: {
+  title: string;
+  email: string;
+  use: string;
+  link?: { href: string; label: string };
+}[] = [
+  {
+    title: "Product support",
+    email: TRUST_CONFIG.supportContact,
+    use: "Product questions, audit assistance, account support, monitoring support, and technical support.",
+  },
+  {
+    title: "Billing support",
+    email: TRUST_CONFIG.billingContact,
+    use: "Subscription questions, billing assistance, cancellation assistance, and refund enquiries.",
+    link: { href: "/terms/#refunds", label: "Refund terms" },
+  },
+  {
+    title: "General and privacy enquiries",
+    email: TRUST_CONFIG.privacyContact,
+    use: "General enquiries, privacy questions, personal-data requests, and account-data questions.",
+    link: { href: "/privacy/", label: "Privacy policy" },
+  },
+  {
+    title: "Security reporting",
+    email: TRUST_CONFIG.securityContact,
+    use: "Vulnerability reports. Read the responsible-disclosure policy before reporting.",
+    link: { href: "/security/", label: "Responsible-disclosure policy" },
+  },
+  {
+    title: "Content and crawler-registry corrections",
+    email: TRUST_CONFIG.correctionsContact,
+    use: "An incorrect crawler classification, an outdated official source, a content or guide correction, a broken reference, or a methodology concern.",
+    link: { href: "/methodology/#corrections", label: "How corrections are reviewed" },
+  },
+];
 ---
 
 <MarketingLayout
   title="Contact | CrawlPact"
   description="How to reach CrawlPact for privacy, product support, billing, security reports, and content or crawler-registry corrections."
 >
-  <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">Contact</h1>
-    <p class="mt-3 text-body text-neutral-700">
+  <TrustPageShell
+    eyebrow="Company"
+    title="Contact"
+    lede="Every channel below is monitored, and we respond to enquiries within 24 hours."
+  >
+    <p class="text-body text-neutral-700">
       Contact CrawlPact for product support, billing assistance, privacy enquiries, security
-      reports, or content corrections. Each contact channel below is actively monitored, and we
-      respond to enquiries within 24 hours.
-    </p>
-    <p class="mt-2 text-body text-neutral-700">
-      This is the initial response time; more complex requests may require additional time to
-      investigate and resolve.
+      reports, or content corrections. 24 hours is the initial response time; more complex requests
+      may need additional time to investigate and resolve.
     </p>
 
-    <h2 class="mt-8 text-h2 text-neutral-950">General and privacy enquiries</h2>
-    <p class="mt-3 text-body text-neutral-700">
-      <a
-        href={`mailto:${TRUST_CONFIG.privacyContact}`}
-        class="text-brand-700 underline underline-offset-2">{TRUST_CONFIG.privacyContact}</a
-      >
-    </p>
-    <p class="mt-2 text-body text-neutral-700">
-      Use for general enquiries, privacy questions, personal-data requests, and account-data
-      questions. See <a href="/privacy/" class="text-brand-700 underline underline-offset-2"
-        >privacy policy</a
-      >.
+    <h2 class="mt-10 text-h3 text-neutral-950">Choose the right channel</h2>
+    <ul class="mt-4 grid gap-3 md:grid-cols-2">
+      {
+        CHANNELS.map((channel) => (
+          <li class="flex flex-col rounded-card border border-neutral-200 bg-white p-5">
+            <p class="text-card-heading text-neutral-950">{channel.title}</p>
+            <a
+              href={`mailto:${channel.email}`}
+              class="mt-1 font-mono text-supporting break-all text-brand-700 underline underline-offset-2"
+            >
+              {channel.email}
+            </a>
+            <p class="mt-3 text-supporting text-neutral-700">{channel.use}</p>
+            {channel.link && (
+              <a
+                href={channel.link.href}
+                class="mt-3 text-supporting font-medium text-brand-700 underline underline-offset-2"
+              >
+                {channel.link.label}
+              </a>
+            )}
+          </li>
+        ))
+      }
+    </ul>
+
+    <p
+      class="mt-6 rounded-card border border-warning/30 bg-warning-bg px-4 py-3 text-supporting text-neutral-800"
+    >
+      Do not email passwords, private keys, full payment-card numbers, or other unnecessary
+      sensitive data — to any address. {TRUST_CONFIG.billingProvider} may also provide transaction-specific
+      assistance as merchant of record, but product and account support remains with CrawlPact.
     </p>
 
-    <h2 class="mt-8 text-h2 text-neutral-950">Product support</h2>
-    <p class="mt-3 text-body text-neutral-700">
-      <a
-        href={`mailto:${TRUST_CONFIG.supportContact}`}
-        class="text-brand-700 underline underline-offset-2">{TRUST_CONFIG.supportContact}</a
-      >
-    </p>
-    <p class="mt-2 text-body text-neutral-700">
-      Use for product questions, audit assistance, account support, monitoring support, and
-      technical support.
-    </p>
-
-    <h2 class="mt-8 text-h2 text-neutral-950">Billing support</h2>
-    <p class="mt-3 text-body text-neutral-700">
-      <a
-        href={`mailto:${TRUST_CONFIG.billingContact}`}
-        class="text-brand-700 underline underline-offset-2">{TRUST_CONFIG.billingContact}</a
-      >
-    </p>
-    <p class="mt-2 text-body text-neutral-700">
-      Use for subscription questions, billing assistance, cancellation assistance, and refund
-      enquiries. {TRUST_CONFIG.billingProvider} may also provide transaction-specific assistance as merchant
-      of record, but product and account support remains with CrawlPact.
-    </p>
-
-    <h2 class="mt-8 text-h2 text-neutral-950">Security reporting</h2>
-    <p class="mt-3 text-body text-neutral-700">
-      <a
-        href={`mailto:${TRUST_CONFIG.securityContact}`}
-        class="text-brand-700 underline underline-offset-2">{TRUST_CONFIG.securityContact}</a
-      >
-    </p>
-    <p class="mt-2 text-body text-neutral-700">
-      See the <a href="/security/" class="text-brand-700 underline underline-offset-2"
-        >responsible-disclosure policy</a
-      > before reporting. Do not email passwords, private keys, full payment-card numbers, or other unnecessary
-      sensitive data.
-    </p>
-
-    <h2 class="mt-8 text-h2 text-neutral-950">Content and crawler-registry corrections</h2>
-    <p class="mt-3 text-body text-neutral-700">
-      <a
-        href={`mailto:${TRUST_CONFIG.correctionsContact}`}
-        class="text-brand-700 underline underline-offset-2">{TRUST_CONFIG.correctionsContact}</a
-      >
-    </p>
-    <p class="mt-2 text-body text-neutral-700">
-      Use for an incorrect crawler classification, an outdated official source, a content
-      correction, a broken reference, a methodology concern, or a public guide correction. See{" "}
-      <a href="/methodology/#corrections" class="text-brand-700 underline underline-offset-2"
-        >how corrections are reviewed</a
-      >.
-    </p>
-
-    <h2 class="mt-8 text-h2 text-neutral-950">Related</h2>
+    <h2 class="mt-10 text-h3 text-neutral-950">Related</h2>
     <p class="mt-3 text-body text-neutral-700">
       See <a href="/privacy/" class="text-brand-700 underline underline-offset-2">privacy</a>,{" "}
       <a href="/terms/" class="text-brand-700 underline underline-offset-2">terms of service</a>,{
@@ -99,5 +102,5 @@ import { TRUST_CONFIG } from "../lib/trust-config";
       <a href="/methodology/" class="text-brand-700 underline underline-offset-2">methodology</a> for
       policy, security, uptime, and evaluation details.
     </p>
-  </article>
+  </TrustPageShell>
 </MarketingLayout>

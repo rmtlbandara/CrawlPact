@@ -2,6 +2,7 @@
 export const prerender = false;
 import { formatDateUtc } from "../../lib/format-date";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import PageIntro from "../../components/PageIntro.astro";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../lib/env";
@@ -30,8 +31,8 @@ function purposeLabel(purpose: string): string {
   ]}
 >
   <AnalyticsBeacon client:load eventName="observatory_registry_viewed" />
+  <PageIntro eyebrow="Policy Observatory" title="Registry Observatory" />
   <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">Registry Observatory</h1>
     {
       !observatory ? (
         <p class="mt-4 text-body text-neutral-700">No active registry release exists.</p>

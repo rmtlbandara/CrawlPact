@@ -1,15 +1,18 @@
 ---
 export const prerender = true;
 import MarketingLayout from "../layouts/MarketingLayout.astro";
+import TrustPageShell from "../components/TrustPageShell.astro";
 ---
 
 <MarketingLayout
   title="Limitations | CrawlPact"
   description="What CrawlPact cannot guarantee: declared policy is not proof of crawler behaviour, and other explicit product boundaries."
 >
-  <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">Limitations</h1>
-
+  <TrustPageShell
+    eyebrow="Trust"
+    title="Limitations"
+    lede="What a CrawlPact result can and cannot prove. Read this before acting on a report."
+  >
     <h2 class="mt-8 text-h2 text-neutral-950">CrawlPact audits declared policy</h2>
     <p class="mt-3 text-body text-neutral-700">
       CrawlPact reports what a website's public configuration asks crawlers to do (declared policy)
@@ -67,5 +70,5 @@ import MarketingLayout from "../layouts/MarketingLayout.astro";
       verified token. An unlisted or newly introduced crawler will not appear in a report until it
       is verified and published.
     </p>
-  </article>
+  </TrustPageShell>
 </MarketingLayout>

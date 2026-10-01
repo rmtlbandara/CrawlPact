@@ -2,6 +2,7 @@
 export const prerender = false;
 import { formatDateUtc } from "../../lib/format-date";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import PageIntro from "../../components/PageIntro.astro";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../lib/env";
@@ -31,8 +32,8 @@ const publications = await listPublishedResearchPublications(db);
   ]}
 >
   <AnalyticsBeacon client:load eventName="observatory_viewed" />
+  <PageIntro eyebrow="Policy Observatory" title="AI Crawler Policy Observatory" />
   <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">AI Crawler Policy Observatory</h1>
     <p class="mt-3 text-body text-neutral-700">
       CrawlPact's public, reproducible research and measurement layer for understanding how AI
       crawler-policy signals and crawler-registry information change over time. This is a different

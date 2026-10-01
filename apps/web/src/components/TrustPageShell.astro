@@ -1,0 +1,194 @@
+---
+/**
+ * Shared shell for CrawlPact's company, trust and legal pages (About, Contact, Security, Status,
+ * Limitations, Privacy, Terms, Acceptable use) and its evidence-and-method reference pages
+ * (Methodology, Policy Health Score, Scanner information, Changelog) — Phase 1 UI overhaul,
+ * 2026-10-01, owner review.
+ *
+ * - An intro band (eyebrow → H1 → lede → meta, e.g. an effective date).
+ * - A "Company and legal" switcher: a horizontal chip row on small screens, a sticky side list from
+ *   1280px — one `<nav>` element at every width, so there are never two identical landmarks.
+ * - An automatic "On this page" contents list built from the page's own `<h2>` headings (ids are
+ *   added where missing), shown collapsed on small screens and as a list in the sidebar on desktop.
+ *   Only one of the two copies is ever rendered visible, so landmarks stay unique.
+ * - The body keeps each page's own markup, held to the 720px reading measure.
+ *
+ * The body is rendered once to HTML here (`Astro.slots.render`) to read its headings. That is safe
+ * because none of these pages contains a client island; do not add one inside this shell.
+ */
+import PageIntro from "./PageIntro.astro";
+
+export type Props = {
+  eyebrow: string;
+  title: string;
+  lede?: string;
+  /** Show the "On this page" list when the page has at least this many sections. */
+  tocMinimum?: number;
+  /** Which family of pages the switcher lists: company/trust/legal, or evidence and method. */
+  pageSet?: "trust" | "evidence";
+};
+const { eyebrow, title, lede, tocMinimum = 4, pageSet = "trust" } = Astro.props;
+const currentPath = Astro.url.pathname.replace(/\/?$/, "/");
+
+const EVIDENCE_PAGES = [
+  { label: "Methodology", href: "/methodology/" },
+  { label: "Policy Health Score", href: "/scoring/" },
+  { label: "Scanner information", href: "/scanner/" },
+  { label: "Limitations", href: "/limitations/" },
+  { label: "Observatory", href: "/observatory/" },
+  { label: "Research", href: "/research/" },
+  { label: "Changelog", href: "/changelog/" },
+];
+
+const TRUST_PAGES = [
+  { label: "About CrawlPact", href: "/about/" },
+  { label: "Contact", href: "/contact/" },
+  { label: "Security", href: "/security/" },
+  { label: "Status", href: "/status/" },
+  { label: "Limitations", href: "/limitations/" },
+  { label: "Privacy policy", href: "/privacy/" },
+  { label: "Terms of service", href: "/terms/" },
+  { label: "Acceptable use", href: "/acceptable-use/" },
+];
+const PAGES = pageSet === "evidence" ? EVIDENCE_PAGES : TRUST_PAGES;
+const navLabel = pageSet === "evidence" ? "Evidence and method" : "Company and legal";
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/&[a-z]+;|&#\d+;/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+const raw = await Astro.slots.render("default");
+const headings: { id: string; html: string }[] = [];
+const used = new Set<string>();
+const body = raw.replace(/<h2([^>]*)>([\s\S]*?)<\/h2>/g, (_match, attrs: string, inner: string) => {
+  const text = inner.replace(/<[^>]+>/g, "").trim();
+  let id = /\sid="([^"]+)"/.exec(attrs)?.[1];
+  let nextAttrs = attrs;
+  if (!id) {
+    let base = slugify(text) || "section";
+    let candidate = base;
+    for (let n = 2; used.has(candidate); n++) candidate = `${base}-${n}`;
+    id = candidate;
+    nextAttrs = `${attrs} id="${id}"`;
+  }
+  used.add(id);
+  headings.push({ id, html: text });
+  return `<h2${nextAttrs}>${inner}</h2>`;
+});
+const showToc = headings.length >= tocMinimum;
+---
+
+<PageIntro eyebrow={eyebrow} title={title} lede={lede}>
+  {
+    Astro.slots.has("meta") && (
+      <div class="mt-4 text-supporting text-neutral-600">
+        <slot name="meta" />
+      </div>
+    )
+  }
+</PageIntro>
+
+<div class="mx-auto max-w-site px-4 py-10 sm:px-6 xl:py-14">
+  <div class="grid gap-8 2xl:grid-cols-[15rem_minmax(0,45rem)] 2xl:gap-16">
+    <aside class="min-w-0 2xl:sticky 2xl:top-24 2xl:self-start">
+      <nav aria-label={`${navLabel} pages`}>
+        <p
+          class="hidden text-metadata font-semibold tracking-wide text-neutral-500 uppercase 2xl:block"
+        >
+          {navLabel}
+        </p>
+        <ul
+          class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 2xl:mx-0 2xl:mt-2 2xl:flex-col 2xl:gap-0.5 2xl:overflow-visible 2xl:px-0"
+        >
+          {
+            PAGES.map((page) => {
+              const current = currentPath === page.href;
+              return (
+                <li class="shrink-0">
+                  <a
+                    href={page.href}
+                    aria-current={current ? "page" : undefined}
+                    class:list={[
+                      "block rounded-pill border px-3 py-1.5 text-supporting whitespace-nowrap 2xl:rounded-control 2xl:border-0 2xl:px-2.5",
+                      current
+                        ? "border-brand-600 bg-brand-50 font-medium text-brand-800"
+                        : "border-neutral-200 bg-white text-neutral-700 hover:text-neutral-950 2xl:bg-transparent 2xl:hover:bg-neutral-100",
+                    ]}
+                  >
+                    {page.label}
+                  </a>
+                </li>
+              );
+            })
+          }
+        </ul>
+      </nav>
+      {
+        showToc && (
+          <nav
+            aria-label="On this page"
+            class="mt-8 hidden border-t border-neutral-200 pt-6 2xl:block"
+          >
+            <p class="text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+              On this page
+            </p>
+            <ol class="mt-2 flex flex-col gap-0.5 border-l border-neutral-200">
+              {headings.map((heading) => (
+                <li>
+                  <a
+                    href={`#${heading.id}`}
+                    class="-ml-px block border-l border-transparent py-1 pl-3 text-supporting text-neutral-700 hover:border-brand-600 hover:text-brand-700"
+                    set:html={heading.html}
+                  />
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )
+      }
+    </aside>
+
+    <div class="min-w-0">
+      {
+        showToc && (
+          <details class="mb-8 rounded-card border border-neutral-200 bg-white 2xl:hidden">
+            <summary class="cursor-pointer px-4 py-3 text-supporting font-medium text-neutral-900">
+              On this page ({headings.length} sections)
+            </summary>
+            <nav aria-label="On this page" class="border-t border-neutral-200 px-4 py-3">
+              <ol class="flex flex-col gap-1">
+                {headings.map((heading) => (
+                  <li>
+                    <a
+                      href={`#${heading.id}`}
+                      class="text-supporting text-brand-700 underline-offset-2 hover:underline"
+                      set:html={heading.html}
+                    />
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          </details>
+        )
+      }
+      <article class="cp-trust-body max-w-reading" set:html={body} />
+    </div>
+  </div>
+</div>
+
+<style>
+  .cp-trust-body :global(h2) {
+    scroll-margin-top: 5.5rem;
+  }
+  .cp-trust-body :global(h2:first-child) {
+    margin-top: 0;
+  }
+  /* Long unbroken tokens (user-agent strings, URLs) must wrap rather than widen the page at 320px. */
+  .cp-trust-body :global(code) {
+    overflow-wrap: anywhere;
+  }
+</style>

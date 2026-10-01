@@ -52,7 +52,7 @@ Additive only — no existing token value changed. Full rationale:
 - Container: `max-w-site` (1240px) — the public site's outer width.
 - Z-index: tokens live in Tailwind v4's `--z-index-*` namespace (`z-sticky` 200 < `z-dropdown`
   250 < `z-drawer` 300 < `z-modal` 400 < `z-toast` 500 < `z-tooltip` 600). They were previously
-  declared as `--z-*`, which generates no utilities — `packages/ui/src/tokens/tokens.test.ts`
+  declared as `--z-*`, which generates no utilities — `apps/web/src/lib/design-tokens.test.ts`
   now guards every named token utility in use.
 - Components layer (`apps/web/src/styles/global.css`): `.cp-prose` (the one reading style for
   every Markdown body), `.cp-eyebrow`, `.cp-grid-bg` (CSS-only technical grid).

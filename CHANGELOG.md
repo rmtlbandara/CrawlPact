@@ -53,6 +53,12 @@ Evidence and decisions: `docs/baseline/2026-10-01-product-ui-overhaul-phase1/`.
   it in English and sized to its container, recovery code as a secondary path, and a structured
   "how signing in works" panel instead of a paragraph above the form. Authentication logic is
   unchanged.
+- Company, trust, legal and method pages (owner review): About, Contact, Security, Status,
+  Limitations, Privacy, Terms, Acceptable use, Methodology, Policy Health Score, Scanner
+  information and Changelog share `TrustPageShell` — intro band, a page-family switcher (chips on
+  mobile, sticky list on desktop) and an automatic "On this page" contents list; Contact uses
+  channel cards. Pricing, the five tool pages, Observatory and Research use the shared intro
+  band; tool pages mirror `/audit/` (form on an elevated panel).
 
 #### Fixed
 
@@ -65,8 +71,11 @@ Evidence and decisions: `docs/baseline/2026-10-01-product-ui-overhaul-phase1/`.
 - Page content could scroll over the sticky headers (owner-reported): z-index tokens were
   declared as `--z-*`, but Tailwind v4 only generates `z-*` utilities from `--z-index-*`, so
   `z-sticky`, `z-dropdown`, `z-drawer`, `z-modal`, `z-toast` and `z-tooltip` compiled to nothing.
-  Fixed in `tokens.css`; `tokens.test.ts` now fails if any named token utility lacks its theme
+  Fixed in `tokens.css`; `apps/web/src/lib/design-tokens.test.ts` now fails if any named token utility lacks its theme
   variable, and `navigation.spec.ts` checks the header is never covered after scrolling.
+- Horizontal overflow at 320–390px on `/scanner/` (unbroken user-agent string) and on the research
+  publication (an unbroken methodology token — also present in production); both wrap now, and
+  `responsive-smoke.spec.ts` covers the company/legal/method/tool/sign-in pages.
 
 #### Removed
 

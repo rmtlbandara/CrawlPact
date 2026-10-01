@@ -85,6 +85,29 @@ test.describe("Responsive layout smoke", () => {
         await assertNoHorizontalOverflow(page);
       });
 
+      test("company, legal, method, tool and sign-in pages render without horizontal overflow (Phase 1 UI overhaul)", async ({
+        page,
+      }) => {
+        for (const path of [
+          "/about/",
+          "/contact/",
+          "/security/",
+          "/privacy/",
+          "/terms/",
+          "/methodology/",
+          "/scoring/",
+          "/scanner/",
+          "/changelog/",
+          "/tools/rsl-validator/",
+          "/observatory/",
+          "/sign-in",
+        ]) {
+          await page.goto(path);
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+          await assertNoHorizontalOverflow(page);
+        }
+      });
+
       test("the Insights hub renders its cards without horizontal overflow (Insights Phase 1)", async ({
         page,
       }) => {

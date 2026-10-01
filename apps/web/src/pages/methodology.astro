@@ -1,6 +1,7 @@
 ---
 export const prerender = true;
 import MarketingLayout from "../layouts/MarketingLayout.astro";
+import TrustPageShell from "../components/TrustPageShell.astro";
 import { TRUST_CONFIG } from "../lib/trust-config";
 
 const lastSubstantiveUpdate = new Date(
@@ -18,9 +19,12 @@ const lastSubstantiveUpdate = new Date(
   description="How CrawlPact retrieves, parses, and evaluates AI crawler policy signals, and what every finding is traceable to."
   ogImage="/og/policy-signal-map.png"
 >
-  <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">Methodology</h1>
-
+  <TrustPageShell
+    eyebrow="Evidence and method"
+    title="Methodology"
+    pageSet="evidence"
+    lede="How CrawlPact retrieves, parses and evaluates public AI crawler policy signals — and what every finding is traceable to."
+  >
     <h2 class="mt-8 text-h2 text-neutral-950">What CrawlPact evaluates</h2>
     <p class="mt-3 text-body text-neutral-700">
       CrawlPact retrieves a bounded set of public resources — <code>robots.txt</code>,
@@ -227,5 +231,5 @@ const lastSubstantiveUpdate = new Date(
     <p class="mt-8 text-supporting text-neutral-500">
       Last substantive update: {lastSubstantiveUpdate}.
     </p>
-  </article>
+  </TrustPageShell>
 </MarketingLayout>

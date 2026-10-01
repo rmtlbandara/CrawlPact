@@ -1,6 +1,7 @@
 ---
 export const prerender = true;
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import PageIntro from "../../components/PageIntro.astro";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
 import {
   POLICY_OBSERVATORY_METHODOLOGY_VERSION,
@@ -20,8 +21,8 @@ import {
   ]}
 >
   <AnalyticsBeacon client:load eventName="observatory_methodology_viewed" />
+  <PageIntro eyebrow="Policy Observatory" title="Policy Observatory research methodology" />
   <article class="mx-auto max-w-reading px-4 py-12 sm:px-6">
-    <h1 class="text-h1 text-neutral-950">Policy Observatory research methodology</h1>
     <p class="mt-3 text-body text-neutral-700">
       Current methodology version: <strong>{POLICY_OBSERVATORY_METHODOLOGY_VERSION}</strong>. A
       material methodological change creates a new version; this page always describes the current
