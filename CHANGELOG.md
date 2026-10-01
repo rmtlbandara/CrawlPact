@@ -59,6 +59,12 @@ Evidence and decisions: `docs/baseline/2026-10-01-product-ui-overhaul-phase1/`.
   mobile, sticky list on desktop) and an automatic "On this page" contents list; Contact uses
   channel cards. Pricing, the five tool pages, Observatory and Research use the shared intro
   band; tool pages mirror `/audit/` (form on an elevated panel).
+- Remaining public templates (owner review sweep — every non-app public page now uses a shared
+  layout): research publications (intro band with provenance strip, publication-record fact
+  sheet, contents, proportion bars in the key-findings table, explicit limitations/corrections),
+  Insight articles on `ArticleShell` (fact sheet + contents beside the body), report pages
+  (sample, audit result, shared) behind a `ReportContextBand`, a wayfinding 404, and a
+  trust-forward payment handoff page.
 
 #### Fixed
 

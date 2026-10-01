@@ -3,6 +3,7 @@ export const prerender = false;
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
 import { ErrorState } from "@crawlpact/ui";
 import { AuditReportView } from "../../components/AuditReportView";
+import ReportContextBand from "../../components/ReportContextBand.astro";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../lib/env";
 import { getShareForToken } from "../../lib/sharing";
@@ -43,7 +44,23 @@ const UNAVAILABLE_COPY: Record<
   description="A shared AI crawler policy report."
   noindex={true}
 >
-  <div class="mx-auto max-w-[960px] px-4 py-16 sm:px-6">
+  {
+    report && share.status === "valid" && (
+      <ReportContextBand
+        eyebrow="Shared report"
+        title="A CrawlPact report someone shared with you. Methodology and limitations are always CrawlPact's own."
+      >
+        <a
+          slot="actions"
+          href="/audit/"
+          class="rounded-control bg-brand-600 px-4 py-2.5 text-body font-medium text-white hover:bg-brand-700"
+        >
+          Audit your own domain
+        </a>
+      </ReportContextBand>
+    )
+  }
+  <div class="mx-auto max-w-[1040px] px-4 py-10 sm:px-6">
     {
       report && share.status === "valid" ? (
         <AuditReportView

@@ -3,6 +3,9 @@ export const prerender = false;
 import { formatDateUtc } from "../../lib/format-date";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
+import PageIntro from "../../components/PageIntro.astro";
+import FactSheet from "../../components/editorial/FactSheet.astro";
+import Toc from "../../components/editorial/Toc.astro";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../lib/env";
 import {
@@ -27,6 +30,29 @@ if (!row) {
 }
 
 const content = row ? parsePublicationContent(row) : null;
+
+function sectionId(heading: string): string {
+  return heading
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+const tocHeadings = content
+  ? [
+      { slug: "key-findings", text: "Key findings" },
+      ...content.sections.map((section) => ({
+        slug: sectionId(section.heading),
+        text: section.heading,
+      })),
+      { slug: "limitations", text: "Limitations" },
+      { slug: "corrections", text: "Corrections" },
+    ]
+  : [];
+const STATUS_LABEL: Record<string, string> = {
+  published: "Published",
+  corrected: "Corrected",
+  withdrawn: "Withdrawn",
+};
 ---
 
 <MarketingLayout
@@ -48,180 +74,249 @@ const content = row ? parsePublicationContent(row) : null;
       ]
     : [{ name: "Home", url: "/" }]}
 >
-  <article class="mx-auto max-w-reading px-4 py-12 wrap-break-word sm:px-6">
-    {
-      !row || !content ? (
-        <>
-          <h1 class="text-h1 text-neutral-950">Not found</h1>
-          <p class="mt-3 text-body text-neutral-700">
-            This research publication doesn't exist, or hasn't been published yet.
-          </p>
+  {
+    !row || !content ? (
+      <>
+        <PageIntro
+          eyebrow="CrawlPact Research"
+          title="Publication not found"
+          lede="This research publication doesn't exist, or hasn't been published yet."
+        />
+        <div class="mx-auto max-w-site px-4 py-12 sm:px-6">
           <a
             href="/research/"
-            class="mt-4 inline-block text-brand-700 underline underline-offset-2"
+            class="text-body font-medium text-brand-700 underline underline-offset-2"
           >
             Back to research
           </a>
-        </>
-      ) : (
-        <>
-          <AnalyticsBeacon
-            client:load
-            eventName="research_publication_viewed"
-            properties={{ slug: row.slug }}
-          />
-          {row.status === "withdrawn" && (
-            <div class="mb-6 rounded-card border border-red-300 bg-red-50 p-4 text-supporting text-red-800">
-              <strong>Withdrawn.</strong> {row.withdrawalReason}
-            </div>
-          )}
-          {row.status === "corrected" && (
-            <div class="mb-6 rounded-card border border-amber-300 bg-amber-50 p-4 text-supporting text-amber-800">
-              This publication has been corrected since it was first published — see Corrections
-              below.
-            </div>
-          )}
-
-          <p class="cp-eyebrow">CrawlPact Research</p>
-          <h1 class="mt-2 text-h1 tracking-tight text-balance text-neutral-950 xl:text-h1-lg">
-            {content.title}
-          </h1>
-          <p class="mt-4 text-body-lg text-neutral-700">{content.summary}</p>
-
-          <dl class="mt-6 grid grid-cols-2 gap-4 rounded-card border border-neutral-200 bg-neutral-50 p-4 text-supporting sm:grid-cols-4">
-            <div>
-              <dt class="text-neutral-500">Data collected</dt>
-              <dd class="font-medium text-neutral-950">
-                {new Date(content.generatedAt).toISOString().slice(0, 10)}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-neutral-500">Published</dt>
-              <dd class="font-medium text-neutral-950">
-                {row.publishedAt ? new Date(row.publishedAt).toISOString().slice(0, 10) : "n/a"}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-neutral-500">Registry version</dt>
-              <dd class="font-medium text-neutral-950">{content.registryVersionLabel}</dd>
-            </div>
-            <div>
-              <dt class="text-neutral-500">Methodology</dt>
-              <dd class="font-medium text-neutral-950">{content.methodologyVersion}</dd>
-            </div>
-          </dl>
-
-          <section class="mt-10">
-            <h2 class="text-h3 text-neutral-950">Key findings</h2>
-            {/*
-              Horizontal cell padding and explicit column widths are what keep the
-              right-aligned Count column from running into the left-aligned Scope
-              column ("CountScope") — a bare `py-2` with no `px` did exactly that. The
-              region is scrollable below ~640px, so it is itself a labeled,
-              keyboard-focusable region (WCAG 2.1.1 / axe scrollable-region-focusable),
-              the same pattern packages/ui's DataTable and AuditReportView use.
-            */}
-            <div
-              class="relative mt-3 overflow-x-auto rounded-card border border-neutral-200"
-              role="region"
-              aria-label="Key findings table"
-              tabindex="0"
-            >
-              <table class="w-full min-w-[640px] table-fixed border-collapse text-supporting">
-                <caption class="sr-only">
-                  Key findings with numerator, denominator, and scope
-                </caption>
-                <colgroup>
-                  <col class="w-[48%]" />
-                  <col class="w-[14%]" />
-                  <col class="w-[38%]" />
-                </colgroup>
-                <thead class="bg-neutral-50">
-                  <tr class="border-b border-neutral-300">
-                    <th scope="col" class="px-4 py-3 text-left font-medium text-neutral-700">
-                      Finding
-                    </th>
-                    <th scope="col" class="px-4 py-3 text-right font-medium text-neutral-700">
-                      Count
-                    </th>
-                    <th scope="col" class="px-4 py-3 text-left font-medium text-neutral-700">
-                      Scope
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {content.keyFindings.map((f) => (
-                    <tr class="border-b border-neutral-100 last:border-b-0">
-                      <td class="px-4 py-3 align-top text-neutral-950">{f.label}</td>
-                      <td class="px-4 py-3 text-right align-top tabular-nums text-neutral-950">
-                        {f.denominator === 0
-                          ? "Insufficient basis"
-                          : `${f.numerator} / ${f.denominator}`}
-                      </td>
-                      <td class="px-4 py-3 align-top text-neutral-700">{f.scope}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          {content.sections.map((section) => (
-            <section class="mt-10">
-              <h2 class="text-h3 text-neutral-950">{section.heading}</h2>
-              <p class="mt-2 text-body text-neutral-700">{section.body}</p>
-            </section>
-          ))}
-
-          <section class="mt-10 rounded-card border border-neutral-200 bg-neutral-50 p-4">
-            <h2 class="text-card-heading text-neutral-950">Limitations</h2>
-            <ul class="mt-2 list-inside list-disc text-supporting text-neutral-700">
-              {content.limitations.map((l) => (
-                <li>{l}</li>
-              ))}
-            </ul>
-          </section>
-
-          <section class="mt-10">
-            <h2 class="text-h3 text-neutral-950">Corrections</h2>
-            {content.correctionLog.length === 0 ? (
-              <p class="mt-2 text-supporting text-neutral-500">No corrections have been made.</p>
-            ) : (
-              <ul class="mt-2 flex flex-col gap-3 text-supporting text-neutral-700">
-                {content.correctionLog.map((c) => (
-                  <li class="rounded-card border border-neutral-200 p-3">
-                    <p class="text-caption text-neutral-500">
-                      {formatDateUtc(c.date)} ·{" "}
-                      {c.conclusionsChanged ? "conclusions changed" : "conclusions unchanged"}
-                    </p>
-                    <p class="mt-1">
-                      <strong>What changed:</strong> {c.what}
-                    </p>
-                    <p class="mt-1">
-                      <strong>Why:</strong> {c.why}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+        </div>
+      </>
+    ) : (
+      <>
+        <AnalyticsBeacon
+          client:load
+          eventName="research_publication_viewed"
+          properties={{ slug: row.slug }}
+        />
+        <section class="cp-grid-bg border-b border-paper-line">
+          <div class="mx-auto max-w-site px-4 pt-10 pb-10 sm:px-6 xl:pt-14 xl:pb-12">
+            <p class="cp-eyebrow">CrawlPact Research · Policy Observatory</p>
+            <h1 class="mt-2 max-w-4xl text-h1 tracking-tight text-balance text-neutral-950 xl:text-h1-lg">
+              {content.title}
+            </h1>
+            <p class="mt-4 max-w-3xl text-body-lg text-neutral-700 sm:text-[1.125rem]">
+              {content.summary}
+            </p>
+            {row.status === "withdrawn" && (
+              <p class="mt-6 max-w-3xl rounded-card border border-error/30 bg-error-bg p-4 text-supporting text-error">
+                <strong>Withdrawn.</strong> {row.withdrawalReason}
+              </p>
             )}
-          </section>
+            {row.status === "corrected" && (
+              <p class="mt-6 max-w-3xl rounded-card border border-warning/30 bg-warning-bg p-4 text-supporting text-warning">
+                This publication has been corrected since it was first published — see Corrections
+                below.
+              </p>
+            )}
+            <dl class="mt-8 grid max-w-4xl grid-cols-2 gap-px overflow-hidden rounded-card border border-neutral-200 bg-neutral-200 text-supporting md:grid-cols-4">
+              {[
+                ["Data collected", formatDateUtc(content.generatedAt)],
+                ["Published", row.publishedAt ? formatDateUtc(row.publishedAt) : "Not available"],
+                ["Registry release", content.registryVersionLabel],
+                ["Methodology", content.methodologyVersion],
+              ].map(([label, value]) => (
+                <div class="bg-white px-4 py-3">
+                  <dt class="text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+                    {label}
+                  </dt>
+                  <dd class="mt-1 font-mono text-supporting break-words text-neutral-950">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
 
-          <section class="mt-10 flex flex-wrap gap-4 text-supporting">
-            <a href="/observatory/methodology/" class="text-brand-700 underline underline-offset-2">
-              Methodology
-            </a>
-            <a href="/observatory/registry/" class="text-brand-700 underline underline-offset-2">
-              Registry Observatory
-            </a>
-            <a href="/methodology/#corrections" class="text-brand-700 underline underline-offset-2">
-              Report a correction
-            </a>
-            <a href="/tools/" class="text-brand-700 underline underline-offset-2">
-              Audit a domain free
-            </a>
-          </section>
-        </>
-      )
-    }
-  </article>
+        <div class="mx-auto max-w-site px-4 py-10 sm:px-6 xl:py-14">
+          <div class="grid gap-10 2xl:grid-cols-[minmax(0,48rem)_17.5rem] 2xl:justify-between 2xl:gap-12">
+            <aside class="flex min-w-0 flex-col gap-4 2xl:sticky 2xl:top-24 2xl:col-start-2 2xl:row-start-1 2xl:self-start">
+              <FactSheet
+                heading="Publication record"
+                facts={[
+                  { label: "Status", value: STATUS_LABEL[row.status] ?? row.status },
+                  { label: "Dataset", value: content.registryVersionLabel, mono: true },
+                  { label: "Methodology", value: content.methodologyVersion, mono: true },
+                  { label: "Corrections", value: String(content.correctionLog.length) },
+                ]}
+              >
+                <p class="border-t border-neutral-200 px-4 py-3 text-supporting text-neutral-600">
+                  Every number states its numerator and denominator. Published figures never change
+                  silently — corrections are logged below.
+                </p>
+              </FactSheet>
+              <div class="hidden 2xl:block">
+                <Toc headings={tocHeadings} />
+              </div>
+            </aside>
+
+            <article class="max-w-[48rem] min-w-0 wrap-break-word 2xl:col-start-1 2xl:row-start-1">
+              <section aria-labelledby="key-findings">
+                <h2 id="key-findings" class="scroll-mt-24 text-h2 text-neutral-950">
+                  Key findings
+                </h2>
+                <p class="mt-2 text-supporting text-neutral-600">
+                  Counts are exact: each row shows how many records match out of the stated
+                  denominator, and the scope it applies to.
+                </p>
+                {/*
+                  Horizontal cell padding and explicit column widths keep the right-aligned
+                  Count column from running into the left-aligned Scope column. The region is
+                  scrollable below ~640px, so it is itself a labeled, keyboard-focusable region
+                  (WCAG 2.1.1 / axe scrollable-region-focusable), the same pattern packages/ui's
+                  DataTable and AuditReportView use.
+                */}
+                <div
+                  class="relative mt-4 overflow-x-auto rounded-card border border-neutral-200 bg-white"
+                  role="region"
+                  aria-label="Key findings table"
+                  tabindex="0"
+                >
+                  <table class="w-full min-w-[640px] table-fixed border-collapse text-supporting">
+                    <caption class="sr-only">
+                      Key findings with numerator, denominator, and scope
+                    </caption>
+                    <colgroup>
+                      <col class="w-[44%]" />
+                      <col class="w-[22%]" />
+                      <col class="w-[34%]" />
+                    </colgroup>
+                    <thead class="bg-neutral-50 text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+                      <tr class="border-b border-neutral-200">
+                        <th scope="col" class="px-4 py-3 text-left">
+                          Finding
+                        </th>
+                        <th scope="col" class="px-4 py-3 text-right">
+                          Count
+                        </th>
+                        <th scope="col" class="px-4 py-3 text-left">
+                          Scope
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {content.keyFindings.map((f) => (
+                        <tr class="border-b border-neutral-100 last:border-b-0">
+                          <td class="px-4 py-3 align-top text-neutral-950">{f.label}</td>
+                          <td class="px-4 py-3 text-right align-top text-neutral-950">
+                            {f.denominator === 0 ? (
+                              "Insufficient basis"
+                            ) : (
+                              <>
+                                <span class="font-mono font-semibold tabular-nums">
+                                  {f.numerator} / {f.denominator}
+                                </span>
+                                <span
+                                  aria-hidden="true"
+                                  class="mt-1.5 ml-auto block h-1 w-full max-w-[7rem] overflow-hidden rounded-pill bg-neutral-100"
+                                >
+                                  <span
+                                    class="block h-full bg-brand-600"
+                                    style={`width: ${Math.round((f.numerator / f.denominator) * 100)}%`}
+                                  />
+                                </span>
+                              </>
+                            )}
+                          </td>
+                          <td class="px-4 py-3 align-top text-neutral-700">{f.scope}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              {content.sections.map((section) => (
+                <section class="mt-12" aria-labelledby={sectionId(section.heading)}>
+                  <h2 id={sectionId(section.heading)} class="scroll-mt-24 text-h3 text-neutral-950">
+                    {section.heading}
+                  </h2>
+                  <p class="mt-3 text-body-lg leading-relaxed text-neutral-800">{section.body}</p>
+                </section>
+              ))}
+
+              <section
+                aria-labelledby="limitations"
+                class="mt-12 rounded-card border border-dashed border-neutral-400 p-5"
+              >
+                <h2 id="limitations" class="scroll-mt-24 text-h3 text-neutral-950">
+                  Limitations
+                </h2>
+                <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body text-neutral-700 marker:text-neutral-400">
+                  {content.limitations.map((l) => (
+                    <li>{l}</li>
+                  ))}
+                </ul>
+              </section>
+
+              <section aria-labelledby="corrections" class="mt-12">
+                <h2 id="corrections" class="scroll-mt-24 text-h3 text-neutral-950">
+                  Corrections
+                </h2>
+                {content.correctionLog.length === 0 ? (
+                  <p class="mt-3 text-body text-neutral-600">
+                    No corrections have been made. Found an error? Use the{" "}
+                    <a
+                      href="/methodology/#corrections"
+                      class="text-brand-700 underline underline-offset-2"
+                    >
+                      corrections process
+                    </a>
+                    .
+                  </p>
+                ) : (
+                  <ol class="mt-3 flex flex-col gap-3 text-supporting text-neutral-700">
+                    {content.correctionLog.map((c) => (
+                      <li class="rounded-card border border-neutral-200 bg-white p-4">
+                        <p class="text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+                          {formatDateUtc(c.date)} ·{" "}
+                          {c.conclusionsChanged ? "conclusions changed" : "conclusions unchanged"}
+                        </p>
+                        <p class="mt-1.5">
+                          <strong>What changed:</strong> {c.what}
+                        </p>
+                        <p class="mt-1">
+                          <strong>Why:</strong> {c.why}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
+
+              <nav aria-label="Related" class="mt-12 border-t border-neutral-200 pt-6">
+                <ul class="flex flex-wrap gap-3 text-supporting">
+                  {[
+                    ["/observatory/methodology/", "Research methodology"],
+                    ["/observatory/registry/", "Registry Observatory"],
+                    ["/research/", "All research"],
+                    ["/audit/", "Audit a domain free"],
+                  ].map(([href, label]) => (
+                    <li>
+                      <a
+                        href={href}
+                        class="inline-block rounded-pill border border-neutral-200 bg-white px-3 py-1.5 text-neutral-800 hover:border-brand-300 hover:text-brand-700"
+                      >
+                        {label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </article>
+          </div>
+        </div>
+      </>
+    )
+  }
 </MarketingLayout>

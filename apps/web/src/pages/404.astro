@@ -1,5 +1,24 @@
 ---
+import { ArrowRight } from "lucide-react";
 import MarketingLayout from "../layouts/MarketingLayout.astro";
+
+// Wayfinding, not a dead end: the most likely next destinations, as real links.
+const DESTINATIONS = [
+  { href: "/audit/", title: "Audit a domain", body: "Run a free public AI crawler policy audit." },
+  {
+    href: "/crawlers/",
+    title: "AI crawler directory",
+    body: "Every documented crawler token, by purpose.",
+  },
+  { href: "/guides/", title: "Guides", body: "Decide, implement and troubleshoot crawler policy." },
+  { href: "/tools/", title: "Free tools", body: "Check a single signal in seconds." },
+  {
+    href: "/insights/",
+    title: "Insights",
+    body: "Source-backed analysis of crawler and search changes.",
+  },
+  { href: "/status/", title: "Service status", body: "Live status and incident history." },
+];
 ---
 
 <MarketingLayout
@@ -7,31 +26,53 @@ import MarketingLayout from "../layouts/MarketingLayout.astro";
   description="This page doesn't exist or may have moved."
   noindex={true}
 >
-  <div class="mx-auto max-w-[560px] px-4 py-24 text-center sm:px-6">
-    <p class="text-metadata font-medium uppercase tracking-wide text-neutral-500">404</p>
-    <h1 class="mt-2 text-h1 text-neutral-950">Page not found</h1>
-    <p class="mt-4 text-body-lg text-neutral-700">
-      This page doesn't exist, or it may have moved. Nothing on your end was scanned or affected.
-    </p>
-    <div class="mt-8 flex flex-wrap justify-center gap-3">
-      <a
-        href="/"
-        class="rounded-control bg-brand-600 px-5 py-2.5 text-body font-medium text-white hover:bg-brand-700"
-      >
-        Go to homepage
-      </a>
-      <a
-        href="/crawlers/"
-        class="rounded-control border border-neutral-300 px-5 py-2.5 text-body font-medium text-neutral-800 hover:bg-neutral-50"
-      >
-        Browse the crawler directory
-      </a>
-      <a
-        href="/guides/"
-        class="rounded-control border border-neutral-300 px-5 py-2.5 text-body font-medium text-neutral-800 hover:bg-neutral-50"
-      >
-        Browse guides
-      </a>
+  <section class="cp-grid-bg border-b border-paper-line">
+    <div class="mx-auto max-w-site px-4 pt-16 pb-14 sm:px-6 xl:pt-20">
+      <p class="cp-eyebrow">Error 404</p>
+      <h1 class="mt-3 text-h1 tracking-tight text-neutral-950 xl:text-h1-lg">Page not found</h1>
+      <p class="mt-4 max-w-2xl text-body-lg text-neutral-700">
+        This page doesn't exist, or it may have moved. Nothing on your end was scanned or affected.
+      </p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a
+          href="/"
+          class="rounded-control bg-brand-600 px-5 py-2.5 text-body font-medium text-white hover:bg-brand-700"
+        >
+          Go to homepage
+        </a>
+        <a
+          href="/sample-report/"
+          class="rounded-control border border-neutral-300 bg-white px-5 py-2.5 text-body font-medium text-neutral-800 hover:bg-neutral-50"
+        >
+          See a sample report
+        </a>
+      </div>
     </div>
-  </div>
+  </section>
+  <section aria-labelledby="popular-heading" class="mx-auto max-w-site px-4 py-14 sm:px-6">
+    <h2 id="popular-heading" class="text-h3 text-neutral-950">Where people usually go next</h2>
+    <ul class="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {
+        DESTINATIONS.map((destination) => (
+          <li>
+            <a
+              href={destination.href}
+              class="group flex h-full items-start justify-between gap-4 rounded-card border border-neutral-200 bg-white p-5 hover:border-brand-300"
+            >
+              <span>
+                <span class="block text-card-heading text-neutral-950 group-hover:text-brand-700">
+                  {destination.title}
+                </span>
+                <span class="mt-1 block text-supporting text-neutral-600">{destination.body}</span>
+              </span>
+              <ArrowRight
+                aria-hidden="true"
+                className="mt-1 size-4 shrink-0 text-neutral-400 group-hover:text-brand-600"
+              />
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
 </MarketingLayout>
