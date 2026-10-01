@@ -287,5 +287,10 @@ Regression guards:
 migrations, smoke 43/43; rollback target `1f70fee1-3a4b-401b-85e8-962e82cc6908` (`dae55a9`). Verified
 live: all six descriptions at 146–155 characters with meta, `og:` and `twitter:` identical; the
 Insights URL checks and the sitemap-wide SEO walk (87 URLs) passed; security headers unchanged.
-**Owner check pending**: re-run Bing Live URL inspection on one Insight to confirm the description
-warning has cleared.
+**Owner check done (reported by the owner, 2026-10-01)**: a Bing Live URL re-check passed and the
+"Meta Description too long or too short" warning is gone. The only remaining notice is the accepted
+decorative-`alt=""` warning (RISK-039).
+
+**Remaining external observation (no action needed)**: Google Search Console still shows 81
+discovered URLs from its 2026-09-25 sitemap read; the live sitemap serves 87. Confirm the count
+reaches 87 after Google's next read.
