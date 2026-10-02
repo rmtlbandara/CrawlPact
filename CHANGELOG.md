@@ -14,6 +14,32 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Insights: next four (multimodal reporting, Disallow AI Training, Content Signals `use`, Web Bot Auth)
+
+Evidence: `docs/baseline/2026-10-02-insights-next-four/`; intent gates 7–10 and claims MM, DT, CS,
+WB in `docs/seo/INSIGHTS_SEARCH_INTENT_AND_SOURCE_REGISTER.md`.
+
+#### Added
+
+- `/insights/google-multimodal-search-performance-reporting/`,
+  `/insights/cloudflare-disallow-ai-training-search-discovery/`,
+  `/insights/cloudflare-content-signals-use-reference/`,
+  `/insights/web-bot-auth-ai-agent-verification/` — sources re-read 2026-10-02 — with their
+  deterministic diagram cards (five outputs each).
+- RISK-046: the Content Signals check reads only the homepage response header, not the documented
+  `robots.txt` form.
+
+#### Changed
+
+- `/guides/how-to-set-the-content-signal-header/` rewritten around the documented `robots.txt`
+  directive and the `use` field (header kept as a supplement); factual corrections in
+  `/guides/rsl-vs-content-signals-vs-robots-txt/` and `/guides/rsl-or-content-signals-not-detected/`.
+- Content Signals checker page and `/methodology/` state exactly what the check reads; the stale
+  "no major crawler acts on it" claim replaced (Cloudflare documents its `/crawl` endpoint does).
+- `/platforms/cloudflare/`: dated note on the 15 September 2026 Block / Disallow AI Training change
+  (claim CF-9).
+- `/insights/google-generative-ai-performance-reports/` links to the multimodal Insight.
+
 ### Insight: Google Preferred Sources in AI Mode and AI Overviews
 
 Evidence: `docs/baseline/2026-10-02-insight-google-preferred-sources/`; intent gate 6 and claims

@@ -14,6 +14,10 @@ const ARTICLES = [
   "indexnow-vs-xml-sitemaps",
   "robots-txt-noindex-bing-site-scan-case-study",
   "google-preferred-sources-ai-mode-ai-overviews",
+  "google-multimodal-search-performance-reporting",
+  "cloudflare-disallow-ai-training-search-discovery",
+  "cloudflare-content-signals-use-reference",
+  "web-bot-auth-ai-agent-verification",
 ];
 
 function trackBody(request: Request): { eventName: string; properties?: Record<string, string> } {
