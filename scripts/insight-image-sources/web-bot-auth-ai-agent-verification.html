@@ -1,0 +1,117 @@
+<!-- {"category": "AI crawler ecosystem"} -->
+<style>
+  /* Card-specific pieces; everything else comes from _card.css. No padlock art, no vendor UI. */
+  h1 {
+    max-width: none;
+  }
+  .stack {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.8);
+    min-height: 0;
+    justify-content: center;
+  }
+  .row3 {
+    display: flex;
+    align-items: stretch;
+    gap: calc(var(--u) * 0.9);
+  }
+  .row3 .box {
+    flex: 1;
+  }
+  .hdr {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: calc(var(--u) * 0.8);
+    font-weight: 700;
+    background: #f4f6f7;
+    border: 1.5px solid #dde3e7;
+    border-radius: calc(var(--u) * 0.4);
+    padding: calc(var(--u) * 0.35) calc(var(--u) * 0.55);
+    white-space: nowrap;
+  }
+  .who {
+    font-size: calc(var(--u) * 1.45);
+  }
+  .gate {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 0.8);
+    border: 1.5px dashed #c98a2b;
+    border-radius: calc(var(--u) * 0.8);
+    background: #fffaf0;
+    padding: calc(var(--u) * 0.7) calc(var(--u) * 1.1);
+  }
+  .gate .q {
+    font-size: calc(var(--u) * 1.35);
+    font-weight: 750;
+    white-space: nowrap;
+  }
+  .gate .rules {
+    display: flex;
+    gap: calc(var(--u) * 0.45);
+    flex-wrap: wrap;
+  }
+  .chip {
+    border: 1.5px solid #dde3e7;
+    border-radius: 999px;
+    background: #ffffff;
+    padding: calc(var(--u) * 0.2) calc(var(--u) * 0.65);
+    font-size: calc(var(--u) * 0.9);
+    font-weight: 650;
+    white-space: nowrap;
+  }
+  .tall .row3 {
+    flex-direction: column;
+  }
+  .tall .row3 .op.arrow {
+    align-self: center;
+  }
+  /* Tall variants keep the side-by-side layout; the 4x3 and square ones use the 1200px-wide card scale. */
+  @media (max-aspect-ratio: 4/3) {
+    :root {
+      --u: 20px;
+    }
+  }
+  @media all {
+    .tall .row3 {
+      flex-direction: row;
+    }
+    .tall .row3 .op.arrow {
+      transform: none;
+    }
+  }
+</style>
+<h1>Web Bot Auth: identity ≠ permission</h1>
+<div class="stack">
+  <div class="row3">
+    <div class="box warn">
+      <span class="label">1 · Claim</span>
+      <span class="hdr">User-Agent: ExampleBot</span>
+      <span class="body">Anyone can send it.</span>
+    </div>
+    <span class="op arrow">→</span>
+    <div class="box">
+      <span class="label">2 · Proof</span>
+      <span class="hdr">Signature ✓ key</span>
+      <span class="body">Checked against the operator's published key.</span>
+    </div>
+    <span class="op arrow">→</span>
+    <div class="box good">
+      <span class="label">3 · Verified identity</span>
+      <span class="big who">ExampleBot ✓</span>
+      <span class="body">Who sent the request.</span>
+    </div>
+  </div>
+  <div class="gate">
+    <span class="q">Allowed?</span>
+    <div class="rules">
+      <span class="chip mono">robots.txt</span><span class="chip">Content Signals</span
+      ><span class="chip">access rules</span>
+    </div>
+  </div>
+</div>
+<div class="foot">
+  <span><strong>Verified identity ≠ automatic permission.</strong></span
+  ><span>Source: Cloudflare docs, IETF</span>
+</div>
