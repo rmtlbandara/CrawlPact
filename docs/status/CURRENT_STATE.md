@@ -1,10 +1,10 @@
 ---
 Document owner: Engineering owner
 Status: current-authoritative
-Last verified: 2026-09-30 (CrawlPact Insights Phase 1 deployed; commit, Worker version and migration count below re-verified live via `gh`, the Cloudflare deployments API and a read-only production D1 read. Other header lines carry their own verification dates.)
-Repository commit: f14059667440e9067aea1ed2ef7a16df3f703135 (main; PR #244, squash-merged, after Insights Phase 1 PRs #241/#242/#243; production Worker runs this exact commit)
-Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains since Phase 3) — Worker version 18be8620-27c0-4e81-b050-eb5f7ead527d, deployment f0f2315f-233d-4422-ba49-b44e3533f6c5 (2026-09-30T16:57:55Z via the guarded deploy-production.yml run 36747031980; rollback target 1f70fee1-3a4b-401b-85e8-962e82cc6908 / `dae55a9`)
-Database migration version: 0044_users_internal_test_classification.sql (44/44 applied to production, confirmed via a live D1 read 2026-09-30; the Insights release applied none — "No migrations to apply!")
+Last verified: 2026-10-02 (Insights editorial release deployed — commit, Worker version and migration count re-verified live via `gh`, the Cloudflare deployments API and a read-only production D1 read; earlier header facts: see git history)
+Repository commit: bfee8d8710f4f015f5c54ab0f68e346256d1ed19 (main; PR #249, squash-merged — five Insights plus Content Signals corrections; production Worker runs this exact commit)
+Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains since Phase 3) — Worker version 6b3f86b0-44aa-4f8c-a2c4-67d48f83ec59, deployment a0cbb431-70b3-4c3a-bc41-1f24f762f241 (2026-10-02); rollback target e8dc5885 (8e370d2)
+Database migration version: 0044_users_internal_test_classification.sql (44/44 applied to production, confirmed via a live D1 read 2026-10-02; the 2026-10-02 Insights release applied none — "No migrations to apply!")
 Crawler registry version: 2026.09.1 (active release, published 2026-09-20 via /admin/registry/releases — 24 crawlers across 9 operators, Applebot included; confirmed live 2026-09-21 by a real audit reporting `registryVersion: 2026.09.1` with 24 crawler rows and independently by a D1 count of `registry_version_entries`). First research publication live: `/research/ai-crawler-registry-landscape-september-2026/`.
 Phase 0 baseline reference: docs/baseline/2026-08-03/ (superseded on billing/migration facts by Phases 5–6; superseded on production-parity/search-foundation facts by docs/baseline/2026-09-07-phase20/)
 Review frequency: Every release, or monthly

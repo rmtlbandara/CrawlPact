@@ -14,6 +14,15 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Production deployment — Insights editorial release (2026-10-02)
+
+PR #249 (`bfee8d8`, superseding #248) deployed 2026-10-02T11:29:38Z: Worker
+`6b3f86b0-44aa-4f8c-a2c4-67d48f83ec59`, deployment `a0cbb431`, run `36999808996`; no migrations;
+smoke 43/43; sitemap 87 → 92; consent verifier 27/27; Lighthouse 97–99 / 100 / 100 / 100 on the hub
+and five new Insights. Rollback target `e8dc5885` (`8e370d2`). Evidence:
+`docs/baseline/2026-10-02-insights-next-four/PRODUCTION_RELEASE_EVIDENCE.md`. The two Insights
+sections below shipped in this deploy.
+
 ### Insights: next four (multimodal reporting, Disallow AI Training, Content Signals `use`, Web Bot Auth)
 
 Evidence: `docs/baseline/2026-10-02-insights-next-four/`; intent gates 7–10 and claims MM, DT, CS,
