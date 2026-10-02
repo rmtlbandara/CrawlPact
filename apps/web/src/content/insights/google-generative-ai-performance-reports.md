@@ -33,6 +33,7 @@ relatedInsightSlugs:
     "google-vs-bing-ai-search-visibility",
     "bing-ai-performance-intents-topics-citation-share",
     "google-preferred-sources-ai-mode-ai-overviews",
+    "google-multimodal-search-performance-reporting",
   ]
 relatedGuideSlugs: ["google-extended-vs-googlebot"]
 relatedCrawlerSlugs: ["googlebot", "google-extended"]
@@ -61,8 +62,10 @@ them by four dimensions:
 - **Devices** — desktop, tablet or mobile;
 - **Dates** — days, weeks or months, in Pacific Time.
 
-A search-type filter separates text-based web searches from multimodal ones (Google Lens, Circle
-to Search and other image searches), and an export button downloads the chart and table data.
+A search-type filter separates text-based web searches from multimodal ones (searches that start
+with an image — see [what Google's multimodal reporting
+reveals](/insights/google-multimodal-search-performance-reporting/)), and an export button
+downloads the chart and table data.
 Google says experiments in Search Labs are not included.
 
 The report is a separate _view_, not separate data. Google's announcement says generative AI

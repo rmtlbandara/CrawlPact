@@ -1,0 +1,131 @@
+<!-- {"category": "Search & AI discovery"} -->
+<style>
+  /* Card-specific pieces; everything else comes from _card.css. No Google logos or UI imitation. */
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: calc(var(--u) * 0.45);
+    margin-top: calc(var(--u) * 0.2);
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.45);
+    margin-top: calc(var(--u) * 0.2);
+  }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 0.5);
+    border: 1.5px solid #dde3e7;
+    border-radius: calc(var(--u) * 0.45);
+    background: #ffffff;
+    padding: calc(var(--u) * 0.4) calc(var(--u) * 0.55);
+    font-size: calc(var(--u) * 0.9);
+    font-weight: 650;
+    white-space: nowrap;
+  }
+  .dot {
+    flex: 0 0 auto;
+    width: calc(var(--u) * 0.65);
+    height: calc(var(--u) * 0.65);
+    border-radius: 999px;
+    border: 2px solid #176b87;
+  }
+  .diagram {
+    align-items: center;
+  }
+  .sources {
+    flex: 1;
+  }
+  .hub {
+    flex: 0 0 auto;
+    align-self: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .hub .big {
+    white-space: nowrap;
+    font-size: calc(var(--u) * 1.35);
+  }
+  .reports {
+    flex: 1.2;
+  }
+  .report {
+    border: 1.5px solid #dde3e7;
+    border-radius: calc(var(--u) * 0.5);
+    background: #ffffff;
+    padding: calc(var(--u) * 0.45) calc(var(--u) * 0.65);
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.15);
+  }
+  .report .name {
+    font-size: calc(var(--u) * 0.95);
+    font-weight: 750;
+  }
+  .report .metric {
+    font-size: calc(var(--u) * 0.8);
+    color: #42515c;
+  }
+  /* Tall variants keep the side-by-side layout; the 4x3 and square ones use the 1200px-wide card scale. */
+  @media (max-aspect-ratio: 4/3) {
+    :root {
+      --u: 20px;
+    }
+  }
+  @media all {
+    .tall .diagram {
+      flex-direction: row;
+      justify-content: normal;
+      align-items: center;
+    }
+    .tall .diagram .box.sources {
+      flex: 1 1 0;
+    }
+    .tall .diagram .box.reports {
+      flex: 1.2 1 0;
+    }
+    .tall .diagram .box.hub {
+      flex: 0 0 auto;
+    }
+    .tall .op.arrow {
+      transform: none;
+    }
+  }
+</style>
+<h1>Searches that start with an image</h1>
+<div class="diagram">
+  <div class="box sources">
+    <span class="label">Search starts with</span>
+    <div class="list">
+      <span class="item"><span class="dot"></span>Google Lens</span>
+      <span class="item"><span class="dot"></span>Circle to Search</span>
+      <span class="item"><span class="dot"></span>Image upload</span>
+      <span class="item"><span class="dot"></span>Chrome images</span>
+    </div>
+  </div>
+  <span class="op arrow">→</span>
+  <div class="box accent hub">
+    <span class="label">Search type</span>
+    <span class="big">Web: multimodal</span>
+  </div>
+  <span class="op arrow">→</span>
+  <div class="box reports">
+    <span class="label">Reported in</span>
+    <div class="list">
+      <div class="report">
+        <span class="name">Search results</span>
+        <span class="metric">clicks · impressions · CTR · position</span>
+      </div>
+      <div class="report">
+        <span class="name">Generative AI</span>
+        <span class="metric">impressions only</span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="foot">
+  <span><strong>Image-led search reporting ≠ Google Images ≠ ranking factor.</strong></span
+  ><span>Source: Search Console Help</span>
+</div>
