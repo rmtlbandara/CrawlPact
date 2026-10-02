@@ -14,6 +14,26 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Insight: Google Preferred Sources in AI Mode and AI Overviews
+
+Evidence: `docs/baseline/2026-10-02-insight-google-preferred-sources/`; intent gate 6 and claims
+P1–P13 in `docs/seo/INSIGHTS_SEARCH_INTENT_AND_SOURCE_REGISTER.md`.
+
+#### Added
+
+- `/insights/google-preferred-sources-ai-mode-ai-overviews/` — the sixth Insight: what Google's
+  Preferred Sources personalisation changes in Top Stories, AI Mode and AI Overviews, what
+  publishers can and cannot influence, with a publisher-lever table and a dated change timeline.
+  Sources re-read 2026-10-02.
+- Its deterministic diagram card (`scripts/insight-image-sources/…`, five outputs in
+  `apps/web/public/og/insights/`).
+
+#### Changed
+
+- `google-generative-ai-performance-reports` lists the new article in its curated related
+  resources (no `updatedDate` change).
+- Insights E2E, a11y and responsive suites include the new article.
+
 ### Phase 1 product-wide UI/UX, trust, SEO and image overhaul (PR #247)
 
 Evidence and decisions: `docs/baseline/2026-10-01-product-ui-overhaul-phase1/`.

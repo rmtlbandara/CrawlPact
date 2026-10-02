@@ -93,6 +93,9 @@ list); the hub from the footer's Resources column and from the homepage section'
 Insights". Launch articles also get contextual links: Articles 1, 2 and 4 from other Insights'
 bodies; Article 1 from `/guides/google-extended-vs-googlebot/` (new "third Google lever" section);
 Article 5 from `/guides/robots-txt-vs-meta-robots-vs-x-robots-tag/` ("A real-world example").
+Article 6 (`google-preferred-sources-ai-mode-ai-overviews`, 2026-10-02) is listed in the curated
+"Related CrawlPact resources" of Article 1, so it keeps a contextual inbound path after it leaves
+the homepage's newest three.
 
 **Outbound.** A "Related CrawlPact resources" block rendered only from curated frontmatter
 (`relatedInsightSlugs`, `relatedGuideSlugs`, `relatedCrawlerSlugs`, `relatedPlatformSlugs`) — never
