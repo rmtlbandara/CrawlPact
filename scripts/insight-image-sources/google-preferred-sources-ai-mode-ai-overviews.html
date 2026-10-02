@@ -1,0 +1,170 @@
+<!-- {"category": "Search & AI discovery"} -->
+<style>
+  /* Card-specific pieces; everything else comes from _card.css. Abstract result rows only — no
+     imitation of Google's interface, no Google logo. */
+  .pick {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 0.7);
+    border: 1.5px solid #1e88a8;
+    border-radius: calc(var(--u) * 0.6);
+    background: #ffffff;
+    padding: calc(var(--u) * 0.7) calc(var(--u) * 0.8);
+    margin-top: calc(var(--u) * 0.3);
+  }
+  .star {
+    flex: 0 0 auto;
+    width: calc(var(--u) * 1.9);
+    height: calc(var(--u) * 1.9);
+    border-radius: calc(var(--u) * 0.4);
+    background: #176b87;
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    font-size: calc(var(--u) * 1.15);
+    line-height: 1;
+  }
+  .site {
+    font-size: calc(var(--u) * 1);
+    font-weight: 700;
+  }
+  .pick-text {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.15);
+    min-width: 0;
+  }
+  .check {
+    font-size: calc(var(--u) * 0.8);
+    font-weight: 700;
+    color: #157347;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+  .path {
+    flex: 0 0 auto;
+    align-self: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--u) * 0.2);
+    width: calc(var(--u) * 6.4);
+    color: #176b87;
+  }
+  .path .op {
+    line-height: 1;
+  }
+  .path small {
+    font-size: calc(var(--u) * 0.78);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .panels {
+    display: flex;
+    gap: calc(var(--u) * 0.7);
+    margin-top: calc(var(--u) * 0.3);
+  }
+  .panel {
+    flex: 1;
+    min-width: 0;
+    border: 1.5px solid #dde3e7;
+    border-radius: calc(var(--u) * 0.5);
+    background: #ffffff;
+    padding: calc(var(--u) * 0.6) calc(var(--u) * 0.7);
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--u) * 0.42);
+  }
+  .panel .name {
+    font-size: calc(var(--u) * 0.95);
+    font-weight: 750;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 0.4);
+    font-size: calc(var(--u) * 0.82);
+    color: #42515c;
+    white-space: nowrap;
+  }
+  .bar {
+    height: calc(var(--u) * 0.42);
+    border-radius: 999px;
+    background: #e3e7ea;
+    flex: 1;
+  }
+  .row.mine {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(var(--u) * 0.25);
+    color: #0b1f33;
+    font-weight: 700;
+  }
+  .box.accent {
+    flex: 1.35;
+  }
+  .tall .path {
+    width: auto;
+    flex-direction: row;
+    gap: calc(var(--u) * 0.6);
+  }
+  /* The 4x3 card is landscape: the side-by-side layout fits it, the stacked one does not. */
+  @media (min-aspect-ratio: 5/4) {
+    .tall .diagram {
+      flex-direction: row;
+      justify-content: normal;
+      align-items: center;
+    }
+    .tall .diagram .box {
+      flex: 1 1 0;
+    }
+    .tall .diagram .box.accent {
+      flex: 1.35 1 0;
+    }
+    .tall .path {
+      width: calc(var(--u) * 6.4);
+      flex-direction: column;
+      gap: calc(var(--u) * 0.2);
+    }
+    .tall .op.arrow {
+      transform: none;
+    }
+  }
+</style>
+<h1>Preferred Sources: a reader's choice, not a ranking</h1>
+<div class="diagram">
+  <div class="box">
+    <span class="label">1 · A reader chooses</span>
+    <div class="pick">
+      <span class="star">★</span
+      ><span class="pick-text"
+        ><span class="site mono">news.example.com</span><span class="check">✓ Selected</span></span
+      >
+    </div>
+    <span class="body">The reader sets it in Search source preferences.</span>
+  </div>
+  <div class="path"><span class="op arrow">→</span><small>Personal preference</small></div>
+  <div class="box accent">
+    <span class="label">2 · Shown to that reader only</span>
+    <div class="panels">
+      <div class="panel">
+        <span class="name">AI Mode</span>
+        <span class="row mine">news.example.com <span class="tag">Preferred</span></span>
+        <span class="row"><span class="bar"></span></span>
+      </div>
+      <div class="panel">
+        <span class="name">AI Overview</span>
+        <span class="row"><span class="bar"></span></span>
+        <span class="row mine">news.example.com <span class="tag">Preferred</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="foot">
+  <span><strong>Personalised highlight ≠ sitewide ranking boost.</strong></span
+  ><span>Source: Google Search Central</span>
+</div>

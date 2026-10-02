@@ -13,6 +13,7 @@ const ARTICLES = [
   "google-vs-bing-ai-search-visibility",
   "indexnow-vs-xml-sitemaps",
   "robots-txt-noindex-bing-site-scan-case-study",
+  "google-preferred-sources-ai-mode-ai-overviews",
 ];
 
 function trackBody(request: Request): { eventName: string; properties?: Record<string, string> } {
@@ -44,7 +45,8 @@ test.describe("Insights canonical URLs", () => {
         (match) => [new URL(match[1]!).pathname, match[2] ?? null],
       ),
     );
-    expect(entries.get("/insights/")).toBe("2026-09-30");
+    // The hub's lastmod is the newest Insight's publishedDate (SITEMAP_AND_INDEXABILITY_POLICY.md).
+    expect(entries.get("/insights/")).toBe("2026-10-02");
     for (const slug of ARTICLES) {
       expect(entries.get(`/insights/${slug}/`), slug).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }

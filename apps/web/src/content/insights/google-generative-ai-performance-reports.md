@@ -29,7 +29,11 @@ sources:
     url: "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers"
     sourceType: "official"
 relatedInsightSlugs:
-  ["google-vs-bing-ai-search-visibility", "bing-ai-performance-intents-topics-citation-share"]
+  [
+    "google-vs-bing-ai-search-visibility",
+    "bing-ai-performance-intents-topics-citation-share",
+    "google-preferred-sources-ai-mode-ai-overviews",
+  ]
 relatedGuideSlugs: ["google-extended-vs-googlebot"]
 relatedCrawlerSlugs: ["googlebot", "google-extended"]
 ---

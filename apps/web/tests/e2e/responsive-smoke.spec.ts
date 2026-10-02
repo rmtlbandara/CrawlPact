@@ -147,6 +147,7 @@ test.describe("Responsive layout smoke", () => {
           "/insights/robots-txt-noindex-bing-site-scan-case-study/",
           "/insights/google-vs-bing-ai-search-visibility/",
           "/insights/indexnow-vs-xml-sitemaps/",
+          "/insights/google-preferred-sources-ai-mode-ai-overviews/",
         ]) {
           await page.goto(path);
           await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

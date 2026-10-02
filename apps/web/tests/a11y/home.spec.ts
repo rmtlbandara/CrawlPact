@@ -44,6 +44,8 @@ const ROUTES = [
   "/insights",
   "/insights/robots-txt-noindex-bing-site-scan-case-study",
   "/insights/google-vs-bing-ai-search-visibility",
+  // A four-column lever table and a timeline table, both in labelled scroll regions.
+  "/insights/google-preferred-sources-ai-mode-ai-overviews",
   "/for/agencies",
   "/for/publishers",
   "/for/saas-and-documentation",
