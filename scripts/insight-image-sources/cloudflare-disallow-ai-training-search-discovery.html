@@ -1,0 +1,105 @@
+<!-- {"category": "Web infrastructure"} -->
+<style>
+  /* Card-specific pieces; everything else comes from _card.css. No vendor logos or UI imitation. */
+  .diagram {
+    align-items: center;
+  }
+  .crawler {
+    flex: 0 0 auto;
+  }
+  .uses {
+    display: flex;
+    gap: calc(var(--u) * 0.45);
+    margin-top: calc(var(--u) * 0.2);
+  }
+  .chip {
+    border: 1.5px solid #dde3e7;
+    border-radius: 999px;
+    background: #ffffff;
+    padding: calc(var(--u) * 0.25) calc(var(--u) * 0.7);
+    font-size: calc(var(--u) * 0.9);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .matrix {
+    flex: 1;
+    display: grid;
+    grid-template-columns: auto 1fr 1fr;
+    gap: calc(var(--u) * 0.45) calc(var(--u) * 0.6);
+    align-items: center;
+    min-width: 0;
+  }
+  .matrix .head {
+    font-size: calc(var(--u) * 0.8);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #5c6b75;
+    font-weight: 700;
+  }
+  .setting {
+    font-size: calc(var(--u) * 1.15);
+    font-weight: 750;
+    white-space: nowrap;
+  }
+  .cell {
+    border-radius: calc(var(--u) * 0.5);
+    padding: calc(var(--u) * 0.5) calc(var(--u) * 0.7);
+    font-size: calc(var(--u) * 1);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .cell.yes {
+    background: #f1f9f4;
+    border: 1.5px solid #3c9a68;
+    color: #157347;
+  }
+  .cell.no {
+    background: #fffaf0;
+    border: 1.5px solid #c98a2b;
+    color: #955700;
+  }
+  /* Tall variants keep the side-by-side layout; the 4x3 and square ones use the 1200px-wide card scale. */
+  @media (max-aspect-ratio: 4/3) {
+    :root {
+      --u: 20px;
+    }
+  }
+  @media all {
+    .tall .diagram {
+      flex-direction: row;
+      justify-content: normal;
+      align-items: center;
+    }
+    .tall .diagram .box.crawler {
+      flex: 0 0 auto;
+    }
+    .tall .diagram .box.accent {
+      flex: 1 1 0;
+    }
+    .tall .op.arrow {
+      transform: none;
+    }
+  }
+</style>
+<h1>Disallow AI Training vs Block on Cloudflare</h1>
+<div class="diagram">
+  <div class="box crawler">
+    <span class="label">One mixed-use crawler</span>
+    <span class="big mono">Googlebot</span>
+    <div class="uses"><span class="chip">Search</span><span class="chip">Training</span></div>
+  </div>
+  <span class="op arrow">→</span>
+  <div class="box accent">
+    <div class="matrix">
+      <span class="head">Training setting</span><span class="head">Search</span
+      ><span class="head">Training</span> <span class="setting">Disallow AI Training</span
+      ><span class="cell yes">✓ Continues</span><span class="cell no">✗ Refused</span>
+      <span class="setting">Block</span><span class="cell no">✗ Stopped</span
+      ><span class="cell no">✗ Stopped</span>
+    </div>
+  </div>
+</div>
+<div class="foot">
+  <span><strong>Disallow keeps accountable search; Block stops both.</strong></span
+  ><span>Source: Cloudflare, 15 Sep 2026</span>
+</div>

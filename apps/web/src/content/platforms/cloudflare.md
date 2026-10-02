@@ -14,9 +14,14 @@ officialSources:
       title: "AI Crawl Control overview",
       url: "https://developers.cloudflare.com/ai-crawl-control/",
     },
+    {
+      title: "Have it both ways: stay discoverable in search while disallowing AI training",
+      url: "https://blog.cloudflare.com/accountable-mixed-use-ai-crawlers/",
+    },
   ]
 platformDocsVerifiedDate: "2026-08-04"
 publishedDate: "2026-08-04"
+updatedDate: "2026-10-02"
 relatedGuideSlugs:
   [
     "how-to-block-only-ai-training-crawlers",
@@ -25,6 +30,14 @@ relatedGuideSlugs:
 relatedCrawlerSlugs: []
 relatedPlatformSlugs: ["wordpress", "shopify", "vercel", "netlify"]
 ---
+
+> **Update — 2 October 2026.** On 15 September 2026 Cloudflare added a **Disallow AI Training**
+> setting and changed **Block** so it now applies to mixed-use crawlers such as Googlebot, Bingbot
+> and Applebot — search included. Cloudflare also announced that Managed robots.txt is being
+> deprecated in favour of Bot Preference Sync, which writes `robots.txt` groups from your Search,
+> Training and Agent settings. The managed-`robots.txt` behaviour described below is how Cloudflare
+> documented it on 4 August 2026. See [Cloudflare's Disallow AI Training
+> setting](/insights/cloudflare-disallow-ai-training-search-discovery/) for what changed.
 
 ## What CrawlPact can verify
 
