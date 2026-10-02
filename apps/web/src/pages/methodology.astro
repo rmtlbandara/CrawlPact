@@ -163,11 +163,13 @@ const lastSubstantiveUpdate = new Date(
           <tr>
             <td class="py-3 pr-4 font-medium text-neutral-900">Content Signals</td>
             <td class="py-3 pr-4 text-neutral-700">
-              Declared <code>search</code>/<code>ai-train</code>/<code>ai-input</code> values.
+              Declared <code>search</code>/<code>ai-train</code>/<code>ai-input</code> values in the homepage's
+              <code>Content-Signal</code> response header (not yet a
+              <code>Content-Signal</code> line in <code>robots.txt</code>).
             </td>
             <td class="py-3 pr-4 text-neutral-700">
-              Real-world effect — as of this writing, no major crawler operator is known to act on
-              this signal.
+              Real-world effect — Cloudflare documents that its own Browser Run crawler honours
+              these signals; CrawlPact does not verify which crawlers act on them.
             </td>
             <td class="py-3 text-neutral-700">
               A single vendor's proposal (Sept 2025), not ratified. A separate IETF effort (AI

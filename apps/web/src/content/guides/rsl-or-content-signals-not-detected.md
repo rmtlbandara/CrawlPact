@@ -4,6 +4,7 @@ seoTitle: "RSL or Content Signals not detected? Troubleshooting"
 description: "Common causes when CrawlPact reports 'not found' for a published RSL declaration or Content-Signal header, and how to check each one."
 category: "troubleshooting"
 publishedDate: "2026-07-24"
+updatedDate: "2026-10-02"
 ---
 
 Both RSL and Content Signals rely on the declaration being served exactly where and how
@@ -25,7 +26,11 @@ response body. Common causes:
 ## Content Signals: "No Content-Signal response header was present"
 
 CrawlPact checks the `Content-Signal` HTTP response header on your homepage request specifically.
-Common causes:
+It does not currently read a `Content-Signal` line inside `robots.txt` — the form contentsignals.org
+and Cloudflare document, and the one Cloudflare's managed `robots.txt` adds. If that is how you
+publish Content Signals, this message is expected: confirm the line by fetching your live
+`robots.txt` instead (see [how to set Content Signals](/guides/how-to-set-the-content-signal-header/)).
+Common causes when you do send the header:
 
 - The header is set on some paths but not the homepage. CrawlPact currently checks the homepage
   response only.

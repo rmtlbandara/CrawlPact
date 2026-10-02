@@ -64,7 +64,10 @@ export const TRUST_CONFIG = {
   // above.
   privacyPolicyEffectiveDate: "2026-09-29",
   microsoftPrivacyStatementUrl: "https://privacy.microsoft.com/privacystatement",
-  methodologyLastSubstantiveUpdate: "2026-07-31",
+  // Methodology: substantive revision 2026-10-02 — the Content Signals row now states that the
+  // checker reads the homepage response header (not a robots.txt Content-Signal line) and no longer
+  // says no major crawler acts on the signal (Cloudflare documents its /crawl endpoint does).
+  methodologyLastSubstantiveUpdate: "2026-10-02",
   securityPolicyLastReviewed: "2026-08-03",
 
   // Fixed at creation from a substantive security-policy review — see
