@@ -1,0 +1,112 @@
+<!-- {"category": "Publisher policy"} -->
+<style>
+  /* Card-specific pieces; everything else comes from _card.css. */
+  .diagram {
+    align-items: center;
+  }
+  .axes {
+    flex: 1.35;
+  }
+  .m {
+    display: grid;
+    grid-template-columns: auto repeat(3, 1fr);
+    gap: calc(var(--u) * 0.35);
+    align-items: center;
+    margin-top: calc(var(--u) * 0.2);
+  }
+  .m .col {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: calc(var(--u) * 0.9);
+    font-weight: 700;
+    text-align: center;
+    color: #0b1f33;
+  }
+  .m .row {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: calc(var(--u) * 0.9);
+    font-weight: 700;
+    color: #42515c;
+    padding-right: calc(var(--u) * 0.3);
+    white-space: nowrap;
+  }
+  .m .cell {
+    height: calc(var(--u) * 1.5);
+    border-radius: calc(var(--u) * 0.35);
+    background: #eef1f3;
+    border: 1.5px solid #dde3e7;
+  }
+  .m .row.on {
+    color: #0b1f33;
+  }
+  .m .cell.on {
+    background: #d6eef3;
+    border-color: #1e88a8;
+  }
+  .axis {
+    font-size: calc(var(--u) * 0.78);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #5c6b75;
+    font-weight: 700;
+  }
+  .axis-x {
+    text-align: center;
+  }
+  .line {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: calc(var(--u) * 0.95);
+    font-weight: 700;
+    line-height: 1.45;
+    background: #ffffff;
+    border: 1.5px solid #dde3e7;
+    border-radius: calc(var(--u) * 0.45);
+    padding: calc(var(--u) * 0.5) calc(var(--u) * 0.65);
+  }
+  .line em {
+    font-style: normal;
+    color: #176b87;
+  }
+  /* Tall variants keep the side-by-side layout; the 4x3 and square ones use the 1200px-wide card scale. */
+  @media (max-aspect-ratio: 4/3) {
+    :root {
+      --u: 20px;
+    }
+  }
+  @media all {
+    .tall .diagram {
+      flex-direction: row;
+      justify-content: normal;
+      align-items: center;
+    }
+    .tall .diagram .box.axes {
+      flex: 1.35 1 0;
+    }
+    .tall .diagram .box.accent {
+      flex: 1 1 0;
+    }
+  }
+</style>
+<h1>Content Signals: purpose ≠ use</h1>
+<div class="diagram">
+  <div class="box axes">
+    <span class="label">Use ceiling ↑ &nbsp;·&nbsp; Purpose →</span>
+    <div class="m">
+      <span></span><span class="col">search</span><span class="col">ai-input</span
+      ><span class="col">ai-train</span> <span class="row">full</span><span class="cell"></span
+      ><span class="cell"></span><span class="cell"></span> <span class="row on">reference ◀</span
+      ><span class="cell on"></span><span class="cell on"></span><span class="cell on"></span>
+      <span class="row">immediate</span><span class="cell"></span><span class="cell"></span
+      ><span class="cell"></span>
+    </div>
+  </div>
+  <div class="box accent">
+    <span class="label mono">use=reference</span>
+    <span class="big">Retain · index · cite</span>
+    <span class="body">A ceiling on reuse. It does not say yes or no to any purpose.</span>
+    <span class="line">search=yes, ai-train=no,<br /><em>use=reference</em></span>
+  </div>
+</div>
+<div class="foot">
+  <span><strong>Purpose and use are separate policy dimensions.</strong></span
+  ><span>Source: Cloudflare docs</span>
+</div>

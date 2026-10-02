@@ -1,30 +1,65 @@
 ---
-title: "How to set the Content-Signal HTTP header"
-description: "A step-by-step implementation guide for publishing a Content-Signal response header, and where to configure it depending on your hosting setup."
+title: "How to set Content Signals: the robots.txt directive and the Content-Signal header"
+seoTitle: "How to set Content Signals in robots.txt"
+description: "A step-by-step guide to publishing Content Signals: the documented robots.txt Content-Signal directive, the optional use field, and the HTTP header variant."
 category: "implementation"
 publishedDate: "2026-07-24"
+updatedDate: "2026-10-02"
 ---
 
-Content Signals is an emerging convention for declaring simple, machine-readable permissions —
-such as whether AI training is allowed — as comma-separated `key=value` pairs, most commonly
-delivered as a `Content-Signal` HTTP response header.
+Content Signals is an emerging convention for declaring simple, machine-readable preferences —
+such as whether AI training is allowed — as comma-separated `key=value` pairs. The Content Signals
+Policy ([contentsignals.org](https://contentsignals.org/)) and Cloudflare document it as a
+`Content-Signal` line inside a `robots.txt` group. Some sites also send the same pairs as a
+`Content-Signal` HTTP response header; that is the form CrawlPact's checker currently reads (see
+step 4).
 
 ## Step 1: Decide the values you want to declare
 
-The currently-documented keys are `search`, `ai-train`, and `ai-input`, each set to `yes` or
-`no`. For example, to allow search use but disallow AI training:
+The three purpose keys are `search`, `ai-input` and `ai-train`, each set to `yes` or `no`. A key you
+leave out neither grants nor restricts that use. For example, to allow search use but disallow AI
+training:
 
-```
+```txt
 Content-Signal: search=yes, ai-train=no
 ```
 
-## Step 2: Add the header at your server or CDN
+Cloudflare is also testing an optional fourth field, `use`, which sets a ceiling on how much a
+crawler may keep and reuse: `immediate`, `reference` or `full`, from narrowest to broadest. It does
+not replace the purpose keys — state `ai-train=no` explicitly if that is your intent. As of 2
+October 2026 contentsignals.org does not yet document `use`; see [what `immediate`, `reference` and
+`full` mean](/insights/cloudflare-content-signals-use-reference/) before adding it.
 
-Where you configure this depends on your hosting setup — the header needs to be added by
-whatever serves your responses:
+```txt
+Content-Signal: search=yes, ai-train=no, use=reference
+```
+
+## Step 2: Add the directive to `robots.txt`
+
+Put the line inside the `robots.txt` group it applies to — usually the `User-agent: *` group:
+
+```txt
+User-Agent: *
+Content-Signal: search=yes, ai-train=no
+Allow: /
+```
+
+A crawler-specific group can carry its own line if you want different preferences for one token.
+Content Signals sits alongside your `Allow` and `Disallow` rules; it does not replace them.
+
+**On Cloudflare**, the managed `robots.txt` setting adds `Content-signal: search=yes, ai-train=no,
+use=reference` for you. Cloudflare announced on 15 September 2026 that Managed robots.txt is being
+deprecated in favour of Bot Preference Sync — check your live `robots.txt` after any change. See the
+[Cloudflare platform guide](/platforms/cloudflare/).
+
+## Step 3 (optional): Send the same pairs as an HTTP response header
+
+Neither contentsignals.org nor Cloudflare documents a header form, so treat it as a supplement to
+the `robots.txt` line, not a replacement. If you also want the header — for example so CrawlPact's
+checker can read it — add it wherever your responses are generated:
 
 - **Netlify** — a `_headers` file in your publish directory:
-  ```
+  ```txt
   /*
     Content-Signal: search=yes, ai-train=no
   ```
@@ -40,25 +75,25 @@ whatever serves your responses:
   }
   ```
 - **Cloudflare Pages/Workers Assets** — a `_headers` file at your project root, in the same
-  `path` / `  Header: value` format Netlify uses (this is the same mechanism CrawlPact's own
-  site uses for its security headers).
-- **Reverse proxy / web server** (Nginx, Apache, Caddy) — add a response header directive in your
+  `path` / `  Header: value` format Netlify uses.
+- **Reverse proxy / web server** (Nginx, Apache, Caddy) — a response header directive in your
   site configuration (e.g. Nginx's `add_header`, Apache's `Header set`).
 - **WordPress** — a `functions.php` snippet (or a small plugin) hooked to the `send_headers`
-  action, calling `header('Content-Signal: search=yes, ai-train=no')`, since WordPress's own
-  request handling is what generates the response.
-- **Application framework** — set the header directly in your application's response-handling
-  code if you control it there instead.
+  action, calling `header('Content-Signal: search=yes, ai-train=no')`.
+- **Application framework** — set the header in your application's response-handling code.
 
-If your platform isn't listed above, consult its documentation for adding a custom response
-header — the syntax varies, but the underlying task (attach one HTTP header to every response) is
-the same everywhere.
+Keep the header and the `robots.txt` line identical; two different statements of the same
+preference invite a crawler to pick either.
 
-## Step 3: Verify
+## Step 4: Verify
 
-Run CrawlPact's [Content Signals checker](/tools/content-signals-checker/). It reports whether a
-`Content-Signal` header was detected on your homepage, and which recognised keys and values it
-found.
+Fetch `https://yourdomain.com/robots.txt` directly and confirm the `Content-Signal` line appears in
+the group you intended — this is the authoritative check for the documented form.
+
+CrawlPact's [Content Signals checker](/tools/content-signals-checker/) reports whether a
+`Content-Signal` **response header** is present on your homepage and which of `search`, `ai-input`
+and `ai-train` it declares. It does not currently read `Content-Signal` lines inside `robots.txt`,
+and it shows other fields, such as `use`, as unrecognised rather than interpreting them.
 
 ## Keep it consistent with your other declarations
 
@@ -69,4 +104,5 @@ the same site, since a crawler reading only one of the two could reach either co
 ## What this doesn't do
 
 Content Signals is a declaration, not technical enforcement — see [/limitations](/limitations/).
-Adoption by AI crawler operators varies, since this is still an emerging convention.
+Cloudflare documents that its own Browser Run `/crawl` endpoint honours these signals; whether any
+other crawler does is up to its operator.

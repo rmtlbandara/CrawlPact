@@ -4,6 +4,7 @@ seoTitle: "RSL vs. Content Signals vs. robots.txt: which wins?"
 description: "robots.txt, RSL and Content Signals can each express AI training permissions. How to keep the three consistent, and what happens when they disagree."
 category: "decision"
 publishedDate: "2026-07-24"
+updatedDate: "2026-10-02"
 ---
 
 `robots.txt`, RSL, and Content Signals can each express a permission or restriction relevant to
@@ -16,8 +17,10 @@ them; that's left entirely to the site owner.
 - **RSL** (Really Simple Licensing) — an XML declaration at `/.well-known/rsl.xml`, expressing
   permitted and prohibited uses (for example, permitting search use while prohibiting training
   use) plus optional payment terms.
-- **Content Signals** — a `Content-Signal` HTTP response header (or, per the specification,
-  potentially a `robots.txt` directive) expressing simple `key=value` pairs like `ai-train=no`.
+- **Content Signals** — a `Content-Signal` directive inside `robots.txt` (the form the Content
+  Signals Policy and Cloudflare document; some sites also send it as an HTTP response header)
+  expressing simple `key=value` pairs like `ai-train=no`, plus an optional `use` ceiling that
+  Cloudflare is testing.
 
 ## No single mechanism "wins"
 
@@ -30,7 +33,8 @@ intent to reach every crawler that might check any one of them.
 
 CrawlPact's conflict detector specifically flags one disagreement: RSL prohibiting training use
 while Content Signals declares `ai-train=yes` for the same site — a direct contradiction a
-crawler could resolve either way depending on which signal it reads. It does not (and cannot)
+crawler could resolve either way depending on which signal it reads. Its Content Signals check
+reads the homepage's `Content-Signal` response header, not a `Content-Signal` line in `robots.txt`. It does not (and cannot)
 resolve the disagreement for you; it only surfaces it so you can fix the declaration that's wrong.
 
 ## The decision

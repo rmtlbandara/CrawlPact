@@ -44,6 +44,13 @@ const ROUTES = [
   "/insights",
   "/insights/robots-txt-noindex-bing-site-scan-case-study",
   "/insights/google-vs-bing-ai-search-visibility",
+  // A four-column lever table and a timeline table, both in labelled scroll regions.
+  "/insights/google-preferred-sources-ai-mode-ai-overviews",
+  // Five-column comparison table; code blocks (focusable scrolling <pre>) with long header lines.
+  "/insights/google-multimodal-search-performance-reporting",
+  "/insights/cloudflare-disallow-ai-training-search-discovery",
+  "/insights/cloudflare-content-signals-use-reference",
+  "/insights/web-bot-auth-ai-agent-verification",
   "/for/agencies",
   "/for/publishers",
   "/for/saas-and-documentation",
