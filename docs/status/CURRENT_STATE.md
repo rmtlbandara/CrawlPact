@@ -41,6 +41,14 @@ the Resources menu and footer, eight first-party events, and a manual IndexNow c
 at runtime: no migration, no scanner change. Production status of this release is recorded in
 `docs/baseline/2026-10-03-compare-launch/`; RISK-047 tracks the documented-capability basis.
 
+**Phase 1 product-wide UI/UX overhaul, deployed 2026-10-01 (`8e370d2`):** Evidence Observatory
+2.0 across the public site, reports, customer app and Super Admin — a five-entry public IA, a
+rebuilt homepage around an inline Policy Signal Map, one shared editorial reading system and page
+shells for every content, trust, legal and method page, a sidebar customer app shell, a regrouped
+admin shell, UTC timestamps, 15 meta descriptions brought into 25–160, and a regenerated OG image
+family. No URL, canonical, migration, dependency or CSP change. Evidence:
+`docs/baseline/2026-10-01-product-ui-overhaul-phase1/`.
+
 **CrawlPact Insights Phase 1, deployed 2026-09-30 (`dae55a9`):** a prerendered `/insights/` hub and
 five source-verified launch Insights, `BlogPosting` structured data on those pages only, sitemap
 81 → 87 URLs, footer and homepage discovery, five first-party events, and `/insights/*` articles on

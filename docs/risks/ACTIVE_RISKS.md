@@ -8,7 +8,7 @@ below rather than duplicated. Do not maintain a third active-risk list anywhere 
 
 Statuses: `open` · `mitigating` · `accepted` · `blocked` · `monitoring`.
 
-Last reviewed: 2026-10-02 (next-four Insights release: added RISK-046, Content Signals check reads only the HTTP-header form; RISK-043 update for five new time-sensitive Insights). Prior review: 2026-09-30 (Insights owner actions complete: RISK-039 Bing Site Scan now 87 / 0 / 87, still only the accepted decorative-alt reading; added RISK-045 over-long meta descriptions on 16 non-Insights pages. Earlier: Insights Phase 1 deployed, `dae55a9`: RISK-038 recurrence recorded; RISK-041/042/044 remain open and RISK-043 monitoring, all reviewed post-deploy — see each entry. Earlier the same day, Insights Phase 1: added RISK-041 inert `prose` styling on Markdown pages, RISK-042 missing `/og/platforms.png` and `/og/for.png`, RISK-043 Insights time-sensitive vendor claims, RISK-044 incomplete Google-Extended crawler reference). Earlier the same day (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
+Last reviewed: 2026-10-02 (next-four Insights release: added RISK-046, Content Signals check reads only the HTTP-header form; RISK-043 update for five new time-sensitive Insights). Prior review: 2026-10-01 (product-wide UI/UX overhaul live, `8e370d2`: closed RISK-041 shared reading styles and RISK-042 missing OG images — both moved to `RISK_ARCHIVE.md` as ARC-041/ARC-042; RISK-045 narrowed to the immutable research publication summary; RISK-038 recurrence recorded). Prior review: 2026-09-30 (Insights owner actions complete: RISK-039 Bing Site Scan now 87 / 0 / 87, still only the accepted decorative-alt reading; added RISK-045 over-long meta descriptions on 16 non-Insights pages. Earlier: Insights Phase 1 deployed, `dae55a9`: RISK-038 recurrence recorded; RISK-041/042/044 remain open and RISK-043 monitoring, all reviewed post-deploy — see each entry. Earlier the same day, Insights Phase 1: added RISK-041 inert `prose` styling on Markdown pages, RISK-042 missing `/og/platforms.png` and `/og/for.png`, RISK-043 Insights time-sensitive vendor claims, RISK-044 incomplete Google-Extended crawler reference). Earlier the same day (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
 RISK-036: severity reduced P2→P3, impact/mitigation corrected to reflect that origin-pinned
 WebAuthn, self-referential CSRF, and the Cloudflare host boundary are now implemented and
 live-attached (Phase 2/3), not merely designed — closure still gated on Phase 4's remaining live
@@ -508,6 +508,12 @@ Deterministic quality passed on every attempt; each commit eventually went fully
 changed (`a74112a` run `36687058850` attempt 2; `dae55a9` run `36699657937` attempt 1; PR #242 run
 `36693237459` attempt 4). The trigger for a direct root-cause look is still met.
 
+**Update — 2026-10-01 (product-wide UI/UX overhaul, PR #247)**: recurred again. PR #247's run
+`36885109220` and `main` `8e370d2`'s run `36892732594` each needed a second attempt of the browser
+job; the first attempts failed on authenticated-route waits (timeouts, a different spec set each
+time), while the deterministic quality job passed on every attempt. Both reruns went fully green
+with no test changed. The trigger for a direct root-cause look is still met; status unchanged.
+
 - **Acceptance criteria for closure**: either a root cause is identified in the CI runner or
   Cloudflare Preview edge path (e.g. a specific resource-contention window, a runner sizing issue),
   or a sustained period of releases pass browser-smoke/Lighthouse on the first attempt at the
@@ -592,57 +598,6 @@ accessibility-correct decorative images to silence the scanner.
 
 ---
 
-### RISK-041 — Markdown content pages render with no typographic structure
-
-- **Category**: Content UX / readability · **Severity**: P3
-- **Impact**: guides, platform guides, crawler pages and vertical pages wrap their Markdown body in
-  `prose prose-neutral`, but the site ships no Tailwind typography plugin, so those classes do
-  nothing. Tailwind's preflight then renders every `##` heading at body size and weight, lists
-  without bullets and paragraphs without spacing (confirmed live on
-  `/guides/robots-txt-vs-meta-robots-vs-x-robots-tag/`, 2026-09-30). Headings stay semantic, so
-  crawlers still see the structure; human readers don't.
-- **Evidence**: `apps/web/src/styles/global.css` (no `@plugin`), `apps/web/package.json` (no
-  `@tailwindcss/typography`); Insights Phase 1 completion report.
-- **Current mitigation**: Insights (`/insights/<slug>/`) use scoped, token-based reading styles
-  (`.insight-body` in `pages/insights/[slug].astro`) and are unaffected. The other templates were
-  deliberately not changed in the Insights phase (no unrelated refactoring).
-- **Owner**: Product owner · **Trigger**: next content-template pass
-- **Review date**: 2026-09-30 · **Target phase**: next content pass
-- **Status**: open
-- **Acceptance criteria for closure**: one shared reading style (the `.insight-body` rules
-  generalised, or the typography plugin) applied to every Markdown template, verified at 360/768/
-  1280 px with the a11y suite passing.
-
-**Update — 2026-09-30 (post-deploy)**: the five live Insights articles were visually verified at
-320–1920 px (headings, lists, tables, inline code, callouts, sources): readable, because they use the
-scoped `.insight-body` styles. The risk now concerns only the other Markdown templates. Status
-unchanged: **open**.
-
----
-
-### RISK-042 — `/og/platforms.png` and `/og/for.png` do not exist (social previews 404)
-
-- **Category**: SEO / social sharing · **Severity**: P4
-- **Impact**: all six `/platforms/*` pages set `og:image` to `/og/platforms.png` and the four `/for/*`
-  pages to `/og/for.png`; neither file was ever generated, and both return 404 in production
-  (2026-09-30). Shares of those pages show no image. Search indexing is unaffected.
-- **Evidence**: `curl -I https://crawlpact.com/og/platforms.png` → 404;
-  `scripts/og-image-sources/` has no `platforms.svg`/`for.svg`; `pnpm seo:rendered:validate` now
-  warns for the six prerendered platform pages (`/for/*` is SSR, outside the build scan).
-- **Current mitigation**: the rendered validator now reports a missing `og:image` file (error for
-  Insights, warning elsewhere) so the gap is visible on every build.
-- **Owner**: Product owner · **Trigger**: next SEO pass
-- **Review date**: 2026-09-30 · **Target phase**: next SEO pass
-- **Status**: open
-- **Acceptance criteria for closure**: `platforms.svg` and `for.svg` sources added and rasterised by
-  `scripts/generate-og-images.mjs`; the validator warning cleared; both URLs return 200.
-
-**Update — 2026-09-30 (post-deploy)**: Insights do not reference either file (every Insight
-`og:image` returned 200 in production), so it did not block this release. Status unchanged:
-**open**.
-
----
-
 ### RISK-043 — Insights describe fast-moving vendor features (preview status, dates, metrics)
 
 - **Category**: Content accuracy · **Severity**: P3
@@ -718,6 +673,17 @@ this release. Status: **open**.
 - **Status**: open
 - **Acceptance criteria for closure**: every listed page rewritten to 25–160 characters without
   changing its search intent; the warning then promoted to an error sitewide.
+
+**Update — 2026-10-01 (product-wide UI/UX overhaul, `8e370d2`, live 2026-10-01)**: narrowed to one
+page. All listed pages except one were rewritten to 25–160 characters with unchanged intent (the
+homepage, sample report, both crawler pages, three guides, four platform pages, pricing, registry
+and both `/for/*` pages), and `seo:rendered:validate` now **errors** sitewide on an out-of-range
+description or a missing `og:image` file. The remaining exception is
+`/research/ai-crawler-registry-landscape-september-2026/` (216 characters): its description is the
+publication's recorded summary, and a published research release may change only through the
+research correction process, so it was deliberately left as is. Production check
+2026-10-01: rewritten descriptions served live. Status: **open (one page)**. Closure: correct the
+summary through the research correction process, or record that an immutable publication is exempt.
 
 ---
 

@@ -99,6 +99,23 @@ P1–P13 in `docs/seo/INSIGHTS_SEARCH_INTENT_AND_SOURCE_REGISTER.md`.
   resources (no `updatedDate` change).
 - Insights E2E, a11y and responsive suites include the new article.
 
+## Production deployment (2026-10-01) — Phase 1 product-wide UI/UX, trust, SEO and image overhaul
+
+PR #247 was squash-merged as `8e370d2`. Main CI run `36892732594` passed on attempt 2 (attempt 1
+hit the RISK-038 authenticated-route flake only). Preview run `36897394757` passed (smoke 39/39,
+Lighthouse performance 98–100, accessibility 100). Production deployed via `deploy-production.yml`
+run `36932993517`:
+
+- Worker version `e8dc5885-c9d0-416a-9642-ccec1a162855` (deployment `111cbb61`, 2026-10-01T22:20:55Z);
+- artifact checksum `a51223bfb8c5…`, 365 files;
+- no D1 migrations; in-workflow smoke 43/43;
+- rollback target `18be8620-27c0-4e81-b050-eb5f7ead527d` (`f140596`).
+
+Verified live: independent smoke 43/43, new templates served, new OG images 200 (`platforms`,
+`for`, `observatory`, `policy-signal-map`), the removed artwork 404, sitemap 87 URLs, robots and
+indexability unchanged, origin redirects intact, Google sign-in rendering in English, no horizontal
+overflow on 17 pages × 6 widths. Closes RISK-041 and RISK-042; narrows RISK-045 to one page.
+
 ### Phase 1 product-wide UI/UX, trust, SEO and image overhaul (PR #247)
 
 Evidence and decisions: `docs/baseline/2026-10-01-product-ui-overhaul-phase1/`.
