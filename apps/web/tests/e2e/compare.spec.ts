@@ -27,6 +27,15 @@ function countLoads(page: Page): { value: number } {
   return loads;
 }
 
+/**
+ * Waits for the first view beacon, then a short window in which a duplicate would arrive. Not
+ * `networkidle`: the CI dev server keeps a connection open, so the network never goes idle.
+ */
+async function settleViews(page: Page, views: Request[]): Promise<void> {
+  await expect.poll(() => views.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
+  await page.waitForTimeout(1_500);
+}
+
 function trackBody(request: Request): { eventName: string; properties?: Record<string, string> } {
   return request.postDataJSON() as { eventName: string; properties?: Record<string, string> };
 }
@@ -98,8 +107,7 @@ test.describe("Compare hub", () => {
     await expect(matrix.locator("tbody tr")).toHaveCount(8);
     await expect(matrix.locator("thead th")).toHaveCount(7);
     await expect(page.getByText("does not mean the product lacks it")).toBeVisible();
-    await page.waitForLoadState("networkidle");
-    expect(views.length).toBeGreaterThanOrEqual(1);
+    await settleViews(page, views);
     expect(views).toHaveLength(loads.value);
     expect(trackBody(views[0]!).properties).toEqual({ page_type: "hub" });
   });
@@ -157,8 +165,7 @@ test.describe("Comparison article", () => {
       }
     });
     await page.goto(`/compare/${slug}/`);
-    await page.waitForLoadState("networkidle");
-    expect(views.length).toBeGreaterThanOrEqual(1);
+    await settleViews(page, views);
     expect(views).toHaveLength(loads.value);
     expect(trackBody(views[0]!).properties).toEqual({
       page_type: "comparison",
