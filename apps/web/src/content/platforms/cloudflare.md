@@ -54,7 +54,9 @@ or AI Crawl Control is enabled, or which per-crawler rules you've set) — only 
 those settings produce. It also cannot verify Cloudflare's own internal enforcement of AI Crawl
 Control's allow/block rules (i.e., whether Cloudflare is actually blocking a crawler at the edge)
 — that is a Cloudflare platform capability CrawlPact does not have visibility into; CrawlPact
-audits publicly declared policy signals, not edge-level enforcement logs.
+audits publicly declared policy signals, not edge-level enforcement logs. How the two layers fit
+together as products is covered in
+[CrawlPact vs Cloudflare AI Crawl Control](/compare/cloudflare-ai-crawl-control/).
 
 ## Where crawler policy may originate on Cloudflare
 

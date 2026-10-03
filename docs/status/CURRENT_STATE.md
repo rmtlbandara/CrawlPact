@@ -34,6 +34,13 @@ independently confirmed live (see the Phase 7 completion report).
 **Production and the default branch (`main`) are aligned** — no known drift as of the last
 deployed commit (`16fb160`).
 
+**`/compare/` decision-support layer (2026-10-03, branch `feat/compare-decision-layer`):** a
+prerendered hub, a comparison-methodology page and five evidence-based comparisons (Cloudflare AI
+Crawl Control, Known Agents, Vercel AI Bot Management, MaxAEO, TollBit), sitemap 92 → 99, Compare in
+the Resources menu and footer, eight first-party events, and a manual IndexNow client. Content-only
+at runtime: no migration, no scanner change. Production status of this release is recorded in
+`docs/baseline/2026-10-03-compare-launch/`; RISK-047 tracks the documented-capability basis.
+
 **CrawlPact Insights Phase 1, deployed 2026-09-30 (`dae55a9`):** a prerendered `/insights/` hub and
 five source-verified launch Insights, `BlogPosting` structured data on those pages only, sitemap
 81 → 87 URLs, footer and homepage discovery, five first-party events, and `/insights/*` articles on

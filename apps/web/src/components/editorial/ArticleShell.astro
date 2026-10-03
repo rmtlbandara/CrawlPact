@@ -13,8 +13,13 @@ export type Props = {
   eyebrow: string;
   title: string;
   lede?: string;
+  /**
+   * Show the aside only in the 1280px+ sidebar. For pages whose answer must come first on small
+   * screens (/compare/), where the aside would otherwise push the body far down. Default false.
+   */
+  asideDesktopOnly?: boolean;
 };
-const { eyebrow, title, lede } = Astro.props;
+const { eyebrow, title, lede, asideDesktopOnly = false } = Astro.props;
 const hasAside = Astro.slots.has("aside");
 ---
 
@@ -47,7 +52,12 @@ const hasAside = Astro.slots.has("aside");
   >
     {
       hasAside && (
-        <aside class="flex min-w-0 flex-col gap-4 2xl:sticky 2xl:top-24 2xl:col-start-2 2xl:row-start-1 2xl:self-start">
+        <aside
+          class:list={[
+            "min-w-0 flex-col gap-4 2xl:sticky 2xl:top-24 2xl:col-start-2 2xl:row-start-1 2xl:self-start",
+            asideDesktopOnly ? "hidden 2xl:flex" : "flex",
+          ]}
+        >
           <slot name="aside" />
         </aside>
       )

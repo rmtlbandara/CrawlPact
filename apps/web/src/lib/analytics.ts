@@ -185,6 +185,19 @@ export const PRODUCT_EVENT_NAMES = [
   "insight_audit_cta_clicked",
   "insight_related_content_clicked",
   "insight_source_clicked",
+  // CrawlPact /compare/ (2026-10-03). Controlled dimensions only — `page_type`, `comparison_key`
+  // (the public slug), `competitor_category`, `destination_type`, `source_type`, `cta_location`.
+  // Never a URL, visitor identifier, audited domain or report ID — see
+  // docs/analytics/PRODUCT_EVENT_REGISTRY.md ("Compare"). The audit start itself stays the
+  // existing server-side `audit_started`; no duplicate compare-specific copy is recorded.
+  "compare_hub_viewed",
+  "compare_methodology_viewed",
+  "comparison_viewed",
+  "comparison_source_clicked",
+  "comparison_related_content_clicked",
+  "comparison_methodology_clicked",
+  "comparison_sample_report_clicked",
+  "comparison_audit_cta_clicked",
 ] as const;
 
 export type ProductEventName = (typeof PRODUCT_EVENT_NAMES)[number];

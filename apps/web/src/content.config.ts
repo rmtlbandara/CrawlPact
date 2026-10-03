@@ -1,6 +1,13 @@
 import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
 import { INSIGHT_CATEGORIES, INSIGHT_CTA_VARIANTS } from "./lib/insights";
+import {
+  CAPABILITY_KEYS,
+  CAPABILITY_VALUES,
+  COMPARISON_SOURCE_TYPES,
+  COMPARISON_TYPES,
+  COMPETITOR_CATEGORIES,
+} from "./lib/compare";
 
 /**
  * Content collections back the crawler directory and guides index (SRS
@@ -163,4 +170,76 @@ const insights = defineCollection({
   }),
 });
 
-export const collections = { crawlers, guides, verticals, platforms, insights };
+const capabilityCell = z.object({
+  value: z.enum(CAPABILITY_VALUES),
+  // Every competitor cell explains itself — a bare "Yes"/"No" oversimplifies these products.
+  note: z.string().min(10),
+});
+
+/**
+ * CrawlPact `/compare/` decision-support layer (2026-10-03). Evidence-based, documented-capability
+ * comparisons served at /compare/<slug>/ — see docs/content/COMPARISON_CONTENT_STANDARD.md for the
+ * publication gate and docs/seo/COMPARE_SEARCH_INTENT_AND_SOURCE_REGISTER.md for each page's
+ * intent ownership and claim-to-source map. `scripts/lib/compare-validate.mjs` enforces what zod
+ * can't (mandatory sections, intent collisions, similarity, source coverage, image files).
+ */
+const comparisons = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/comparisons" }),
+  schema: z.object({
+    /** Editorial headline: the H1, Article `headline` and `og:title`. Always "CrawlPact vs …". */
+    title: z.string().startsWith("CrawlPact vs "),
+    /** Hand-written search title for a headline over the title ceiling (lib/seo-title.ts). */
+    seoTitle: z.string().startsWith("CrawlPact vs ").optional(),
+    description: z.string().min(25).max(160),
+    /** One- or two-sentence decision summary — the hub card text. */
+    summary: z.string().min(40),
+    /** Current product name, as the vendor writes it; also the breadcrumb label. */
+    competitor: z.string(),
+    /** Former product names, mentioned only as entity context (never a second URL). */
+    competitorFormerNames: z.array(z.string()).optional(),
+    competitorVendor: z.string(),
+    competitorCategory: z.enum(COMPETITOR_CATEGORIES),
+    comparisonType: z.enum(COMPARISON_TYPES),
+    primaryIntent: z.string().min(3),
+    secondaryIntents: z.array(z.string().min(3)).default([]),
+    excludedIntents: z
+      .array(z.object({ intent: z.string().min(3), ownedBy: z.string().startsWith("/") }))
+      .min(1, "Every comparison must declare the intents it does not own."),
+    publishedDate: z.string(),
+    updatedDate: z.string().optional(),
+    // When every competitor claim was last re-read against its source — distinct from
+    // publishedDate/updatedDate and never bumped without a real recheck.
+    factsVerifiedDate: z.string(),
+    image: z.object({ alt: z.string().min(40) }),
+    atAGlance: z
+      .array(z.object({ dimension: z.string(), crawlpact: z.string(), competitor: z.string() }))
+      .min(4),
+    capabilities: z.object(
+      Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, capabilityCell])) as Record<
+        (typeof CAPABILITY_KEYS)[number],
+        typeof capabilityCell
+      >,
+    ),
+    sources: z
+      .array(
+        z.object({
+          title: z.string(),
+          publisher: z.string(),
+          url: z.string().url(),
+          sourceType: z.enum(COMPARISON_SOURCE_TYPES),
+          verifiedDate: z.string(),
+          supportsClaims: z.array(z.string()).min(1),
+        }),
+      )
+      .min(3, "Every comparison must cite at least three sources."),
+    relatedComparisonSlugs: z.array(z.string()).max(3).optional(),
+    relatedGuideSlugs: z.array(z.string()).optional(),
+    relatedInsightSlugs: z.array(z.string()).optional(),
+    relatedPlatformSlugs: z.array(z.string()).optional(),
+    relatedToolPaths: z.array(z.string().startsWith("/tools/")).optional(),
+    draft: z.boolean().default(false),
+    indexable: z.boolean().default(true),
+  }),
+});
+
+export const collections = { crawlers, guides, verticals, platforms, insights, comparisons };

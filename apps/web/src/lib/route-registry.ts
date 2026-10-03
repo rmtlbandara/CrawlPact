@@ -38,6 +38,9 @@ export const PRERENDERED_ROUTES = [
   "/guides",
   "/platforms",
   "/insights",
+  // CrawlPact /compare/ (2026-10-03) — docs/content/COMPARISON_CONTENT_STANDARD.md.
+  "/compare",
+  "/compare/methodology",
   "/methodology",
   "/scoring",
   "/observatory/methodology",
@@ -74,6 +77,8 @@ export const PRERENDERED_COLLECTION_PREFIXES = [
   "/platforms/",
   // CrawlPact Insights (Phase 1, 2026-09-30) — docs/content/INSIGHTS_CONTENT_STANDARD.md.
   "/insights/",
+  // CrawlPact /compare/ (2026-10-03) — head-to-head comparisons.
+  "/compare/",
 ];
 
 /** Every static indexable route, canonical form (trailing slash, "/" excepted). */

@@ -13,6 +13,8 @@ import { parse as parseYaml } from "yaml";
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 const PLATFORMS_DIR = path.join(REPO_ROOT, "apps/web/src/content/platforms");
 const INSIGHTS_DIR = path.join(REPO_ROOT, "apps/web/src/content/insights");
+// /compare/ comparisons (2026-10-03): their vendor sources are checked here, never in CI.
+const COMPARISONS_DIR = path.join(REPO_ROOT, "apps/web/src/content/comparisons");
 const TIMEOUT_MS = 10_000;
 
 // help.shopify.com returns HTTP 403 to automated/datacenter-origin requests (confirmed via curl
@@ -27,6 +29,7 @@ function loadOfficialSources() {
   for (const [dir, field] of [
     [PLATFORMS_DIR, "officialSources"],
     [INSIGHTS_DIR, "sources"],
+    [COMPARISONS_DIR, "sources"],
   ]) {
     for (const filename of readdirSync(dir)) {
       if (!filename.endsWith(".md")) continue;

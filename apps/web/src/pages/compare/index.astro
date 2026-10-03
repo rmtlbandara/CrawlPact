@@ -1,0 +1,420 @@
+---
+// CrawlPact /compare/ hub (2026-10-03) — the decision-support layer. See
+// docs/content/COMPARISON_CONTENT_STANDARD.md. Prerendered; no client framework.
+export const prerender = true;
+import { getCollection } from "astro:content";
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import CompareAnalytics from "../../components/CompareAnalytics.astro";
+import PageIntro from "../../components/PageIntro.astro";
+import { formatInsightDate as formatDate } from "../../lib/insights";
+import {
+  CAPABILITY_KEYS,
+  CAPABILITY_LABEL,
+  CAPABILITY_VALUE_LABEL,
+  COMPARISON_CTA,
+  COMPETITOR_CATEGORIES,
+  COMPETITOR_CATEGORY_LABEL,
+  CRAWLPACT_CAPABILITIES,
+  type CapabilityValue,
+} from "../../lib/compare";
+
+const comparisons = (
+  await getCollection("comparisons", ({ data }) => !data.draft && data.indexable)
+).sort(
+  (a, b) =>
+    COMPETITOR_CATEGORIES.indexOf(a.data.competitorCategory) -
+    COMPETITOR_CATEGORIES.indexOf(b.data.competitorCategory),
+);
+
+const newestVerified = comparisons
+  .map((entry) => entry.data.factsVerifiedDate)
+  .sort()
+  .at(-1);
+
+// Value styling is deliberately muted — the matrix is evidence, not a scoreboard.
+const VALUE_CLASS: Record<CapabilityValue, string> = {
+  yes: "text-neutral-950",
+  partial: "text-neutral-800",
+  "plan-dependent": "text-neutral-800",
+  no: "text-neutral-700",
+  "not-verified": "text-neutral-600 italic",
+};
+
+const LAYERS = [
+  {
+    name: "Declared policy",
+    question: "What does our website publicly ask crawlers to do — and do the signals agree?",
+    where: "CrawlPact",
+  },
+  {
+    name: "Observed traffic",
+    question: "Which crawlers, agents and AI-referred visitors actually arrived?",
+    where: "Known Agents, Cloudflare AI Crawl Control, TollBit Analytics",
+  },
+  {
+    name: "Enforcement",
+    question: "What happens to a request from an AI crawler — allow, log, block or redirect?",
+    where: "Cloudflare AI Crawl Control, Vercel AI Bot Management, TollBit's bot paywall",
+  },
+  {
+    name: "AI-answer visibility",
+    question: "Is our brand mentioned, recommended and cited in AI-generated answers?",
+    where: "MaxAEO",
+  },
+  {
+    name: "Licensing and monetization",
+    question: "On what commercial terms may an AI system access our content?",
+    where: "TollBit; Cloudflare Pay Per Crawl (private beta)",
+  },
+];
+
+const ROLES = [
+  { href: "/tools/", label: "Free tools", role: "run a bounded check on one signal" },
+  { href: "/guides/", label: "Guides", role: "understand, configure or troubleshoot a mechanism" },
+  {
+    href: "/insights/",
+    label: "Insights",
+    role: "understand a recent change, research or search-reporting development",
+  },
+  { href: "/crawlers/", label: "Crawler directory", role: "look up one documented crawler token" },
+  {
+    href: "/platforms/",
+    label: "Platform guides",
+    role: "see how a hosting platform affects declared policy",
+  },
+];
+---
+
+<MarketingLayout
+  title="Compare AI Crawler Policy and Control Tools | CrawlPact"
+  description="How CrawlPact differs from Cloudflare AI Crawl Control, Known Agents, Vercel, MaxAEO and TollBit: declared policy, traffic, enforcement, visibility, licensing."
+  ogImage="/og/compare.png"
+  extraJsonLd={[
+    {
+      "@type": "CollectionPage",
+      name: "Compare AI crawler policy, monitoring and control tools",
+      url: new URL("/compare/", Astro.site ?? "https://crawlpact.com").toString(),
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: comparisons.map((entry, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          name: entry.data.title,
+          url: new URL(`/compare/${entry.id}/`, Astro.site ?? "https://crawlpact.com").toString(),
+        })),
+      },
+    },
+  ]}
+>
+  <PageIntro
+    eyebrow="Decision support"
+    title="Compare AI crawler policy, monitoring and control tools"
+    lede="CrawlPact audits the crawler policy a website publicly declares. Adjacent tools observe crawler traffic, enforce rules at the edge, track how brands appear in AI answers, or license content — different layers of the same problem. These comparisons show which layer each product works on, so you can choose the right tool, or the right combination."
+  >
+    <Fragment slot="meta">
+      <span>Five evidence-based comparisons</span>
+      <span aria-hidden="true">·</span>
+      <span>No scores, ratings or winners</span>
+      {
+        newestVerified && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>
+              Facts last verified{" "}
+              <time datetime={newestVerified}>{formatDate(newestVerified)}</time>
+            </span>
+          </>
+        )
+      }
+    </Fragment>
+  </PageIntro>
+
+  <div class="mx-auto max-w-site px-4 py-12 sm:px-6">
+    <section aria-labelledby="layers" class="max-w-reading">
+      <h2 id="layers" class="text-h2 text-neutral-950">Five layers, five different questions</h2>
+      <p class="mt-3 text-body text-neutral-700">
+        Most confusion in this market comes from treating different questions as one. A declared
+        policy is not evidence of what crawlers did; traffic analytics are not an audit of what a
+        site publishes; a firewall rule is not a public declaration; and none of these measures how
+        an AI answer describes your brand. CrawlPact keeps three things separate in every report:
+        the{" "}
+        <strong>declared policy</strong>, the <strong>response CrawlPact observed</strong>, and{" "}
+        <strong>actual crawler behaviour</strong>, which no public audit can prove.
+      </p>
+      <ol class="mt-6 flex flex-col gap-3">
+        {
+          LAYERS.map((layer, index) => (
+            <li class="rounded-card border border-neutral-200 bg-white p-4">
+              <p class="text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+                Layer {index + 1} · {layer.name}
+              </p>
+              <p class="mt-1 text-body text-neutral-950">{layer.question}</p>
+              <p class="mt-1 text-supporting text-neutral-600">Where it lives: {layer.where}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <section aria-labelledby="comparisons" class="mt-14">
+      <h2 id="comparisons" class="text-h2 text-neutral-950">The comparisons</h2>
+      <ul class="mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        {
+          comparisons.map((entry) => (
+            <li class="flex">
+              <article class="relative flex w-full flex-col rounded-card border border-neutral-200 bg-white p-5 hover:border-brand-300">
+                <p class="text-metadata font-medium tracking-wide text-neutral-500 uppercase">
+                  {COMPETITOR_CATEGORY_LABEL[entry.data.competitorCategory]}
+                </p>
+                <h3 class="mt-2 text-card-heading text-neutral-950">
+                  <a
+                    href={`/compare/${entry.id}/`}
+                    data-compare-event="comparison_related_content_clicked"
+                    data-compare-destination-type="comparison"
+                    class="after:absolute after:inset-0 hover:text-brand-700"
+                  >
+                    {entry.data.title}
+                  </a>
+                </h3>
+                <p class="mt-2 text-body text-neutral-700">{entry.data.summary}</p>
+                <p class="mt-auto pt-3 text-supporting text-neutral-500">
+                  Facts verified{" "}
+                  <time datetime={entry.data.factsVerifiedDate}>
+                    {formatDate(entry.data.factsVerifiedDate)}
+                  </time>
+                </p>
+              </article>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section aria-labelledby="capability-framework" class="mt-14">
+      <h2 id="capability-framework" class="text-h2 text-neutral-950">Capability framework</h2>
+      <p class="mt-3 max-w-reading text-body text-neutral-700">
+        What each product's own documentation establishes, row by row. Each cell gives a value and
+        the reason for it; the linked comparison cites the source.
+      </p>
+      <p class="mt-4 text-supporting text-neutral-600 md:hidden">
+        Scroll the table sideways to see every product.
+      </p>
+      <div
+        class="mt-3 overflow-x-auto rounded-card md:mt-6 border border-neutral-200 bg-white focus-visible:outline-2 focus-visible:outline-brand-600"
+        role="region"
+        aria-labelledby="capability-caption"
+        tabindex="0"
+      >
+        <table class="w-full min-w-[60rem] border-collapse text-supporting md:min-w-[68rem]">
+          <caption id="capability-caption" class="sr-only">
+            Capabilities of CrawlPact and five adjacent products, from each vendor's documentation
+          </caption>
+          <thead>
+            <tr class="bg-neutral-50">
+              <th
+                scope="col"
+                class="sticky left-0 z-10 w-32 border-b border-neutral-200 bg-neutral-50 px-3 py-2.5 md:w-56 text-left font-semibold text-neutral-950"
+              >
+                Capability
+              </th>
+              <th
+                scope="col"
+                class="border-b border-neutral-200 px-3 py-2.5 text-left font-semibold text-neutral-950"
+              >
+                CrawlPact
+              </th>
+              {
+                comparisons.map((entry) => (
+                  <th
+                    scope="col"
+                    class="border-b border-neutral-200 px-3 py-2.5 text-left font-semibold text-neutral-950"
+                  >
+                    <a
+                      href={`/compare/${entry.id}/`}
+                      class="text-brand-700 underline underline-offset-2"
+                    >
+                      {entry.data.competitor}
+                    </a>
+                  </th>
+                ))
+              }
+            </tr>
+          </thead>
+          <tbody>
+            {
+              CAPABILITY_KEYS.map((key) => (
+                <tr class="align-top">
+                  <th
+                    scope="row"
+                    class="sticky left-0 z-10 w-32 border-b border-neutral-200 bg-white px-3 py-3 text-left font-medium text-neutral-950 md:w-56"
+                  >
+                    {CAPABILITY_LABEL[key]}
+                  </th>
+                  <td class="border-b border-neutral-200 bg-brand-50/40 px-3 py-3">
+                    <span
+                      class={`block font-semibold ${VALUE_CLASS[CRAWLPACT_CAPABILITIES[key].value]}`}
+                    >
+                      {CAPABILITY_VALUE_LABEL[CRAWLPACT_CAPABILITIES[key].value]}
+                    </span>
+                    <span class="mt-0.5 block text-metadata text-neutral-600">
+                      {CRAWLPACT_CAPABILITIES[key].note}
+                    </span>
+                  </td>
+                  {comparisons.map((entry) => {
+                    const cell = entry.data.capabilities[key];
+                    return (
+                      <td class="border-b border-neutral-200 px-3 py-3">
+                        <span class={`block font-semibold ${VALUE_CLASS[cell.value]}`}>
+                          {CAPABILITY_VALUE_LABEL[cell.value]}
+                        </span>
+                        <span class="mt-0.5 block text-metadata text-neutral-600">{cell.note}</span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-6 max-w-reading text-body text-neutral-700">
+        <h3 class="text-h3 text-neutral-950">How to read this table</h3>
+        <ul class="mt-3 list-disc space-y-1.5 pl-5">
+          <li>
+            <strong>Yes</strong> and <strong>Partial</strong> mean the vendor's own documentation describes
+            the capability, fully or in a narrower form. <strong>Plan dependent</strong> means it exists
+            but depends on plan, beta access or configuration.
+          </li>
+          <li>
+            <strong>No</strong> is used for a competitor only when its own documentation sets the boundary
+            — for example, a feature that works only on that vendor's platform.
+          </li>
+          <li>
+            <strong>Not verified</strong> means the documentation reviewed did not establish the capability.
+            It does not mean the product lacks it.
+          </li>
+          <li>
+            A row is a simplification. Products that answer different questions are rarely
+            substitutes, and several pairs work best together — each comparison explains when.
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="choose" class="mt-14 max-w-reading">
+      <h2 id="choose" class="text-h2 text-neutral-950">Start from your question</h2>
+      <dl class="mt-4 flex flex-col gap-4 text-body">
+        <div>
+          <dt class="font-semibold text-neutral-950">
+            "Does our live site declare the crawler policy we intended?"
+          </dt>
+          <dd class="mt-1 text-neutral-700">
+            That is CrawlPact's job, on any host. Pair it with an enforcement or analytics tool when
+            you also need to act on, or see, real requests.
+          </dd>
+        </div>
+        <div>
+          <dt class="font-semibold text-neutral-950">
+            "We're on Cloudflare or Vercel — should we block AI bots?"
+          </dt>
+          <dd class="mt-1 text-neutral-700">
+            Read the <a
+              href="/compare/cloudflare-ai-crawl-control/"
+              class="text-brand-700 underline underline-offset-2">Cloudflare AI Crawl Control</a
+            > or <a
+              href="/compare/vercel-ai-bot-management/"
+              class="text-brand-700 underline underline-offset-2">Vercel AI Bot Management</a
+            > comparison. Both explain why blocking search-purpose crawlers can cost search visibility.
+          </dd>
+        </div>
+        <div>
+          <dt class="font-semibold text-neutral-950">"Which bots actually visit us?"</dt>
+          <dd class="mt-1 text-neutral-700">
+            That needs observed traffic. The <a
+              href="/compare/known-agents/"
+              class="text-brand-700 underline underline-offset-2">Known Agents comparison</a
+            > covers server-side agent analytics and AI referral measurement.
+          </dd>
+        </div>
+        <div>
+          <dt class="font-semibold text-neutral-950">"Do AI answers mention our brand?"</dt>
+          <dd class="mt-1 text-neutral-700">
+            That is AI-answer visibility, a different measurement from crawler access — see the <a
+              href="/compare/maxaeo/"
+              class="text-brand-700 underline underline-offset-2">MaxAEO comparison</a
+            >.
+          </dd>
+        </div>
+        <div>
+          <dt class="font-semibold text-neutral-950">"Can AI companies pay to use our content?"</dt>
+          <dd class="mt-1 text-neutral-700">
+            That is licensing infrastructure — see the <a
+              href="/compare/tollbit/"
+              class="text-brand-700 underline underline-offset-2">TollBit comparison</a
+            >.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section
+      aria-labelledby="where-compare-fits"
+      class="mt-14 max-w-reading rounded-card border border-neutral-200 bg-neutral-50 p-6"
+    >
+      <h2 id="where-compare-fits" class="text-h3 text-neutral-950">
+        Where Compare fits on CrawlPact
+      </h2>
+      <p class="mt-2 text-body text-neutral-700">
+        Compare helps you decide which product or approach suits a problem. For everything else:
+      </p>
+      <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body text-neutral-700">
+        {
+          ROLES.map((item) => (
+            <li>
+              <a href={item.href} class="text-brand-700 underline underline-offset-2">
+                {item.label}
+              </a>{" "}
+              — {item.role}.
+            </li>
+          ))
+        }
+      </ul>
+      <p class="mt-3 text-supporting text-neutral-600">
+        What CrawlPact itself cannot prove is set out on <a
+          href="/limitations/"
+          class="text-brand-700 underline underline-offset-2">Limitations</a
+        >. How these comparisons are researched, sourced and corrected is on the <a
+          href="/compare/methodology/"
+          data-compare-event="comparison_methodology_clicked"
+          data-compare-cta-location="hub"
+          class="text-brand-700 underline underline-offset-2">comparison methodology</a
+        > page.
+      </p>
+    </section>
+
+    <div class="mt-14 rounded-card border border-neutral-200 bg-white p-6 text-center">
+      <h2 class="text-card-heading text-neutral-950">{COMPARISON_CTA.heading}</h2>
+      <p class="mx-auto mt-1.5 max-w-xl text-supporting text-neutral-600">{COMPARISON_CTA.text}</p>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-4">
+        <a
+          href={COMPARISON_CTA.href}
+          data-compare-event="comparison_audit_cta_clicked"
+          data-compare-cta-location="hub"
+          data-compare-destination-type="audit"
+          class="inline-block rounded-control bg-brand-600 px-5 py-2.5 text-body font-medium text-white hover:bg-brand-700"
+        >
+          {COMPARISON_CTA.label}
+        </a>
+        <a
+          href="/sample-report/"
+          data-compare-event="comparison_sample_report_clicked"
+          data-compare-cta-location="hub"
+          data-compare-destination-type="sample-report"
+          class="text-body font-medium text-brand-700 underline underline-offset-2"
+          >View a sample report</a
+        >
+      </div>
+    </div>
+  </div>
+  <CompareAnalytics viewEvent="compare_hub_viewed" pageType="hub" />
+</MarketingLayout>

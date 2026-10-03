@@ -93,6 +93,9 @@ const PAGES = [
   "/platforms/cloudflare/",
   "/insights/",
   "/insights/robots-txt-noindex-bing-site-scan-case-study/",
+  // /compare/ (2026-10-03): the hub (wide capability matrix) and the comparison template.
+  "/compare/",
+  "/compare/cloudflare-ai-crawl-control/",
 ];
 
 const RUNS_PER_PAGE = 3;

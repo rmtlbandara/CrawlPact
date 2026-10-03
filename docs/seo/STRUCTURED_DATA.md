@@ -14,6 +14,10 @@ fabricated reviews or ratings.
 | `HowTo`          | Guides with genuine `Step N:` headings          | ✅ Implemented (2026-07-30), via `extraJsonLd` in `guides/[slug].astro` — only emitted when ≥2 real step headings exist, never fabricated for non-step guides       |
 | `BlogPosting`    | Insight articles (`/insights/<slug>/`)          | ✅ Implemented (2026-09-30) via `articleType`; replaces `Article` on those pages only (never both)                                                                  |
 
+| `CollectionPage` | `/compare/` hub | ✅ Implemented (2026-10-03) via `extraJsonLd`, with an `ItemList` of comparisons |
+| `Article` (compare) | `/compare/<slug>/` | ✅ Implemented (2026-10-03); no Review/Rating/FAQ/SoftwareApplication markup — see STRUCTURED_DATA_AND_METADATA_POLICY.md |
+| `WebPage` | `/compare/methodology/` | ✅ Implemented (2026-10-03) via `extraJsonLd`, with `BreadcrumbList` |
+
 ## Rule
 
 Any structured data block must be generated from the same data the visible page renders (as

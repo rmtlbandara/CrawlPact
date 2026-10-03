@@ -4,6 +4,7 @@ import { createDb } from "@crawlpact/database";
 import { ALL_STATIC_INDEXABLE_ROUTES, canonicalStaticPath } from "../lib/route-registry";
 import { getEnv } from "../lib/env";
 import { listPublishedResearchPublications } from "../lib/admin/research";
+import { COMPARE_METHODOLOGY_UPDATED, newestComparisonDate } from "../lib/compare";
 
 // Server-rendered (not prerendered): the published research list lives in D1,
 // which has no binding at build time. The Worker runs first for every path
@@ -50,6 +51,11 @@ export const GET: APIRoute = async ({ site }) => {
   const verticals = await getCollection("verticals");
   const platforms = await getCollection("platforms");
   const insights = await getCollection("insights");
+  // Drafts and deliberately non-indexable comparisons are never listed (they render noindex).
+  const comparisons = await getCollection(
+    "comparisons",
+    ({ data }) => !data.draft && data.indexable,
+  );
 
   // A D1 failure must not take the whole sitemap down: fall back to the
   // static entries, log it, and mark the degraded response uncacheable so a
@@ -71,10 +77,19 @@ export const GET: APIRoute = async ({ site }) => {
     .sort()
     .at(-1);
 
+  // /compare/ (2026-10-03): the hub lists every comparison, so its lastmod is the newest
+  // comparison content date; the comparison methodology page carries its own substantive-update
+  // date. Both are editorial dates, never deploy timestamps.
+  const staticLastmod: Record<string, string | undefined> = {
+    "/insights": insightsHubLastmod,
+    "/compare": newestComparisonDate(comparisons),
+    "/compare/methodology": COMPARE_METHODOLOGY_UPDATED,
+  };
+
   const entries: UrlEntry[] = [
     ...STATIC_ROUTES.map((path) => ({
       path: canonicalStaticPath(path),
-      ...(path === "/insights" && insightsHubLastmod ? { lastmod: insightsHubLastmod } : {}),
+      ...(staticLastmod[path] ? { lastmod: staticLastmod[path] } : {}),
     })),
     ...crawlers.map((crawler) => ({
       path: `/crawlers/${crawler.id}/`,
@@ -97,6 +112,11 @@ export const GET: APIRoute = async ({ site }) => {
     ...insights.map((insight) => ({
       path: `/insights/${insight.id}/`,
       lastmod: insight.data.updatedDate ?? insight.data.publishedDate,
+    })),
+    // CrawlPact /compare/ — docs/seo/SITEMAP_AND_INDEXABILITY_POLICY.md.
+    ...comparisons.map((comparison) => ({
+      path: `/compare/${comparison.id}/`,
+      lastmod: comparison.data.updatedDate ?? comparison.data.publishedDate,
     })),
     ...research.map((publication) => ({
       path: `/research/${publication.slug}/`,

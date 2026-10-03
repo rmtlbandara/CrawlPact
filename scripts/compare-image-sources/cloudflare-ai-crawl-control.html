@@ -1,0 +1,36 @@
+<!-- {"category": "Edge traffic control"} -->
+<h1>CrawlPact vs Cloudflare AI Crawl Control</h1>
+<p class="sub">Policy audit vs edge control</p>
+<div class="lanes">
+  <div class="lane ours">
+    <span class="layer">Declared policy</span>
+    <span class="who">CrawlPact</span>
+    <div class="flow">
+      <span class="chip mono">robots.txt</span><span class="chip">meta</span
+      ><span class="chip mono">X-Robots-Tag</span><span class="chip mono">llms.txt</span
+      ><span class="chip">RSL</span>
+    </div>
+    <div class="verbs">
+      <span class="verb">Read</span><span class="verb">Match</span
+      ><span class="verb">Keep evidence</span>
+    </div>
+    <span class="out">What your site declares to each AI crawler</span>
+  </div>
+  <div class="lane">
+    <span class="layer">Edge traffic control</span>
+    <span class="who">Cloudflare AI Crawl Control</span>
+    <div class="flow">
+      <span class="chip">Live HTTP requests</span><span class="arrow">→</span
+      ><span class="chip">Proxied zone</span>
+    </div>
+    <div class="verbs">
+      <span class="verb">Observe</span><span class="verb">Allow</span><span class="verb">Block</span
+      ><span class="verb">Charge</span>
+    </div>
+    <span class="out">What reaches the edge — and what happens to it</span>
+  </div>
+</div>
+<div class="foot">
+  <span><strong>Different layers</strong> — often used together.</span
+  ><span>crawlpact.com/compare</span>
+</div>

@@ -94,6 +94,11 @@ export const PUBLIC_NAV: PublicNavEntry[] = [
             href: "/insights/",
             description: "Source-backed analysis of crawler and search changes",
           },
+          {
+            label: "Compare",
+            href: "/compare/",
+            description: "How CrawlPact differs from bot, analytics and licensing tools",
+          },
         ],
       },
       {

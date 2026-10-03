@@ -24,6 +24,8 @@
 /guides /guides/ 301
 /platforms /platforms/ 301
 /insights /insights/ 301
+/compare /compare/ 301
+/compare/methodology /compare/methodology/ 301
 /methodology /methodology/ 301
 /scoring /scoring/ 301
 /observatory/methodology /observatory/methodology/ 301
@@ -36,3 +38,4 @@
 /guides/:slug /guides/:slug/ 301
 /platforms/:slug /platforms/:slug/ 301
 /insights/:slug /insights/:slug/ 301
+/compare/:slug /compare/:slug/ 301

@@ -252,6 +252,36 @@ Funnel reading (see the Insights Phase 1 completion report): `insight_viewed` �
 (Search Console, Bing Webmaster Tools) is reported separately and is never presented as product
 growth without these downstream events.
 
+## Compare (`/compare/`, 2026-10-03)
+
+Fired by `apps/web/src/components/CompareAnalytics.astro` — the same unhydrated pattern as
+Insights — on `/compare/`, `/compare/methodology/` and `/compare/<slug>/`: one view event per page
+load, plus clicks delegated from `data-compare-event` links. First-party only (`POST
+/api/analytics/track`, Phase 3 `sample_source` classification applies). GA4 and Clarity are not
+touched: they stay behind the existing consent gate and route allowlist (`/compare/*` added; the hub
+excluded like other hubs). No UTM parameters are added to internal links.
+
+| Event                                | Trigger                                                              | Properties (beyond the base set)    | Purpose            |
+| ------------------------------------ | -------------------------------------------------------------------- | ----------------------------------- | ------------------ |
+| `compare_hub_viewed`                 | `/compare/` rendered                                                 | —                                   | Acquisition        |
+| `compare_methodology_viewed`         | `/compare/methodology/` rendered                                     | —                                   | Content trust      |
+| `comparison_viewed`                  | A comparison rendered                                                | —                                   | Acquisition        |
+| `comparison_source_clicked`          | A link in "Methodology and sources" clicked                          | `source_type`                       | Content trust      |
+| `comparison_related_content_clicked` | A related comparison/guide/Insight/platform/tool or hub link clicked | `destination_type`                  | Content engagement |
+| `comparison_methodology_clicked`     | A link to `/compare/methodology/` clicked                            | `cta_location`                      | Content trust      |
+| `comparison_sample_report_clicked`   | A sample-report link clicked                                         | `destination_type`, `cta_location`? | Conversion path    |
+| `comparison_audit_cta_clicked`       | "Audit your domain" clicked (hub or article)                         | `destination_type`, `cta_location`  | Conversion path    |
+
+Base set on every event: `page_type` (`hub`, `methodology`, `comparison`), plus on articles
+`comparison_key` (the public slug) and `competitor_category`. `destination_type` is one of
+`comparison`, `guide`, `insight`, `platform`, `tool`, `sample-report`, `compare-hub`, `audit`;
+`cta_location` is `disclosure`, `sources`, `closing` or `hub`; `source_type` is `official`,
+`first-party` or `supporting`. Never sent: the external URL, referrer, audited domain or any
+identifier. Deliberately **not** added: a compare-specific audit-start or sign-up event — the audit
+start is already the server-side `audit_started`, and duplicating it would double-count the funnel.
+Funnel reading: `comparison_viewed` → `comparison_audit_cta_clicked` / `comparison_sample_report_clicked`
+→ `audit_started` → `audit_completed` → `account_created` → `domain_saved`.
+
 ## Phase 3 revision — 2026-09-21 (activation continuity)
 
 Found while tracing the anonymous audit → monitored-domain journey end to end:

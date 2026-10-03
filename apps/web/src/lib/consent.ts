@@ -82,6 +82,9 @@ const GA_ALLOWED_PREFIXES = [
   "/guides/",
   "/tools/",
   "/insights/",
+  // "/compare/" added 2026-10-03: comparison articles and /compare/methodology/ get the guides
+  // treatment (same consent gate, production only); the "/compare/" hub itself is not listed.
+  "/compare/",
 ];
 
 export function isGaEligibleRoute(pathname: string): boolean {

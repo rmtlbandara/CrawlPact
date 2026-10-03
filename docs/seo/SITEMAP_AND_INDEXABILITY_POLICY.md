@@ -137,3 +137,27 @@ the landing page. Production escaped only because `/audit/` is served from asset
   aliases), `seo-metadata.spec.ts` (served sitemap walk, now also rejecting `nocache`/`noarchive`/
   `nosnippet` in the `X-Robots-Tag` header), `insights.spec.ts` (hub `lastmod`, exact Insights URL
   count, redirects), `seo-rendered-validate.ts` (per-article rendered checks).
+
+## 2026-10-03 addendum: `/compare/` and a direct IndexNow client
+
+| Route                   | Crawlable | Indexable                           | Sitemap | `lastmod`                                                                  |
+| ----------------------- | --------- | ----------------------------------- | ------- | -------------------------------------------------------------------------- |
+| `/compare/`             | Yes       | Yes                                 | Listed  | Newest comparison `updatedDate ?? publishedDate`                           |
+| `/compare/methodology/` | Yes       | Yes                                 | Listed  | `COMPARE_METHODOLOGY_UPDATED` in `lib/compare.ts` (substantive edits only) |
+| `/compare/<slug>/`      | Yes       | Yes, plus `max-image-preview:large` | Listed  | `updatedDate ?? publishedDate`                                             |
+
+- **Still one sitemap.** Seven URLs do not justify a sitemap index; the existing generator was
+  extended. Drafts (`draft: true`) are never built; `indexable: false` renders noindex and is never
+  listed. No `priority`/`changefreq`, no query variants.
+- **No snippet restrictions.** Comparison pages carry no `noarchive`/`nocache`/`nosnippet` or
+  `data-nosnippet`; `seo-rendered-validate.ts` fails a compare page that does.
+- **IndexNow — direct, manual client added.** `scripts/indexnow-submit.mjs` (`pnpm indexnow:submit`)
+  submits an explicit list of changed canonical URLs to `api.indexnow.org` with the public key file
+  `apps/web/public/<key>.txt` (served at the site root). It is a dry run unless `--submit` is passed,
+  pre-flights the key file and each URL's 200 status and self-canonical, and never resubmits on its
+  own. Cloudflare Crawler Hints stays on as the passive path. Submission is a notification, not a
+  guarantee of crawling or indexing. Still no Google Indexing API.
+- **Enforcement.** `indexability-invariant.test.ts` (every comparison in the sitemap route set),
+  `route-registry.test.ts` (`/compare`, `/compare/methodology`, `/compare/:slug` one-hop 301s and
+  aliases), `compare.spec.ts` (sitemap membership and dates, redirects), `seo-rendered-validate.ts`
+  (per-page rendered checks), `scripts/lib/compare-validate.mjs` (content gate).

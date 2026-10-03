@@ -104,3 +104,15 @@ Two classes (`docs/content/INSIGHTS_CONTENT_STANDARD.md`, "Freshness"):
 
 `pnpm content:links:check` now also checks every Insight source (and retries a failed HEAD with
 GET: support.google.com answers HEAD with 404 for pages it serves).
+
+## Compare (`/compare/*`, 2026-10-03)
+
+- Every competitor source is re-read at least every 90 days and on vendor announcements; each
+  source's `verifiedDate` records the read, and `factsVerifiedDate` must equal the oldest official
+  source's date (enforced). First full re-read due by **2026-12-31**.
+- A re-check that changes nothing updates only the verification dates. A substantive change sets
+  `updatedDate` (→ `dateModified`, sitemap `lastmod`) and is followed by an IndexNow submission of
+  that URL only.
+- A source that disappears or contradicts the page: correct or remove the claim in the same change,
+  or mark the capability `not-verified`. `pnpm content:links:check` (network, outside CI) covers
+  comparison sources.

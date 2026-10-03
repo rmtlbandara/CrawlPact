@@ -10,6 +10,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
+import { validateComparisons } from "./lib/compare-validate.mjs";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 const CONTENT_ROOT = path.join(REPO_ROOT, "apps/web/src/content");
@@ -218,6 +219,8 @@ function main() {
   const guides = loadCollection("guides");
   const crawlers = loadCollection("crawlers");
   const insights = loadCollection("insights");
+  // CrawlPact /compare/ (2026-10-03) — rules in scripts/lib/compare-validate.mjs.
+  const comparisons = loadCollection("comparisons");
 
   const guideIds = new Set(guides.map((g) => g.id));
   const crawlerIds = new Set(crawlers.map((c) => c.id));
@@ -247,7 +250,7 @@ function main() {
   // (catches duplication before it ever reaches the live sitemap check in seo-metadata.spec.ts).
   const titles = new Map();
   const descriptions = new Map();
-  for (const entry of [...verticals, ...platforms, ...guides, ...insights]) {
+  for (const entry of [...verticals, ...platforms, ...guides, ...insights, ...comparisons]) {
     const title = entry.data.title;
     const description = entry.data.description;
     if (titles.has(title)) {
@@ -468,6 +471,8 @@ function main() {
     "guides",
     "platforms",
     "insights",
+    "compare",
+    "compare/methodology",
     "methodology",
     "scoring",
     "observatory/methodology",
@@ -486,8 +491,16 @@ function main() {
   const barePagePattern = new RegExp(
     `\\]\\(/(?:${CANONICAL_BARE_PAGES.map((p) => p.replace(/\//g, "\\/")).join("|")})\\)`,
   );
-  const bareCollectionPattern = /\]\(\/(?:crawlers|guides|platforms|insights)\/[a-z0-9-]+\)/;
-  for (const entry of [...verticals, ...platforms, ...guides, ...crawlers, ...insights]) {
+  const bareCollectionPattern =
+    /\]\(\/(?:crawlers|guides|platforms|insights|compare)\/[a-z0-9-]+\)/;
+  for (const entry of [
+    ...verticals,
+    ...platforms,
+    ...guides,
+    ...crawlers,
+    ...insights,
+    ...comparisons,
+  ]) {
     if (barePagePattern.test(entry.body)) {
       errors.push(
         `${entry.file}: contains a body link to a canonical page missing its trailing slash (e.g. "](/limitations)" instead of "](/limitations/)")`,
@@ -509,6 +522,44 @@ function main() {
     checkRelated,
   });
 
+  // Every canonical internal path that exists — static routes plus every collection page.
+  const knownPaths = new Set([
+    "/",
+    ...CANONICAL_BARE_PAGES.map((page) => `/${page}/`),
+    ...[...guideIds].map((id) => `/guides/${id}/`),
+    ...[...crawlerIds].map((id) => `/crawlers/${id}/`),
+    ...[...platformIds].map((id) => `/platforms/${id}/`),
+    ...[...verticalIds].map((id) => `/for/${id}/`),
+    ...[...insightIds].map((id) => `/insights/${id}/`),
+    ...comparisons.map((entry) => `/compare/${entry.id}/`),
+  ]);
+  const intentRegistry = JSON.parse(
+    readFileSync(path.join(REPO_ROOT, "apps/web/src/config/search-intent-registry.json"), "utf8"),
+  );
+  for (const { intent, owner } of intentRegistry.protectedIntents) {
+    if (!knownPaths.has(owner)) {
+      errors.push(`search-intent-registry.json: "${intent}" is owned by unknown page ${owner}`);
+    }
+  }
+  const compareResult = validateComparisons({
+    entries: comparisons,
+    ctx: {
+      today: TODAY,
+      knownPaths,
+      collectionIds: {
+        guides: guideIds,
+        insights: insightIds,
+        platforms: platformIds,
+        crawlers: crawlerIds,
+      },
+      protectedIntents: intentRegistry.protectedIntents,
+      imageExists: (id, suffix) =>
+        existsSync(path.join(REPO_ROOT, `apps/web/public/og/compare/crawlpact-vs-${id}${suffix}`)),
+    },
+  });
+  errors.push(...compareResult.errors);
+  warnings.push(...compareResult.warnings);
+
   if (warnings.length > 0) {
     console.warn(`\n${warnings.length} warning(s):`);
     for (const w of warnings) console.warn(`  - ${w}`);
@@ -521,7 +572,7 @@ function main() {
   }
 
   console.log(
-    `content:validate: PASSED (${verticals.length} verticals, ${platforms.length} platforms, ${insights.length} insights checked)`,
+    `content:validate: PASSED (${verticals.length} verticals, ${platforms.length} platforms, ${insights.length} insights, ${comparisons.length} comparisons checked)`,
   );
 }
 

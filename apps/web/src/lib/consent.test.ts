@@ -72,6 +72,13 @@ describe("isGaEligibleRoute", () => {
     expect(isGaEligibleRoute("/guides/")).toBe(false);
   });
 
+  it("treats /compare/ like Insights: articles and methodology eligible, hub not", () => {
+    expect(isGaEligibleRoute("/compare/cloudflare-ai-crawl-control/")).toBe(true);
+    expect(isGaEligibleRoute("/compare/methodology/")).toBe(true);
+    expect(isGaEligibleRoute("/compare/")).toBe(false);
+    expect(isGaEligibleRoute("/compare")).toBe(false);
+  });
+
   it("excludes private/low-value routes even though they render inside MarketingLayout", () => {
     for (const path of [
       "/pay",

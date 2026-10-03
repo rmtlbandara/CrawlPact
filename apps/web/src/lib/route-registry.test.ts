@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  isNonIndexablePath,
   needsTrailingSlashRedirectPreview,
   PRERENDERED_ROUTES,
   resolveCanonicalRedirectTarget,
@@ -30,7 +31,7 @@ describe("public/_redirects matches route-registry.ts's PRERENDERED_ROUTES", () 
   }
 
   it("has wildcard rules for every prerendered content-collection route", () => {
-    for (const collection of ["crawlers", "guides", "platforms", "insights"]) {
+    for (const collection of ["crawlers", "guides", "platforms", "insights", "compare"]) {
       expect(content).toMatch(new RegExp(`^/${collection}/:slug /${collection}/:slug/ 301$`, "m"));
     }
   });
@@ -43,6 +44,7 @@ describe("public/_redirects matches route-registry.ts's PRERENDERED_ROUTES", () 
       "/guides/:slug",
       "/platforms/:slug",
       "/insights/:slug",
+      "/compare/:slug",
     ]);
     for (const source of declaredSources) {
       expect(known.has(source), `unexpected _redirects source "${source}"`).toBe(true);
@@ -222,6 +224,20 @@ describe("resolveCanonicalRedirectTarget — single centralized canonicalization
     }
     expect(resolveCanonicalRedirectTarget("/insights/")).toBeNull();
     expect(resolveCanonicalRedirectTarget(`${article}/`)).toBeNull();
+  });
+
+  it("resolves /compare/, its methodology page and a comparison in one hop, from every alias form", () => {
+    for (const path of ["/compare", "/compare/index.html", "/compare/index", "/compare.html"]) {
+      expect(resolveCanonicalRedirectTarget(path), path).toBe("/compare/");
+    }
+    for (const page of ["/compare/methodology", "/compare/tollbit"]) {
+      for (const path of [page, `${page}/index.html`, `${page}/index`, `${page}.html`]) {
+        expect(resolveCanonicalRedirectTarget(path), path).toBe(`${page}/`);
+      }
+      expect(resolveCanonicalRedirectTarget(`${page}/`)).toBeNull();
+    }
+    expect(isNonIndexablePath("/compare/")).toBe(false);
+    expect(isNonIndexablePath("/compare/maxaeo/")).toBe(false);
   });
 
   it("still resolves the plain SSR bare-path case (unrelated to the alias fix, must not regress)", () => {

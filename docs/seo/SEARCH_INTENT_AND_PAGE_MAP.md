@@ -61,3 +61,12 @@ published; the canonical owner is updated instead.
 Per-article gate records (intent, entities, nearest URLs, information gain, decision) and the claim
 register: `docs/seo/INSIGHTS_SEARCH_INTENT_AND_SOURCE_REGISTER.md`. Content rules:
 `docs/content/INSIGHTS_CONTENT_STANDARD.md`.
+
+## Compare (`/compare/*`, 2026-10-03)
+
+Compare owns **product and approach decisions** ("CrawlPact vs X"): which tool solves which layer
+of the problem. It never owns functional-check (Tools), how-to/standards (Guides), timely change
+(Insights), platform setup (Platforms), single-crawler (directory) or "what CrawlPact cannot prove"
+(Limitations) intents. Per-page ownership, exclusions and the pre-publication overlap audit:
+`docs/seo/COMPARE_SEARCH_INTENT_AND_SOURCE_REGISTER.md`; machine-checked against
+`apps/web/src/config/search-intent-registry.json`.

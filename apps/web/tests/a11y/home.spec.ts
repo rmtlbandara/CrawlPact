@@ -51,6 +51,15 @@ const ROUTES = [
   "/insights/cloudflare-disallow-ai-training-search-discovery",
   "/insights/cloudflare-content-signals-use-reference",
   "/insights/web-bot-auth-ai-agent-verification",
+  // /compare/ (2026-10-03): the hub's eight-row capability matrix (sticky first column, labelled
+  // scroll region), the methodology page, and every comparison (at-a-glance table, sources).
+  "/compare",
+  "/compare/methodology",
+  "/compare/cloudflare-ai-crawl-control",
+  "/compare/known-agents",
+  "/compare/vercel-ai-bot-management",
+  "/compare/maxaeo",
+  "/compare/tollbit",
   "/for/agencies",
   "/for/publishers",
   "/for/saas-and-documentation",

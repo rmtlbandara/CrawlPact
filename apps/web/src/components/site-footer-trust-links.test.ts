@@ -42,4 +42,8 @@ describe("SiteFooter.astro Resources column (Insights Phase 1)", () => {
       content.indexOf('href: "/guides/"'),
     );
   });
+
+  it("links to the /compare/ hub in its canonical form", () => {
+    expect(content).toContain('{ label: "Compare", href: "/compare/" }');
+  });
 });

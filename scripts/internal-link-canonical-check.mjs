@@ -30,6 +30,8 @@ const CANONICAL_BARE_PAGES = [
   "guides",
   "platforms",
   "insights",
+  "compare",
+  "compare/methodology",
   "methodology",
   "scoring",
   "observatory/methodology",
@@ -54,7 +56,7 @@ const barePagePattern = new RegExp(
   `(?:href|to)=\\{?["'\`]/(?:${CANONICAL_BARE_PAGES.map((p) => p.replace(/\//g, "\\/")).join("|")})(["'\`#?])`,
 );
 const bareCollectionPattern =
-  /(?:href|to)=\{?["'`]\/(?:crawlers|guides|platforms|insights)\/[a-z0-9-]+(["'`#?])/;
+  /(?:href|to)=\{?["'`]\/(?:crawlers|guides|platforms|insights|compare)\/[a-z0-9-]+(["'`#?])/;
 
 function walk(dir, files) {
   for (const entry of readdirSync(dir)) {
