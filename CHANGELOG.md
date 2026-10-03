@@ -14,6 +14,15 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Production deployment — `/compare/` decision-support layer (2026-10-03)
+
+PR #251 squash `d6d724a` deployed 2026-10-03T11:54:19Z: Worker
+`49a77845-5a6b-4316-b371-e08b99760400`, run `37120300565`; no migrations; smoke passed first attempt;
+sitemap 92 → 99; all seven `/compare/` URLs verified live (200, self-canonical, indexable, JSON-LD);
+IndexNow accepted the seven URLs (HTTP 202). Rollback target `6b3f86b0` (`bfee8d8`). Evidence:
+`docs/baseline/2026-10-03-compare-launch/PRODUCTION_RELEASE_EVIDENCE.md`. The section below shipped
+in this deploy.
+
 ### Added — `/compare/` decision-support layer (2026-10-03)
 
 - `/compare/` hub (five-layer framing, evidence-labelled capability matrix, decision guide),
