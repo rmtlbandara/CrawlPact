@@ -1,0 +1,342 @@
+---
+// CrawlPact comparison article (/compare/, 2026-10-03) — docs/content/COMPARISON_CONTENT_STANDARD.md.
+// Prerendered like guides/insights: fully readable without JavaScript.
+export const prerender = true;
+import { getCollection, render } from "astro:content";
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import CompareAnalytics from "../../components/CompareAnalytics.astro";
+import ArticleShell from "../../components/editorial/ArticleShell.astro";
+import FactSheet from "../../components/editorial/FactSheet.astro";
+import Toc from "../../components/editorial/Toc.astro";
+import { formatInsightDate as formatDate } from "../../lib/insights";
+import { FREE_TOOLS } from "../../lib/tools-catalog";
+import {
+  COMPARISON_CTA,
+  COMPARISON_SOURCE_TYPE_LABEL,
+  COMPETITOR_CATEGORY_LABEL,
+  comparisonDocumentTitle,
+  comparisonImagePaths,
+} from "../../lib/compare";
+
+export async function getStaticPaths() {
+  const comparisons = await getCollection("comparisons", ({ data }) => !data.draft);
+  return comparisons.map((comparison) => ({
+    params: { slug: comparison.id },
+    props: { comparison },
+  }));
+}
+
+const { comparison } = Astro.props;
+const { data } = comparison;
+const { headings } = await render(comparison);
+const images = comparisonImagePaths(comparison.id);
+const canonicalPath = `/compare/${comparison.id}/`;
+
+// The body's first section is always "Short answer" (scripts/lib/compare-validate.mjs). The
+// at-a-glance table is rendered from frontmatter straight after it, so the reader gets the answer
+// first and the structured comparison second — one rendered body, split at its second <h2>.
+const bodyHtml = comparison.rendered?.html ?? "";
+const splitAt = bodyHtml.indexOf("<h2", bodyHtml.indexOf("<h2") + 1);
+const shortAnswerHtml = splitAt === -1 ? bodyHtml : bodyHtml.slice(0, splitAt);
+const restHtml = splitAt === -1 ? "" : bodyHtml.slice(splitAt);
+
+// Curated relations only (frontmatter), never keyword matching — docs/seo/INTERNAL_LINK_ARCHITECTURE.md.
+function pick<T extends { id: string }>(entries: T[], slugs: string[] | undefined): T[] {
+  return (slugs ?? []).flatMap((slug) => entries.filter((entry) => entry.id === slug));
+}
+const related = [
+  ...pick(
+    await getCollection("comparisons", ({ data: entry }) => !entry.draft),
+    data.relatedComparisonSlugs,
+  ).map((entry) => ({
+    href: `/compare/${entry.id}/`,
+    label: entry.data.title,
+    kind: "Comparison",
+    destination: "comparison",
+  })),
+  ...pick(await getCollection("guides"), data.relatedGuideSlugs).map((entry) => ({
+    href: `/guides/${entry.id}/`,
+    label: entry.data.title,
+    kind: "Guide",
+    destination: "guide",
+  })),
+  ...pick(await getCollection("insights"), data.relatedInsightSlugs).map((entry) => ({
+    href: `/insights/${entry.id}/`,
+    label: entry.data.title,
+    kind: "Insight",
+    destination: "insight",
+  })),
+  ...pick(await getCollection("platforms"), data.relatedPlatformSlugs).map((entry) => ({
+    href: `/platforms/${entry.id}/`,
+    label: entry.data.title,
+    kind: "Platform guide",
+    destination: "platform",
+  })),
+  ...FREE_TOOLS.filter((tool) => (data.relatedToolPaths ?? []).includes(tool.href)).map((tool) => ({
+    href: tool.href,
+    label: tool.title,
+    kind: "Free tool",
+    destination: "tool",
+  })),
+  {
+    href: "/sample-report/",
+    label: "See every section of a CrawlPact report on a synthetic domain",
+    kind: "Sample report",
+    destination: "sample-report",
+  },
+];
+
+// The template's own sections join the body's H2s so "On this page" matches the reading order.
+const bodyH2 = headings.filter((heading) => heading.depth === 2);
+const tocHeadings = [
+  ...bodyH2.slice(0, 1),
+  { slug: "at-a-glance", text: "At a glance" },
+  ...bodyH2.slice(1),
+  { slug: "sources", text: "Methodology and sources" },
+];
+const verifiedLabel = formatDate(data.factsVerifiedDate);
+---
+
+<MarketingLayout
+  title={comparisonDocumentTitle(data)}
+  headline={data.title}
+  description={data.description}
+  canonicalPath={canonicalPath}
+  noindex={!data.indexable}
+  ogImage={images.og}
+  ogType="article"
+  articleType="Article"
+  articleImages={[images.wide, images.standard, images.square]}
+  maxImagePreviewLarge={data.indexable}
+  publishedDate={data.publishedDate}
+  updatedDate={data.updatedDate}
+  breadcrumbs={[
+    { name: "Compare", url: "/compare/" },
+    { name: data.competitor, url: canonicalPath },
+  ]}
+>
+  <ArticleShell
+    eyebrow={`Comparison · ${COMPETITOR_CATEGORY_LABEL[data.competitorCategory]}`}
+    title={data.title}
+    lede={data.description}
+    asideDesktopOnly
+  >
+    <Fragment slot="meta">
+      <span>By CrawlPact</span>
+      <span aria-hidden="true">·</span>
+      <span
+        >Published <time datetime={data.publishedDate}>{formatDate(data.publishedDate)}</time></span
+      >
+      {
+        data.updatedDate && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>
+              Updated <time datetime={data.updatedDate}>{formatDate(data.updatedDate)}</time>
+            </span>
+          </>
+        )
+      }
+      <span aria-hidden="true">·</span>
+      <span>Facts verified <time datetime={data.factsVerifiedDate}>{verifiedLabel}</time></span>
+    </Fragment>
+
+    <Fragment slot="aside">
+      <FactSheet
+        heading="About this comparison"
+        facts={[
+          { label: "Compared", value: `CrawlPact and ${data.competitor}` },
+          { label: "Category", value: COMPETITOR_CATEGORY_LABEL[data.competitorCategory] },
+          { label: "Sources", value: `${data.sources.length} cited` },
+          { label: "Facts verified", value: verifiedLabel },
+        ]}
+      />
+      <Toc headings={tocHeadings} />
+    </Fragment>
+
+    <aside
+      aria-label="How this comparison was made"
+      class="rounded-card border border-brand-200 bg-brand-50/60 px-4 py-3 text-supporting text-neutral-700"
+    >
+      <strong class="text-neutral-950">Evidence-based comparison of documented capabilities.</strong
+      >{" "}
+      Facts about {data.competitor} come from {data.competitorVendor}'s own published documentation,
+      verified <time datetime={data.factsVerifiedDate}>{verifiedLabel}</time>; CrawlPact has not
+      tested {data.competitor} hands-on. CrawlPact publishes this page and is one of the two products
+      compared. No scores, ratings or winners — see{" "}
+      <a
+        href="/compare/methodology/"
+        data-compare-event="comparison_methodology_clicked"
+        data-compare-cta-location="disclosure"
+        class="text-brand-700 underline underline-offset-2">how comparisons are researched</a
+      >.
+    </aside>
+
+    <div class="cp-prose mt-8" set:html={shortAnswerHtml} />
+
+    <figure class="mt-8">
+      <picture>
+        <!-- Phones get the stacked 4:3 layout: the side-by-side lanes are unreadable at 360px. -->
+        <source
+          media="(max-width: 639px)"
+          srcset={images.standard}
+          width="1200"
+          height="900"
+          type="image/webp"
+        />
+        <img
+          src={images.wide}
+          srcset={`${images.wideSmall} 640w, ${images.wide} 1200w`}
+          sizes="(min-width: 768px) 720px, 100vw"
+          width="1200"
+          height="675"
+          alt={data.image.alt}
+          decoding="async"
+          class="h-auto w-full rounded-card border border-neutral-200 bg-neutral-100"
+        />
+      </picture>
+    </figure>
+
+    <section aria-labelledby="at-a-glance" class="cp-prose mt-10">
+      <h2 id="at-a-glance">At a glance</h2>
+      <div class="table-scroll" role="region" aria-labelledby="at-a-glance-caption" tabindex="0">
+        <table class="min-w-0!">
+          <caption id="at-a-glance-caption" class="sr-only">
+            CrawlPact and {data.competitor} compared by decision area
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Decision area</th>
+              <th scope="col">CrawlPact</th>
+              <th scope="col">{data.competitor}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              data.atAGlance.map((row) => (
+                <tr>
+                  <th scope="row">{row.dimension}</th>
+                  <td>{row.crawlpact}</td>
+                  <td>{row.competitor}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="cp-prose mt-8" set:html={restHtml} />
+
+    <section aria-labelledby="sources" class="mt-12 border-t border-neutral-200 pt-8">
+      <h2 id="sources" class="text-h3 text-neutral-950">Methodology and sources</h2>
+      <p class="mt-2 text-supporting text-neutral-600">
+        Every claim about {data.competitor} traces to the vendor's own documentation below, each re-read
+        on the date shown. Statements about CrawlPact come from CrawlPact's published documentation. Publication
+        and update dates change only when this page changes substantively; re-verifying sources updates
+        the "facts verified" date instead. Read the full{" "}
+        <a
+          href="/compare/methodology/"
+          data-compare-event="comparison_methodology_clicked"
+          data-compare-cta-location="sources"
+          class="text-brand-700 underline underline-offset-2">comparison methodology</a
+        >.
+      </p>
+      <ul class="mt-4 flex flex-col gap-4">
+        {
+          data.sources.map((source) => (
+            <li class="text-body">
+              <a
+                href={source.url}
+                data-compare-event="comparison_source_clicked"
+                data-compare-source-type={source.sourceType}
+                class="font-medium text-brand-700 underline underline-offset-2 wrap-break-word"
+              >
+                {source.title}
+              </a>
+              <span class="block text-supporting text-neutral-500">
+                {source.publisher} · {COMPARISON_SOURCE_TYPE_LABEL[source.sourceType]} · verified{" "}
+                <time datetime={source.verifiedDate}>{formatDate(source.verifiedDate)}</time>
+              </span>
+              <span class="mt-1 block text-supporting text-neutral-600">
+                Supports: {source.supportsClaims.join("; ")}.
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section aria-labelledby="related" class="mt-10 border-t border-neutral-200 pt-8">
+      <h2 id="related" class="text-h3 text-neutral-950">Related CrawlPact resources</h2>
+      <ul class="mt-4 grid gap-3 md:grid-cols-2">
+        {
+          related.map((item) => (
+            <li>
+              <a
+                href={item.href}
+                data-compare-event={
+                  item.destination === "sample-report"
+                    ? "comparison_sample_report_clicked"
+                    : "comparison_related_content_clicked"
+                }
+                data-compare-destination-type={item.destination}
+                class="block h-full rounded-card border border-neutral-200 bg-white p-4 hover:border-brand-300"
+              >
+                <span class="block text-metadata font-medium tracking-wide text-neutral-500 uppercase">
+                  {item.kind}
+                </span>
+                <span class="mt-1 block text-card-heading text-neutral-950">{item.label}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="mt-4 text-supporting text-neutral-600">
+        Comparing other tools? Start from the <a
+          href="/compare/"
+          data-compare-event="comparison_related_content_clicked"
+          data-compare-destination-type="compare-hub"
+          class="text-brand-700 underline underline-offset-2">comparison overview</a
+        >, which maps each product to the layer it works on.
+      </p>
+    </section>
+
+    <div class="mt-10 rounded-card border border-neutral-200 bg-neutral-50 p-6 text-center">
+      <h2 class="text-card-heading text-neutral-950">{COMPARISON_CTA.heading}</h2>
+      <p class="mx-auto mt-1.5 max-w-xl text-supporting text-neutral-600">{COMPARISON_CTA.text}</p>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-4">
+        <a
+          href={COMPARISON_CTA.href}
+          data-compare-event="comparison_audit_cta_clicked"
+          data-compare-cta-location="closing"
+          data-compare-destination-type="audit"
+          class="inline-block rounded-control bg-brand-600 px-5 py-2.5 text-body font-medium text-white hover:bg-brand-700"
+        >
+          {COMPARISON_CTA.label}
+        </a>
+        <a
+          href="/sample-report/"
+          data-compare-event="comparison_sample_report_clicked"
+          data-compare-cta-location="closing"
+          data-compare-destination-type="sample-report"
+          class="text-body font-medium text-brand-700 underline underline-offset-2"
+          >View a sample report</a
+        >
+      </div>
+    </div>
+
+    <p class="mt-8 text-supporting text-neutral-600">
+      Spotted an outdated product fact? Report it through CrawlPact's{" "}
+      <a href="/methodology/#corrections" class="text-brand-700 underline underline-offset-2"
+        >corrections process</a
+      >.
+    </p>
+  </ArticleShell>
+  <CompareAnalytics
+    viewEvent="comparison_viewed"
+    pageType="comparison"
+    comparisonKey={comparison.id}
+    competitorCategory={data.competitorCategory}
+  />
+</MarketingLayout>

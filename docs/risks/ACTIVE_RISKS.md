@@ -750,6 +750,28 @@ this release. Status: **open**.
   `robots.txt` (per group), the report states where each signal came from, `use` is recognised or
   explicitly reported as unsupported, with unit and integration tests; checker copy updated.
 
+### RISK-047 — Comparisons rest on vendor documentation, not first-hand testing, and go stale
+
+- **Category**: Content accuracy / search quality · **Severity**: P3
+- **Impact**: the five `/compare/` pages (2026-10-03) describe competitors only from their own
+  current documentation; CrawlPact holds no competitor accounts, so nothing is tested hands-on.
+  Google's "Write high-quality reviews" guidance favours first-hand evidence, so these pages may be
+  judged weaker as reviews; and vendor products change quickly (Cloudflare Pay Per Crawl is private
+  beta, Known Agents was renamed in 2026, Vercel docs changed 2026-09-10), so a claim can become
+  wrong between re-checks.
+- **Evidence**: claim-to-source map in `docs/seo/COMPARE_SEARCH_INTENT_AND_SOURCE_REGISTER.md`; the
+  standard in `docs/content/COMPARISON_CONTENT_STANDARD.md`.
+- **Current mitigation**: every page states it is an evidence-based comparison of documented
+  capabilities and was not tested hands-on; no ratings, scores or winners; unverified capabilities
+  are shown as "not verified"; each source carries `verifiedDate` and `supportsClaims`;
+  `factsVerifiedDate` must equal the oldest official source date (enforced); 90-day staleness
+  warning; `pnpm content:links:check` covers every cited URL.
+- **Owner**: Product owner · **Trigger**: 90-day re-read or any vendor announcement
+- **Review date**: 2026-12-31 · **Target phase**: ongoing editorial maintenance
+- **Status**: open (accepted, monitored)
+- **Acceptance criteria for closure**: not closable while comparisons exist; downgrade only if
+  first-hand testing becomes possible and is documented on the page.
+
 ---
 
 ## How to update this document

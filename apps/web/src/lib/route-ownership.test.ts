@@ -34,6 +34,12 @@ describe("isPublicOnlyPath — Phase 2 executable form of the route ownership ma
     }
   });
 
+  it("classifies /compare/ pages as public-only, so app.crawlpact.com never serves them", () => {
+    for (const path of ["/compare", "/compare/", "/compare/methodology", "/compare/tollbit"]) {
+      expect(isPublicOnlyPath(path), path).toBe(true);
+    }
+  });
+
   it("classifies the anonymous audit surface and /pay as public-only", () => {
     expect(isPublicOnlyPath("/audit")).toBe(true);
     expect(isPublicOnlyPath("/audit/some-audit-id")).toBe(true);

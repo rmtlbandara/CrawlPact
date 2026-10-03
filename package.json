@@ -51,6 +51,7 @@
     "content:validate": "node scripts/content-validate.mjs",
     "seo:rendered:validate": "node --experimental-strip-types scripts/seo-rendered-validate.ts",
     "content:links:check": "node scripts/content-links-check.mjs",
+    "indexnow:submit": "node scripts/indexnow-submit.mjs",
     "internal-link-canonical:check": "node scripts/internal-link-canonical-check.mjs",
     "repo-privacy:validate": "node scripts/repo-privacy-validate.mjs",
     "analytics:validate": "node scripts/analytics-validate.mjs",

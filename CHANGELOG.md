@@ -14,6 +14,36 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Added — `/compare/` decision-support layer (2026-10-03)
+
+- `/compare/` hub (five-layer framing, evidence-labelled capability matrix, decision guide),
+  `/compare/methodology/`, and five head-to-head comparisons: Cloudflare AI Crawl Control, Known
+  Agents (formerly Dark Visitors), Vercel AI Bot Management, MaxAEO, TollBit — facts verified against
+  first-party vendor documentation on 2026-10-03; no ratings or winners; each page states it is not
+  a hands-on test.
+- `comparisons` content collection with source objects (`verifiedDate`, `supportsClaims`), intent
+  ownership (`primaryIntent`/`secondaryIntents`/`excludedIntents`) and capability cells; shared
+  intent registry `apps/web/src/config/search-intent-registry.json`.
+- Editorial gate `scripts/lib/compare-validate.mjs` (mandatory sections, intent collisions, source
+  rules, anti-hype, boilerplate and similarity detection) with unit tests; rendered-HTML checks in
+  `seo-rendered-validate.ts`; `compare.spec.ts`; compare pages added to a11y and responsive suites.
+- Diagram cards via `generate-insight-images.mjs --family=compare` (1200×630 PNG + WebP variants).
+- Eight first-party analytics events (`compare_*`, `comparison_*`); `/compare/*` articles join the
+  GA/Clarity allowlist with unchanged consent rules.
+- Manual IndexNow client `scripts/indexnow-submit.mjs` (`pnpm indexnow:submit`) and public key file.
+
+### Changed
+
+- Navigation: "Compare" under Resources → Learn (desktop and mobile) and in the footer Resources
+  column. Contextual links from `/limitations/`, `/about/`, `/platforms/cloudflare/`,
+  `/platforms/vercel/` and `/guides/rsl-vs-content-signals-vs-robots-txt/` (navigational sentences;
+  their `updatedDate`s are deliberately unchanged).
+- Sitemap: `/compare/` (newest comparison date), `/compare/methodology/` and five comparisons, all
+  with content-derived `lastmod` (92 → 99 URLs).
+- `ArticleShell` gains an opt-in `asideDesktopOnly` prop (compare pages put the answer first on
+  small screens); default behaviour unchanged.
+- RISK-047 opened (documented-capability comparisons; staleness).
+
 ### Production deployment — Insights editorial release (2026-10-02)
 
 PR #249 (`bfee8d8`, superseding #248) deployed 2026-10-02T11:29:38Z: Worker

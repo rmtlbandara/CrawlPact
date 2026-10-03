@@ -1,0 +1,175 @@
+---
+// How CrawlPact researches and maintains product comparisons (2026-10-03). Scope is the comparison
+// process only — CrawlPact's audit methodology lives at /methodology/ and is linked, not repeated.
+export const prerender = true;
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import CompareAnalytics from "../../components/CompareAnalytics.astro";
+import TrustPageShell from "../../components/TrustPageShell.astro";
+import { formatInsightDate as formatDate } from "../../lib/insights";
+import { COMPARE_METHODOLOGY_UPDATED } from "../../lib/compare";
+
+const site = Astro.site ?? new URL("https://crawlpact.com");
+const description =
+  "How CrawlPact researches, sources, dates and corrects its product comparisons: primary sources, no first-hand testing claims, no ratings, no pay-to-rank.";
+---
+
+<MarketingLayout
+  title="Product Comparison Methodology | CrawlPact"
+  description={description}
+  ogImage="/og/compare.png"
+  breadcrumbs={[
+    { name: "Compare", url: "/compare/" },
+    { name: "Comparison methodology", url: "/compare/methodology/" },
+  ]}
+  extraJsonLd={[
+    {
+      "@type": "WebPage",
+      name: "How CrawlPact researches and maintains product comparisons",
+      url: new URL("/compare/methodology/", site).toString(),
+      description,
+      dateModified: COMPARE_METHODOLOGY_UPDATED,
+      isPartOf: { "@type": "WebSite", name: "CrawlPact", url: site.toString() },
+    },
+  ]}
+>
+  <TrustPageShell
+    eyebrow="Compare"
+    pageSet="evidence"
+    title="How CrawlPact researches and maintains product comparisons"
+    lede="The rules behind every page in Compare: what we compare, which sources count, how dates work, and how to get an error fixed."
+  >
+    <p class="text-supporting text-neutral-600">
+      Last substantive update: <time datetime={COMPARE_METHODOLOGY_UPDATED}
+        >{formatDate(COMPARE_METHODOLOGY_UPDATED)}</time
+      >. This page covers comparisons only; how a CrawlPact audit works is on the
+      <a href="/methodology/" class="text-brand-700 underline underline-offset-2"
+        >audit methodology</a
+      > page.
+    </p>
+
+    <h2 class="mt-10 text-h2 text-neutral-950">Why CrawlPact publishes comparisons</h2>
+    <p class="mt-3 text-body text-neutral-700">
+      People evaluating CrawlPact usually already use, or are considering, a tool that works on a
+      different layer: an edge firewall, a bot-analytics service, an AI-visibility tracker or a
+      licensing platform. Those products are often described with the same words — "AI bots",
+      "crawler control", "visibility" — even though they measure or do different things. Compare
+      exists to make those boundaries explicit, including where another product does something
+      CrawlPact does not.
+    </p>
+
+    <h2 class="mt-10 text-h2 text-neutral-950">Scope</h2>
+    <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body text-neutral-700">
+      <li>
+        A product is compared only when buyers plausibly weigh it against, or alongside, a
+        crawler-policy audit. Each comparison owns one search intent; we do not publish
+        near-identical pages that swap competitor names.
+      </li>
+      <li>
+        Every comparison separates five layers: <strong>declared policy</strong> (what a site publishes),
+        <strong>observed traffic</strong> (what arrived), <strong>enforcement</strong> (what happens to
+        a request), <strong>AI-answer visibility</strong> (how AI answers describe a brand) and
+        <strong>licensing or monetization</strong> (the terms of access).
+      </li>
+      <li>
+        Within declared policy, CrawlPact itself distinguishes the declared policy, the response it
+        observed, and actual crawler behaviour — which no public audit can prove.
+      </li>
+    </ul>
+
+    <h2 class="mt-10 text-h2 text-neutral-950">Sources and evidence</h2>
+    <p class="mt-3 text-body text-neutral-700">
+      Claims about another product follow this order of preference:
+    </p>
+    <ol class="mt-3 list-decimal space-y-1.5 pl-5 text-body text-neutral-700">
+      <li>the vendor's current official documentation;</li>
+      <li>the vendor's current product pages;</li>
+      <li>the vendor's changelog or announcements;</li>
+      <li>the vendor's official code repositories;</li>
+      <li>the vendor's current pricing pages;</li>
+      <li>independent sources, only where no primary source exists — and labelled as such.</li>
+    </ol>
+    <p class="mt-3 text-body text-neutral-700">
+      Other comparison sites are never treated as evidence. Every comparison lists its sources, the
+      publisher, the date each was re-read and the claims it supports. A capability is described as
+      present only when a current source establishes it; when the documentation we reviewed does
+      not, the page says "not verified" — which never means the product lacks it — or leaves the
+      claim out.
+    </p>
+
+    <h2 class="mt-10 text-h2 text-neutral-950">Documented capabilities, not hands-on tests</h2>
+    <p class="mt-3 text-body text-neutral-700">
+      CrawlPact does not hold accounts with the products it compares, so Compare pages are
+      <strong>evidence-based comparisons of documented capabilities</strong>. They do not describe
+      private dashboards, unpublished behaviour or test results we did not obtain, and they never
+      imply first-hand use. If a future comparison includes our own testing, it will say exactly
+      what was tested, when, and how.
+    </p>
+
+    <h2 class="mt-10 text-h2 text-neutral-950">Pricing, plans and features</h2>
+    <p class="mt-3 text-body text-neutral-700">
+      Plans and features change faster than editorial pages. Comparisons describe plan availability
+      only where the vendor documents it, mark beta or plan-limited features as such, and avoid
+      quoting prices, which go stale quickly. Always confirm current terms with the vendor.
+    </p>
+
+    <h2 class="mt-10 text-h2 text-neutral-950">No ratings, scores, winners or pay-to-rank</h2>
+    <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body text-neutral-700">
+      <li>
+        No star ratings, numeric scores, "best" labels or declared winners — and no review or rating
+        markup.
+      </li>
+      <li>
+        Guidance is conditional: <em>choose CrawlPact when…</em>, <em
+          >choose the other product when…</em
+        >,
+        <em>use both when…</em>
+      </li>
+      <li>Every comparison includes what the other product does that CrawlPact does not.</li>
+      <li>
+        No vendor can pay for inclusion, placement or wording, and Compare pages carry no affiliate
+        or referral links.
+      </li>
+      <li>
+        CrawlPact publishes these pages and is one of the products compared; each page says so.
+      </li>
+    </ul>
+
+    <h2 class="mt-10 text-h2 text-neutral-950">Dates and updates</h2>
+    <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body text-neutral-700">
+      <li>
+        <strong>Facts verified</strong> is the date every competitor claim was last re-read against its
+        source. Re-checking without changing the page updates only this date.
+      </li>
+      <li>
+        <strong>Published</strong> and <strong>Updated</strong> (the article's <code
+          >datePublished</code
+        > and
+        <code>dateModified</code>, and the sitemap <code>lastmod</code>) change only when the page's
+        content changes substantively — never because the site was rebuilt.
+      </li>
+      <li>
+        Sources are re-read at least every 90 days, and whenever a vendor announces a relevant
+        change. A material change to a product updates the comparison and its dates.
+      </li>
+    </ul>
+
+    <h2 id="report-an-error" class="mt-10 text-h2 text-neutral-950">Corrections</h2>
+    <p class="mt-3 text-body text-neutral-700">
+      If a comparison misstates a product — including CrawlPact — report it through CrawlPact's
+      <a href="/methodology/#corrections" class="text-brand-700 underline underline-offset-2"
+        >corrections process</a
+      >, ideally with a link to the vendor's current documentation. Vendors are welcome to use the
+      same route. Verified errors are corrected, and the correction updates the page's dates.
+    </p>
+
+    <p class="mt-10 text-body text-neutral-700">
+      <a
+        href="/compare/"
+        data-compare-event="comparison_related_content_clicked"
+        data-compare-destination-type="compare-hub"
+        class="font-medium text-brand-700 underline underline-offset-2">Back to all comparisons</a
+      >
+    </p>
+  </TrustPageShell>
+  <CompareAnalytics viewEvent="compare_methodology_viewed" pageType="methodology" />
+</MarketingLayout>

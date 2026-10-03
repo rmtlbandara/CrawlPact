@@ -42,6 +42,7 @@ const SITEMAP_PATHS = [
   ...collectionSlugs("verticals").map((slug) => `/for/${slug}/`),
   ...collectionSlugs("platforms").map((slug) => `/platforms/${slug}/`),
   ...collectionSlugs("insights").map((slug) => `/insights/${slug}/`),
+  ...collectionSlugs("comparisons").map((slug) => `/compare/${slug}/`),
   // Research slugs live in D1; the prefix rule is what matters here.
   "/research/example-publication/",
 ];
@@ -78,6 +79,15 @@ describe("every sitemap route is crawlable and indexable", () => {
     expect(collectionSlugs("insights").length).toBeGreaterThan(0);
     for (const slug of collectionSlugs("insights")) {
       expect(SITEMAP_PATHS).toContain(`/insights/${slug}/`);
+    }
+  });
+
+  it("includes /compare/, its methodology page and every comparison", () => {
+    expect(SITEMAP_PATHS).toContain("/compare/");
+    expect(SITEMAP_PATHS).toContain("/compare/methodology/");
+    expect(collectionSlugs("comparisons")).toHaveLength(5);
+    for (const slug of collectionSlugs("comparisons")) {
+      expect(SITEMAP_PATHS).toContain(`/compare/${slug}/`);
     }
   });
 

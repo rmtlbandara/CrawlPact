@@ -76,6 +76,20 @@ describe("PUBLIC_NAV", () => {
     const resources = PUBLIC_NAV.find((entry) => entry.label === "Resources")!;
     expect(isCurrentPublicGroup(resources, "/insights/indexnow-vs-xml-sitemaps/")).toBe(true);
     expect(isCurrentPublicGroup(resources, "/pricing/")).toBe(false);
+    expect(isCurrentPublicGroup(resources, "/compare/tollbit/")).toBe(true);
+  });
+
+  it("lists Compare once, under Resources → Learn, in canonical form (desktop and mobile share it)", () => {
+    const resources = PUBLIC_NAV.find((entry) => entry.label === "Resources")!;
+    if (resources.kind !== "group") throw new Error("Resources must be a group");
+    const learn = resources.columns.find((column) => column.heading === "Learn")!;
+    expect(learn.links.map((link) => link.href)).toContain("/compare/");
+    const all = PUBLIC_NAV.flatMap((entry) =>
+      entry.kind === "link"
+        ? [entry.href]
+        : entry.columns.flatMap((c) => c.links.map((l) => l.href)),
+    );
+    expect(all.filter((href) => href === "/compare/")).toHaveLength(1);
   });
 });
 

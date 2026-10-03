@@ -1,0 +1,70 @@
+---
+/**
+ * First-party `/compare/` analytics (2026-10-03) — the same unhydrated pattern as
+ * InsightsAnalytics.astro: one view event on load, plus delegated clicks on any
+ * `[data-compare-event]` link. Only the controlled dimensions documented in
+ * docs/analytics/PRODUCT_EVENT_REGISTRY.md ("Compare") are sent — never a URL, referrer, audited
+ * domain or identifier. First-party `product_events` only; GA4/Clarity stay behind the existing
+ * consent gate in MarketingLayout. Render once per page.
+ */
+import type { ProductEventName } from "../lib/analytics";
+
+type Props = {
+  viewEvent: ProductEventName;
+  comparisonKey?: string;
+  competitorCategory?: string;
+  pageType: "hub" | "methodology" | "comparison";
+};
+const { viewEvent, comparisonKey, competitorCategory, pageType } = Astro.props;
+---
+
+<div
+  hidden
+  data-compare-analytics
+  data-view-event={viewEvent}
+  data-comparison-key={comparisonKey}
+  data-competitor-category={competitorCategory}
+  data-page-type={pageType}
+>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>("[data-compare-analytics]");
+
+  function send(eventName: string | undefined, properties: Record<string, string>): void {
+    if (!eventName) return;
+    fetch("/api/analytics/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ eventName, properties }),
+      keepalive: true,
+    }).catch(() => {
+      // Analytics must never surface an error to the user.
+    });
+  }
+
+  // `data-compare-<key>` attributes a link may carry, mapped to their registry property names.
+  const LINK_PROPERTIES = {
+    destinationType: "destination_type",
+    sourceType: "source_type",
+    ctaLocation: "cta_location",
+  } as const;
+
+  if (root) {
+    const base: Record<string, string> = { page_type: root.dataset.pageType ?? "comparison" };
+    if (root.dataset.comparisonKey) base.comparison_key = root.dataset.comparisonKey;
+    if (root.dataset.competitorCategory) base.competitor_category = root.dataset.competitorCategory;
+    send(root.dataset.viewEvent, base);
+
+    document.addEventListener("click", (event) => {
+      const link = (event.target as Element | null)?.closest<HTMLElement>("[data-compare-event]");
+      if (!link) return;
+      const properties: Record<string, string> = { ...base };
+      for (const [datasetKey, propertyName] of Object.entries(LINK_PROPERTIES)) {
+        const value = link.dataset[`compare${datasetKey[0]!.toUpperCase()}${datasetKey.slice(1)}`];
+        if (value) properties[propertyName] = value;
+      }
+      send(link.dataset.compareEvent, properties);
+    });
+  }
+</script>

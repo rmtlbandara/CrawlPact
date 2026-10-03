@@ -1,0 +1,29 @@
+<!-- {"category": "Platform firewall"} -->
+<h1>CrawlPact vs Vercel AI Bot Management</h1>
+<p class="sub">Policy evidence vs firewall rules</p>
+<div class="lanes">
+  <div class="lane ours">
+    <span class="layer">Public declaration</span>
+    <span class="who">CrawlPact</span>
+    <div class="flow">
+      <span class="chip mono">robots.txt</span><span class="chip mono">X-Robots-Tag</span
+      ><span class="chip">meta</span><span class="chip">any host</span>
+    </div>
+    <div class="verbs"><span class="verb">Verify</span></div>
+    <span class="out">What the deployment publicly declares</span>
+  </div>
+  <div class="lane">
+    <span class="layer">Enforcement</span>
+    <span class="who">Vercel AI Bots ruleset</span>
+    <div class="flow">
+      <span class="chip">Inbound bot requests</span><span class="arrow">→</span
+      ><span class="chip">Vercel Firewall</span>
+    </div>
+    <div class="verbs"><span class="verb">Log</span><span class="verb">Deny</span></div>
+    <span class="out">Applied before the application runs</span>
+  </div>
+</div>
+<div class="foot">
+  <span><strong>A firewall rule is not a published policy.</strong></span
+  ><span>crawlpact.com/compare</span>
+</div>

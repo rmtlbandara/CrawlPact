@@ -18,6 +18,9 @@ describe("normalizeRumRoute", () => {
     expect(normalizeRumRoute("/guides/wordpress/")).toBe("/guides/:slug/");
     expect(normalizeRumRoute("/insights/indexnow-vs-xml-sitemaps/")).toBe("/insights/:slug/");
     expect(normalizeRumRoute("/insights/")).toBe("/insights/");
+    expect(normalizeRumRoute("/compare/maxaeo/")).toBe("/compare/:slug/");
+    expect(normalizeRumRoute("/compare/")).toBe("/compare/");
+    expect(normalizeRumRoute("/compare/methodology/")).toBe("/compare/methodology/");
     expect(normalizeRumRoute("/platforms/vercel/")).toBe("/platforms/:slug/");
     expect(normalizeRumRoute("/for/agencies/")).toBe("/for/:slug/");
   });

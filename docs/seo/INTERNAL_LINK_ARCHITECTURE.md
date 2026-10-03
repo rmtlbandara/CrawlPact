@@ -115,3 +115,21 @@ risking that layout. Revisit only with measured evidence that the row fits at ev
 collection pages, bare (non-trailing-slash) internal links, links to Preview/app host/localhost,
 absolute crawlpact.com links and UTM parameters; `internal-link-canonical-check` covers `/insights`
 in `.astro`/`.ts` sources.
+
+## Compare (`/compare/*`, 2026-10-03)
+
+**Inbound.** Header Resources → Learn → "Compare" (desktop and mobile share `config/public-nav.ts`);
+footer Resources column; contextual links from `/limitations/` and `/about/` (to the hub), from
+`/platforms/cloudflare/` and `/platforms/vercel/` "What CrawlPact cannot verify" (to their product
+comparisons), and from `/guides/rsl-vs-content-signals-vs-robots-txt/` (to the TollBit comparison).
+The hub links every comparison and the methodology page.
+
+**Outbound.** Each comparison links the hub, `/compare/methodology/`, 1–2 curated sibling
+comparisons (`relatedComparisonSlugs`, max 3 — never all of them), curated guides/Insights/platform
+guides/tools, `/sample-report/`, `/limitations/` and the audit CTA. Breadcrumbs: Compare → competitor.
+No UTM parameters; navigation is measured with first-party events instead.
+
+**Enforcement.** `compare-validate.mjs` rejects unknown related slugs, missing internal targets,
+bare internal links, non-public hosts, absolute crawlpact.com links and UTMs;
+`internal-link-canonical-check` covers `/compare` in `.astro`/`.ts`; `seo-rendered-validate.ts`
+requires every comparison to link the hub, the methodology page and `/audit/`.

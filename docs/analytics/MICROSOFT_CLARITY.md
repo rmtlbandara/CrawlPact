@@ -48,9 +48,10 @@ sets `shouldRenderClarity = shouldRenderGa`) and only runs in production.
 
 - **Eligible**: `/`, `/audit/` (landing), `/pricing/`, `/about/`, `/methodology/`, `/limitations/`,
   `/scoring/`, `/changelog/`, `/scanner/`, `/sample-report/`, `/for/*`, `/platforms/*`,
-  `/crawlers/*`, `/guides/*`, `/tools/*`, `/insights/*` (since 2026-09-30). These are the detail
+  `/crawlers/*`, `/guides/*`, `/tools/*`, `/insights/*` (since 2026-09-30), `/compare/*` (since
+  2026-10-03, including `/compare/methodology/`). These are the detail
   pages under each prefix: the hub pages themselves (`/guides/`, `/crawlers/`, `/tools/`,
-  `/platforms/`, `/insights/`) are not on the allowlist
+  `/platforms/`, `/insights/`, `/compare/`) are not on the allowlist
   (`isGaEligibleRoute`, which is pre-existing policy), so nothing loads there, even with consent.
 - **Never**:
   - app, admin, `/sign-in` and every auth route;

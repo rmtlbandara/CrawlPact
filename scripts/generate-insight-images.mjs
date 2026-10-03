@@ -16,19 +16,50 @@
 //   <slug>-1x1.webp       1200x1200  BlogPosting.image
 // `_hub.html` renders only apps/web/public/og/insights.png (the hub's social card).
 //
-// Usage: node scripts/generate-insight-images.mjs [slug ...]
+// `--family=compare` (2026-10-03) renders the /compare/ cards from scripts/compare-image-sources/
+// with the same _card.css and variants into apps/web/public/og/compare/crawlpact-vs-<slug>*.{png,webp}
+// (descriptive filenames for image search), and `_hub.html` into apps/web/public/og/compare.png.
+//
+// Usage: node scripts/generate-insight-images.mjs [--family=insights|compare] [slug ...]
 
 import { chromium } from "@playwright/test";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const scriptDir = fileURLToPath(new URL(".", import.meta.url));
-const sourceDir = join(scriptDir, "insight-image-sources");
 const publicDir = join(scriptDir, "..", "apps/web/public");
-const outDir = join(publicDir, "og/insights");
 
-const css = readFileSync(join(sourceDir, "_card.css"), "utf-8");
+const FAMILIES = {
+  insights: {
+    sourceDir: join(scriptDir, "insight-image-sources"),
+    outDir: join(publicDir, "og/insights"),
+    hubOut: join(publicDir, "og/insights.png"),
+    fileStem: (slug) => slug,
+    label: "CrawlPact Insights",
+  },
+  compare: {
+    sourceDir: join(scriptDir, "compare-image-sources"),
+    outDir: join(publicDir, "og/compare"),
+    hubOut: join(publicDir, "og/compare.png"),
+    fileStem: (slug) => `crawlpact-vs-${slug}`,
+    label: "CrawlPact Compare",
+  },
+};
+const args = process.argv.slice(2);
+const familyName = (args.find((arg) => arg.startsWith("--family=")) ?? "--family=insights").slice(
+  9,
+);
+const family = FAMILIES[familyName];
+if (!family) throw new Error(`Unknown --family "${familyName}"`);
+const { sourceDir, outDir } = family;
+
+// One visual system for both families.
+const familyCssPath = join(sourceDir, "_family.css");
+const css = [
+  readFileSync(join(scriptDir, "insight-image-sources", "_card.css"), "utf-8"),
+  existsSync(familyCssPath) ? readFileSync(familyCssPath, "utf-8") : "",
+].join("\n");
 const icon = `data:image/webp;base64,${readFileSync(join(publicDir, "branding/crawlpact-icon.webp")).toString("base64")}`;
 
 // `u` is the layout unit every size in _card.css scales from; `tall` stacks the diagram.
@@ -55,7 +86,7 @@ function documentFor(fragment, variant) {
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 :root { --w: ${variant.width}px; --h: ${variant.height}px; --u: ${variant.u}px; }
 ${css}</style></head><body class="${[variant.tall ? "tall" : "", variant.format === "png" ? "flat" : ""].join(" ").trim()}">
-<div class="top"><img src="${icon}" alt="" /><span>CrawlPact Insights</span><span class="pill">${meta.category ?? ""}</span></div>
+<div class="top"><img src="${icon}" alt="" /><span>${family.label}</span><span class="pill">${meta.category ?? ""}</span></div>
 ${bodyHtml}
 </body></html>`;
 }
@@ -82,9 +113,9 @@ async function encodeWebp(page, png, targetWidth) {
 
 async function main() {
   mkdirSync(outDir, { recursive: true });
-  const only = new Set(process.argv.slice(2));
+  const only = new Set(args.filter((arg) => !arg.startsWith("--")));
   const sources = readdirSync(sourceDir)
-    .filter((file) => file.endsWith(".html"))
+    .filter((file) => file.endsWith(".html") && !file.startsWith("_card"))
     .map((file) => basename(file, ".html"))
     .filter((slug) => only.size === 0 || only.has(slug));
 
@@ -115,8 +146,8 @@ async function main() {
 
         const outPath =
           slug === "_hub"
-            ? join(publicDir, "og/insights.png")
-            : join(outDir, `${slug}${variant.suffix}.${variant.format}`);
+            ? family.hubOut
+            : join(outDir, `${family.fileStem(slug)}${variant.suffix}.${variant.format}`);
         if (variant.format === "png") {
           writeFileSync(outPath, png);
         } else {

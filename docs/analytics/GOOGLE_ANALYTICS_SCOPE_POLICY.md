@@ -41,6 +41,7 @@ truth, not two independently-maintained copies.
 /guides/*
 /tools/*
 /insights/*           (article pages; added 2026-09-30, Insights Phase 1 — same treatment as /guides/*)
+/compare/*            (comparison articles and /compare/methodology/; added 2026-10-03 — the /compare/ hub is not listed)
 ```
 
 ## Route denylist (GA must never load here, consent notwithstanding)

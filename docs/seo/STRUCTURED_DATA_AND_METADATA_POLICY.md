@@ -134,3 +134,22 @@ Google rule. Descriptions are hand-written to fit, never truncated. Insights are
 (`content:validate` for source files, `seo:rendered:validate` as an error on rendered pages).
 `seo:rendered:validate` warns on every other prerendered page; the current exceptions are tracked
 as RISK-045.
+
+## Compare (`/compare/*`, 2026-10-03)
+
+- **Articles.** One `Article` node (not `BlogPosting`, not `Review`) with `headline` = H1 = `og:title`,
+  `datePublished`/`dateModified` from frontmatter (`dateModified` moves only on substantive change —
+  the separate visible "Facts verified" date records re-checks), Organization author/publisher, and
+  the 16x9/4x3/1x1 cards as `image`. `BreadcrumbList` = Compare → competitor, matching the visible
+  breadcrumb.
+- **Hub.** `CollectionPage` with an `ItemList` of the comparisons. **Methodology.** `WebPage` +
+  `BreadcrumbList`.
+- **Not used, deliberately.** No `AggregateRating`, `Review`/`ReviewRating`, star ratings, `FAQPage`
+  or `SoftwareApplication` — the pages are documented-capability comparisons, not reviews, carry no
+  ratings, and `SoftwareApplication` per competitor would describe products CrawlPact does not
+  publish. `seo-rendered-validate.ts` fails a compare page carrying rating, review or FAQ markup.
+- **Titles.** Comparison titles already lead with the brand ("CrawlPact vs …"), so they carry no
+  `| CrawlPact` suffix (`comparisonDocumentTitle`); a hand-written `seoTitle` keeps the rendered
+  title ≤ 70 characters. No years, "best", "top" or "winner".
+- **Images.** `og:image` is the page's own 1200×630 card (`/og/compare/crawlpact-vs-<slug>.png`); the
+  hub and methodology use `/og/compare.png`.

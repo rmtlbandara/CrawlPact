@@ -36,7 +36,9 @@ CrawlPact cannot see your Vercel project dashboard, environment variables, or `v
 configuration directly — only the resulting public response for a given URL. It also cannot
 determine whether a given deployment is a "Preview," "Production," or "outdated Production"
 deployment from Vercel's own internal classification — only what headers that URL actually
-returns when fetched.
+returns when fetched. Vercel Firewall rules, including the AI Bots Managed Ruleset, are a separate
+enforcement layer CrawlPact cannot see;
+[CrawlPact vs Vercel AI Bot Management](/compare/vercel-ai-bot-management/) compares the two.
 
 ## Where crawler policy may originate on Vercel
 

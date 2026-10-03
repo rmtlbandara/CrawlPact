@@ -21,6 +21,7 @@ test.describe("Public header (desktop)", () => {
       "/guides/",
       "/methodology/",
       "/insights/",
+      "/compare/",
       "/sample-report/",
       "/for/agencies/",
     ]) {
@@ -104,6 +105,7 @@ test.describe("Public mobile drawer", () => {
       "Guides",
       "Methodology",
       "Insights",
+      "Compare",
     ]) {
       await expect(dialog.getByRole("link", { name, exact: true })).toBeVisible();
     }
