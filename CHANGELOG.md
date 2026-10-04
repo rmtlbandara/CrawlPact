@@ -14,6 +14,16 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Production deployment — audience pages (`/for/*`) landing-page redesign (2026-10-04)
+
+PR #252 squash `876c062` deployed 2026-10-04T10:31:32Z: Worker
+`8237fb15-f245-4282-b5e2-f0c71fa2cb11`, deployment `e4663188`, run `37194863877`; artifact checksum
+`a2d176edb567…` (368 files); no migrations; smoke 43/43 in-workflow and independently. Preview
+`a72dde04`: smoke 39/39, Lighthouse `/for/agencies/` 99 / 100 / 100, LCP 1.60 s. `main` CI passed on
+attempt 6 (RISK-038; a control run on the pre-change commit failed the same way). Rollback target
+`49a77845` (`d6d724a`). Evidence: `docs/baseline/2026-10-04-audience-pages/PRODUCTION_RELEASE_EVIDENCE.md`.
+The section below shipped in this deploy, together with the Phase 1 and `/compare/` release records.
+
 ### Audience pages (`/for/*`) redesigned as landing pages (2026-10-04)
 
 #### Changed
