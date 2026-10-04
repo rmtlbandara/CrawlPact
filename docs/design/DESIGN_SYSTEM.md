@@ -58,7 +58,12 @@ Additive only — no existing token value changed. Full rationale:
   every Markdown body), `.cp-eyebrow`, `.cp-grid-bg` (CSS-only technical grid).
 - Shared page building blocks: `PageIntro.astro` (hub intro band), `components/editorial/*`
   (`ArticleShell`, `Toc`, `FactSheet`, `RelatedLinks`, `AuditCta`),
-  `components/homepage/PolicySignalMap.astro` (signature diagram).
+  `components/homepage/PolicySignalMap.astro` (signature diagram),
+  `components/audience/PlanFitSection.astro` (live plan comparison on `/for/*`).
+- Audience landing pages (`/for/*`, 2026-10-04): hero with an audience switcher and a live
+  "typical starting point" plan card → risk cards → numbered workflow → in-depth Markdown body →
+  proof boundary (does / does not) → plan fit → FAQ (`<details>`) → related links → audit CTA.
+  Section copy comes from validated frontmatter; prices and entitlements only from the catalog.
 - Navigation configs: `config/public-nav.ts`, `config/app-nav.ts`, `config/admin-nav.ts`.
 - Shared report vocabulary: `lib/report-labels.ts` (result, severity, change-origin labels).
 

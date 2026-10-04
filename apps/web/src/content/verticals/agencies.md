@@ -4,6 +4,50 @@ description: "Audit, explain, and monitor AI crawler policy across every client 
 audience: "Agencies"
 primaryProblem: "Agencies must understand, explain, and monitor AI crawler policy state across many client websites at once — one-off manual checks don't scale, and clients ask about it in language that doesn't map cleanly to a robots.txt file."
 recommendedPlan: "agency"
+planFit: "Built for a client portfolio: the largest saved-domain allowance, weekly monitoring, batch import for onboarding, and the only plan with agency-branded shared reports."
+alternativePlan:
+  plan: "pro"
+  when: "Fits a smaller set of client domains that don't need agency-branded reports."
+risks:
+  - title: "Policy drifts between client check-ins"
+    body: "Hosting changes, theme updates and CDN migrations all touch robots.txt and related public signals without anyone deciding to change AI crawler access."
+  - title: "You hear about it from the client"
+    body: "Drift usually surfaces when a client asks why a crawler they expected to allow is blocked — or always was — after the fact, not before."
+  - title: "Clients ask in business language"
+    body: "A client's question about an AI product rarely maps cleanly to a robots.txt group. You need evidence you can show, not a conclusion you assert."
+  - title: "The registry moves too"
+    body: "A newly documented crawler token, or a corrected purpose classification, can change what a client's unchanged policy now means."
+workflow:
+  - title: "Audit each client domain"
+    body: "A full, source-cited evaluation of what the site tells search, training, retrieval and agent crawlers — run the same way on every plan."
+  - title: "Establish a baseline"
+    body: "The audited state becomes the reference point for future change detection."
+  - title: "Find conflicts and gaps"
+    body: "Where a robots.txt rule, meta directive and header disagree, or where a crawler's access isn't addressed at all."
+  - title: "Apply client-approved changes"
+    body: "CrawlPact surfaces findings and evidence. What to change is always the client's and agency's decision — never an automated action."
+  - title: "Monitor the portfolio"
+    body: "Scheduled rechecks detect a change to the website's own configuration and a change to CrawlPact's verified crawler registry."
+  - title: "Share or export evidence"
+    body: "A private, revocable report link — agency-branded on the Agency plan — or a CSV export for a client deliverable."
+boundary:
+  does:
+    - "Reads the public robots.txt, meta and header signals each client site publishes"
+    - "Attaches the fetched evidence to every finding, so you can show a client exactly what was found"
+    - "Rechecks saved domains on a schedule and flags what changed — on the site or in the registry"
+  doesNot:
+    - "Change a client's website — applying a recommendation is always a manual step"
+    - "Provide a client-facing portal, per-seat team roles or an automated cross-domain comparison dashboard"
+    - "Verify domain ownership — an agency account is a single login managing its own saved domains"
+    - "Monitor daily or in real time — the fastest automatic cadence on any plan is weekly"
+  note: "Agency branding never replaces or hides CrawlPact's methodology and limitations disclosure on a shared report — a report's credibility depends on it being there."
+faqs:
+  - question: "Does CrawlPact make changes to a client's website?"
+    answer: "No. CrawlPact reads publicly accessible policy signals and reports on them; applying any recommended change is always a separate, manual step the agency or client takes."
+  - question: "Can I white-label the entire product for clients?"
+    answer: "Agency-plan shared reports carry your agency's name and logo. CrawlPact's own methodology and limitations disclosure stays visible on every shared report — it is not removable, since a report's credibility depends on that disclosure being present."
+  - question: "How many client domains can I monitor?"
+    answer: "The plan section above shows the current saved-domain allowance and monitoring cadence for the Agency and Pro plans, read live from the plan catalog."
 relatedPlatformSlugs: ["cloudflare", "wordpress", "shopify", "vercel", "netlify"]
 relatedGuideSlugs:
   [
@@ -12,6 +56,7 @@ relatedGuideSlugs:
     "robots-txt-rule-not-blocking-a-crawler",
   ]
 publishedDate: "2026-08-04"
+updatedDate: "2026-10-04"
 ---
 
 ## Why this is different for an agency
@@ -21,24 +66,6 @@ recurring one — hosting changes, theme updates, and CDN migrations all touch `
 related public signals without anyone necessarily deciding to change AI crawler access. An agency
 finds out about a policy drift when a client asks why their site suddenly (or has always) blocked
 a crawler they expected to allow, or vice versa — usually after the fact, not before.
-
-## Portfolio workflow
-
-CrawlPact's saved-domain model is built around exactly this shape of work:
-
-1. **Audit** each client domain — a full, source-cited evaluation of what the site currently tells
-   search, training, retrieval, and agent crawlers, run the same way regardless of plan.
-2. **Establish a baseline** — the audited state becomes the reference point for future change
-   detection.
-3. **Identify conflicts and unspecified rules** — where a robots.txt rule, meta directive, and
-   header disagree, or where a crawler's access simply isn't addressed at all.
-4. **Apply client-approved recommendations** — CrawlPact surfaces findings and evidence; what to
-   change is always the client's and agency's decision, never an automated action CrawlPact takes
-   on their behalf.
-5. **Monitor** — scheduled rechecks detect both a change to the website's own configuration and a
-   change to CrawlPact's verified crawler registry (e.g. a new documented AI crawler token).
-6. **Share or export evidence** — a private, revocable report link, or a CSV export for a client
-   deliverable.
 
 ## Client communication and evidence
 
@@ -51,51 +78,9 @@ report; branding never replaces or hides it.
 
 ## Monitoring and registry changes
 
-Automatic monitoring frequency depends on plan (Solo: monthly, Pro/Agency: weekly — see the plan
-guidance below). A monitoring cycle checks for two distinct kinds of change: the website's own
-published policy changing, and CrawlPact's own verified crawler registry changing (a new crawler
-being added, or an existing one's classification being corrected against its operator's
-documentation) — either can affect what a previously-audited site is now effectively telling
-crawlers, even with zero changes on the client's side.
-
-## Current Agency-plan capabilities
-
-- **100 saved domains**, weekly automatic monitoring, 36 months of audit-history retention.
-- **Domain groups** — organise saved domains (e.g. by client) rather than one flat list.
-- **CSV export** and **batch import** (up to 100 domains at once) for onboarding or reporting a
-  portfolio.
-- **Agency-branded shared reports** — the only plan tier with this capability.
-- **10 manual re-scans per domain per month**, beyond the scheduled automatic monitoring.
-
-Every plan — including Free — gets the identical, complete audit; nothing about the underlying
-analysis is gated or degraded by plan. What scales with plan is how many domains you can save, how
-often they're automatically rechecked, how long history is kept, and export/sharing capacity.
-
-## What this does not include
-
-CrawlPact does not provide a client-facing portal, per-seat team roles, an automated
-cross-domain comparison dashboard, or domain-ownership verification — an agency account is a
-single login managing its own saved domains, and any of the above would be a distinct future
-capability, not something currently built. CrawlPact also does not offer daily or real-time
-monitoring on any plan today; the fastest current automatic cadence is weekly.
-
-## Methodology and trust
-
-CrawlPact audits and monitors the public policy signals a website publishes — it does not control
-external crawlers or guarantee that any of them will comply with what a site declares. See
-[Methodology](/methodology/) for exactly what CrawlPact evaluates and how, and
-[Scoring](/scoring/) for how findings are weighted into a result.
-
-## Frequently asked questions
-
-**Does CrawlPact make changes to a client's website?** No. CrawlPact reads publicly accessible
-policy signals and reports on them; applying any recommended change is always a separate, manual
-step the agency or client takes.
-
-**Can I white-label the entire product for clients?** Agency-plan shared reports carry your
-agency's name and logo. CrawlPact's own methodology and limitations disclosure stays visible on
-every shared report — it is not removable, since a report's credibility depends on that
-disclosure being present.
-
-**How many client domains can I monitor?** Up to 100 on the Agency plan, with weekly automatic
-monitoring for each — see the plan guidance above for current pricing.
+A monitoring cycle checks for two distinct kinds of change: the website's own published policy
+changing, and CrawlPact's own verified crawler registry changing (a new crawler being added, or an
+existing one's classification being corrected against its operator's documentation) — either can
+affect what a previously-audited site is now effectively telling crawlers, even with zero changes
+on the client's side. Domain groups let you organise saved domains by client rather than one flat
+list, and batch import onboards a portfolio in one step.

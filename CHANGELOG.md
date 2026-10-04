@@ -14,6 +14,36 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Audience pages (`/for/*`) redesigned as landing pages (2026-10-04)
+
+#### Changed
+
+- `/for/agencies/`, `/for/publishers/`, `/for/saas-and-documentation/` and `/for/web-developers/`
+  move from one long article to a landing layout: hero with an audience switcher and a live
+  "Typical starting point" plan card; "Where it usually goes wrong" risk cards; a numbered
+  workflow; the in-depth Markdown body with contents; a does / does-not proof boundary; a plan-fit
+  section comparing the recommended plan with one alternative; an FAQ accordion; related guides,
+  other audiences and a closing audit CTA. Titles, H1s, descriptions, URLs, canonicals,
+  breadcrumbs and structured data are unchanged; `updatedDate` set to 2026-10-04.
+- The plan comparison reads every price and entitlement from the live `getPlanCatalog()` through
+  the `/pricing` row definitions; hard-coded limits were removed from the copy (FAQ answers now
+  point to the live table).
+- `verticals` collection gains `planFit`, `alternativePlan`, `risks`, `workflow`, `boundary` and
+  `faqs`; the workflow, capability lists, FAQs and does-not paragraphs moved out of the Markdown
+  bodies into them (same claims, no new ones). `content:validate` now requires them, checks the
+  frontmatter for literal prices, and reads the does-not requirement from `boundary.doesNot`.
+- New shared `toPricingPlanEntry()` (`lib/pricing-comparison.ts`), used by `/pricing` and
+  `/for/*`, with unit tests. New component `components/audience/PlanFitSection.astro`.
+
+### Production deployment — `/compare/` decision-support layer (2026-10-03)
+
+PR #251 squash `d6d724a` deployed 2026-10-03T11:54:19Z: Worker
+`49a77845-5a6b-4316-b371-e08b99760400`, run `37120300565`; no migrations; smoke passed first attempt;
+sitemap 92 → 99; all seven `/compare/` URLs verified live (200, self-canonical, indexable, JSON-LD);
+IndexNow accepted the seven URLs (HTTP 202). Rollback target `6b3f86b0` (`bfee8d8`). Evidence:
+`docs/baseline/2026-10-03-compare-launch/PRODUCTION_RELEASE_EVIDENCE.md`. The section below shipped
+in this deploy.
+
 ### Added — `/compare/` decision-support layer (2026-10-03)
 
 - `/compare/` hub (five-layer framing, evidence-labelled capability matrix, decision guide),
@@ -98,6 +128,23 @@ P1–P13 in `docs/seo/INSIGHTS_SEARCH_INTENT_AND_SOURCE_REGISTER.md`.
 - `google-generative-ai-performance-reports` lists the new article in its curated related
   resources (no `updatedDate` change).
 - Insights E2E, a11y and responsive suites include the new article.
+
+## Production deployment (2026-10-01) — Phase 1 product-wide UI/UX, trust, SEO and image overhaul
+
+PR #247 was squash-merged as `8e370d2`. Main CI run `36892732594` passed on attempt 2 (attempt 1
+hit the RISK-038 authenticated-route flake only). Preview run `36897394757` passed (smoke 39/39,
+Lighthouse performance 98–100, accessibility 100). Production deployed via `deploy-production.yml`
+run `36932993517`:
+
+- Worker version `e8dc5885-c9d0-416a-9642-ccec1a162855` (deployment `111cbb61`, 2026-10-01T22:20:55Z);
+- artifact checksum `a51223bfb8c5…`, 365 files;
+- no D1 migrations; in-workflow smoke 43/43;
+- rollback target `18be8620-27c0-4e81-b050-eb5f7ead527d` (`f140596`).
+
+Verified live: independent smoke 43/43, new templates served, new OG images 200 (`platforms`,
+`for`, `observatory`, `policy-signal-map`), the removed artwork 404, sitemap 87 URLs, robots and
+indexability unchanged, origin redirects intact, Google sign-in rendering in English, no horizontal
+overflow on 17 pages × 6 widths. Closes RISK-041 and RISK-042; narrows RISK-045 to one page.
 
 ### Phase 1 product-wide UI/UX, trust, SEO and image overhaul (PR #247)
 

@@ -1,18 +1,32 @@
 ---
 // Phase 7 (Vertical Landing Pages and Platform SEO Architecture). SSR, unlike guides/crawlers —
-// see docs/seo/SITEMAP_AND_INDEXABILITY_POLICY.md for why: the pricing-guidance section below
-// reads live pricing via getPlanCatalog(), which has no D1 binding available at prerender/build
-// time (the same constraint Phase 6 documented for the homepage's pricing teaser).
+// see docs/seo/SITEMAP_AND_INDEXABILITY_POLICY.md for why: the plan-fit section below reads live
+// pricing via getPlanCatalog(), which has no D1 binding available at prerender/build time (the
+// same constraint Phase 6 documented for the homepage's pricing teaser).
+//
+// Audience landing-page layout (2026-10-04 redesign): hero with audience switcher and live plan
+// card → where it goes wrong → workflow → in depth (Markdown body) → proof boundary → plan fit →
+// FAQ → related → audit CTA. Structured sections come from the entry's validated frontmatter
+// (content.config.ts); prices and entitlements only ever come from the live catalog.
 export const prerender = false;
 import { getEntry, getCollection, render } from "astro:content";
+import { AlertTriangle, ArrowRight, Check, Minus } from "lucide-react";
 import MarketingLayout from "../../layouts/MarketingLayout.astro";
 import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
-import ArticleShell from "../../components/editorial/ArticleShell.astro";
 import RelatedLinks from "../../components/editorial/RelatedLinks.astro";
+import Toc from "../../components/editorial/Toc.astro";
+import AuditCta from "../../components/editorial/AuditCta.astro";
+import PlanFitSection from "../../components/audience/PlanFitSection.astro";
+import type { PricingPlanEntry } from "../../components/PricingPlans";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../lib/env";
-import { getPlanCatalog, PLAN_COPY } from "../../lib/billing/plan-catalog";
-import type { PlanId } from "../../lib/billing/plan-catalog";
+import { getPlanCatalog } from "../../lib/billing/plan-catalog";
+import {
+  formatAutomaticMonitoring,
+  formatHistoryRetention,
+  formatUsdCents,
+  toPricingPlanEntry,
+} from "../../lib/pricing-comparison";
 
 // Phase 11 (docs/performance/PUBLIC_CACHE_POLICY.md): identical content for
 // every visitor per slug (no session/cookie-dependent rendering — confirmed
@@ -31,20 +45,26 @@ if (!entry) {
 }
 
 let Content: Awaited<ReturnType<typeof render>>["Content"] | null = null;
-let recommended: Awaited<ReturnType<typeof getPlanCatalog>>[number] | undefined;
-let otherVerticals: Awaited<ReturnType<typeof getCollection<"verticals">>> = [];
+let tocHeadings: { slug: string; text: string }[] = [];
+let recommended: PricingPlanEntry | undefined;
+let alternative: PricingPlanEntry | undefined;
+let audiences: Awaited<ReturnType<typeof getCollection<"verticals">>> = [];
 let relatedPlatforms: Awaited<ReturnType<typeof getCollection<"platforms">>> = [];
 let relatedGuides: Awaited<ReturnType<typeof getCollection<"guides">>> = [];
 
 if (entry) {
-  ({ Content } = await render(entry));
+  const rendered = await render(entry);
+  Content = rendered.Content;
+  tocHeadings = rendered.headings.filter((h) => h.depth === 2);
 
-  const db = createDb(getEnv().DB);
   const env = getEnv();
-  const catalog = await getPlanCatalog(db, env.PADDLE_ENVIRONMENT);
+  const catalog = (await getPlanCatalog(createDb(env.DB), env.PADDLE_ENVIRONMENT)).map(
+    toPricingPlanEntry,
+  );
   recommended = catalog.find((p) => p.id === entry.data.recommendedPlan);
+  alternative = catalog.find((p) => p.id === entry.data.alternativePlan.plan);
 
-  otherVerticals = (await getCollection("verticals")).filter((v) => v.id !== entry.id);
+  audiences = (await getCollection("verticals")).sort((a, b) => a.id.localeCompare(b.id));
 
   if (entry.data.relatedPlatformSlugs?.length) {
     const slugs = entry.data.relatedPlatformSlugs;
@@ -55,6 +75,8 @@ if (entry) {
     relatedGuides = (await getCollection("guides")).filter((g) => slugs.includes(g.id));
   }
 }
+
+const riskCount = entry?.data.risks.length ?? 0;
 ---
 
 {
@@ -94,95 +116,356 @@ if (entry) {
         { name: entry.data.audience, url: `/for/${entry.id}/` },
       ]}
     >
-      <ArticleShell
-        eyebrow={`For ${entry.data.audience}`}
-        title={entry.data.title}
-        lede={entry.data.primaryProblem}
-      >
-        <Fragment slot="actions">
-          <a
-            href="/audit/"
-            data-analytics-event="vertical_audit_cta_clicked"
-            class="rounded-control bg-brand-600 px-5 py-2.5 text-body font-medium text-white hover:bg-brand-700"
-          >
-            Audit a domain
-          </a>
-          <a
-            href="/sample-report/"
-            data-analytics-event="vertical_sample_report_clicked"
-            class="rounded-control border border-neutral-300 bg-white px-5 py-2.5 text-body font-medium text-neutral-800 hover:bg-neutral-50"
-          >
-            View a sample report
-          </a>
-        </Fragment>
+      {/* Hero */}
+      <section class="cp-grid-bg mt-4 border-y border-paper-line">
+        <div class="mx-auto max-w-site px-4 pt-6 pb-14 sm:px-6 xl:pb-16">
+          <nav aria-label="Audiences">
+            <ul class="flex flex-wrap gap-2">
+              {audiences.map((audience) => {
+                const current = audience.id === entry.id;
+                return (
+                  <li>
+                    <a
+                      href={`/for/${audience.id}/`}
+                      aria-current={current ? "page" : undefined}
+                      class:list={[
+                        "inline-flex rounded-pill px-3.5 py-1.5 text-supporting font-medium",
+                        current
+                          ? "bg-brand-900 text-white"
+                          : "border border-neutral-300 bg-white text-neutral-800 hover:border-brand-600 hover:text-brand-700",
+                      ]}
+                    >
+                      {audience.data.audience}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
 
-        {recommended && (
-          <Fragment slot="aside">
-            <section
-              aria-labelledby="plan-guidance-heading"
-              class="rounded-card border border-brand-200 bg-brand-50 p-5"
-            >
-              <p class="text-metadata font-semibold tracking-wide text-brand-700 uppercase">
-                Plan guidance
+          <div class="mt-10 grid gap-10 2xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:items-end 2xl:gap-16">
+            <div class="max-w-3xl">
+              <p class="cp-eyebrow">For {entry.data.audience}</p>
+              <h1 class="mt-3 text-h1 tracking-tight text-balance text-neutral-950 xl:text-h1-lg">
+                {entry.data.title}
+              </h1>
+              <p class="mt-5 text-body-lg text-neutral-700 sm:text-[1.125rem]">
+                {entry.data.primaryProblem}
               </p>
-              <h2 id="plan-guidance-heading" class="mt-1 text-h3 text-neutral-950">
-                {PLAN_COPY[entry.data.recommendedPlan as PlanId].name} is the usual fit
-              </h2>
-              {recommended.pricing && (
-                <p class="mt-2 text-supporting text-neutral-700">
-                  ${(recommended.pricing.month.amountUsdCents / 100).toFixed(0)}/month or $
-                  {(recommended.pricing.year.amountUsdCents / 100).toFixed(0)}/year —{" "}
-                  {recommended.savedDomainLimit} saved domains,{" "}
-                  {recommended.monitoringFrequency === "none"
-                    ? "no automatic monitoring"
-                    : `${recommended.monitoringFrequency} monitoring`}
-                  . Every plan, including Free, gets the same complete, accurate audit — paid plans
-                  add saved domains, monitoring, history, and export/sharing capacity, not a more
-                  accurate result.
-                </p>
-              )}
-              <a
-                href={`/pricing/#${entry.data.recommendedPlan}`}
-                data-analytics-event="vertical_pricing_clicked"
-                class="mt-3 inline-block text-supporting font-medium text-brand-700 underline underline-offset-2"
+              <div class="mt-8 flex flex-wrap gap-3">
+                <a
+                  href="/audit/"
+                  data-analytics-event="vertical_audit_cta_clicked"
+                  class="rounded-control bg-brand-600 px-5 py-3 text-body font-medium text-white hover:bg-brand-700"
+                >
+                  Audit a domain
+                </a>
+                <a
+                  href="/sample-report/"
+                  data-analytics-event="vertical_sample_report_clicked"
+                  class="rounded-control border border-neutral-300 bg-white px-5 py-3 text-body font-medium text-neutral-800 hover:bg-neutral-50"
+                >
+                  View a sample report
+                </a>
+              </div>
+              <p class="mt-4 text-supporting text-neutral-600">
+                The audit is free — no account and nothing to install.
+              </p>
+            </div>
+
+            {recommended && (
+              <section
+                aria-labelledby="hero-plan-heading"
+                class="rounded-panel border border-neutral-200 bg-white p-5 shadow-elevated"
               >
-                Review {PLAN_COPY[entry.data.recommendedPlan as PlanId].name} pricing
-              </a>
-            </section>
-          </Fragment>
-        )}
+                <p class="text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+                  Typical starting point
+                </p>
+                <h2 id="hero-plan-heading" class="mt-1 text-h3 text-neutral-950">
+                  {recommended.name} plan
+                </h2>
+                {recommended.monthlyCents !== null && (
+                  <p class="mt-3 text-neutral-950">
+                    <span class="text-h2 font-semibold">
+                      ${formatUsdCents(recommended.monthlyCents)}
+                    </span>
+                    <span class="text-supporting text-neutral-600"> / month</span>
+                    {recommended.yearlyCents !== null && (
+                      <span class="block text-supporting text-neutral-600">
+                        or ${formatUsdCents(recommended.yearlyCents)} / year
+                      </span>
+                    )}
+                  </p>
+                )}
+                <ul class="mt-4 flex flex-col gap-2 border-t border-neutral-100 pt-4 text-supporting text-neutral-800">
+                  <li class="flex gap-2">
+                    <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                    {recommended.savedDomainLimit} saved domains
+                  </li>
+                  <li class="flex gap-2">
+                    <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                    {formatAutomaticMonitoring(recommended.monitoringFrequency)} automatic
+                    monitoring
+                  </li>
+                  <li class="flex gap-2">
+                    <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                    {formatHistoryRetention(recommended.historyRetentionDays)} of audit history
+                  </li>
+                </ul>
+                <a
+                  href="#plan-fit"
+                  class="mt-4 inline-flex items-center gap-1 text-supporting font-medium text-brand-700 underline underline-offset-2 hover:text-brand-800"
+                >
+                  {alternative ? `Compare with ${alternative.name}` : "See what's included"}
+                  <ArrowRight aria-hidden="true" className="size-3.5" />
+                </a>
+              </section>
+            )}
+          </div>
+        </div>
+      </section>
 
-        <div class="cp-prose">{Content && <Content />}</div>
+      {/* Where it goes wrong */}
+      <section
+        aria-labelledby="risks-heading"
+        class="mx-auto max-w-site px-4 py-16 sm:px-6 xl:py-20"
+      >
+        <div class="max-w-2xl">
+          <p class="cp-eyebrow">The problem</p>
+          <h2 id="risks-heading" class="mt-3 text-h2 text-balance text-neutral-950 xl:text-h2-lg">
+            Where it usually goes wrong
+          </h2>
+        </div>
+        <ul
+          class:list={[
+            "mt-10 grid gap-4 md:grid-cols-2",
+            riskCount === 4 ? "2xl:grid-cols-4" : "2xl:grid-cols-3",
+          ]}
+        >
+          {entry.data.risks.map((risk) => (
+            <li class="flex flex-col rounded-card border border-neutral-200 bg-white p-5">
+              <span class="flex size-9 items-center justify-center rounded-control bg-warning-bg text-warning">
+                <AlertTriangle aria-hidden="true" className="size-4.5" />
+              </span>
+              <h3 class="mt-4 text-h4 text-neutral-950">{risk.title}</h3>
+              <p class="mt-2 text-body text-neutral-700">{risk.body}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-        <RelatedLinks
-          heading="Relevant platform guides"
-          columns={2}
-          items={relatedPlatforms.map((platform) => ({
-            href: `/platforms/${platform.id}/`,
-            title: platform.data.title,
-            description: platform.data.description,
-          }))}
-        />
+      {/* Workflow */}
+      <section aria-labelledby="workflow-heading" class="border-y border-paper-line bg-paper">
+        <div class="mx-auto max-w-site px-4 py-16 sm:px-6 xl:py-20">
+          <div class="max-w-2xl">
+            <p class="cp-eyebrow">The workflow</p>
+            <h2
+              id="workflow-heading"
+              class="mt-3 text-h2 text-balance text-neutral-950 xl:text-h2-lg"
+            >
+              How CrawlPact fits the work
+            </h2>
+            <p class="mt-4 text-body-lg text-neutral-700">
+              Audit, keep the evidence, monitor for change. Every decision about what to change
+              stays with you.
+            </p>
+          </div>
+          <ol class="mt-10 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            {entry.data.workflow.map((step, index) => (
+              <li class="flex gap-4 rounded-card border border-neutral-200 bg-white p-5">
+                <span
+                  aria-hidden="true"
+                  class="flex size-8 shrink-0 items-center justify-center rounded-pill bg-brand-900 font-mono text-supporting font-semibold text-white"
+                >
+                  {index + 1}
+                </span>
+                <div class="min-w-0">
+                  <h3 class="text-h4 text-neutral-950">
+                    <span class="sr-only">Step {index + 1}: </span>
+                    {step.title}
+                  </h3>
+                  <p class="mt-1.5 text-body text-neutral-700">{step.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
 
-        <RelatedLinks
-          heading="Related guides"
-          items={relatedGuides.map((guide) => ({
-            href: `/guides/${guide.id}/`,
-            title: guide.data.title,
-            description: guide.data.description,
-          }))}
-        />
+      {/* In depth (Markdown body) */}
+      <section aria-label="In depth" class="mx-auto max-w-site px-4 py-16 sm:px-6 xl:py-20">
+        <div
+          class:list={[
+            "grid gap-8",
+            tocHeadings.length > 1 &&
+              "2xl:grid-cols-[17.5rem_minmax(0,45rem)] 2xl:justify-between 2xl:gap-12",
+          ]}
+        >
+          {tocHeadings.length > 1 && (
+            <aside class="hidden 2xl:block">
+              <div class="sticky top-24">
+                <p class="cp-eyebrow mb-3">In depth</p>
+                <Toc headings={tocHeadings} />
+              </div>
+            </aside>
+          )}
+          <div class="max-w-reading min-w-0">
+            <p class:list={["cp-eyebrow mb-2", tocHeadings.length > 1 && "2xl:hidden"]}>In depth</p>
+            <div class="cp-prose">{Content && <Content />}</div>
+          </div>
+        </div>
+      </section>
+
+      {/* Proof boundary */}
+      <section aria-labelledby="boundary-heading" class="cp-grid-bg border-y border-paper-line">
+        <div class="mx-auto max-w-site px-4 py-16 sm:px-6 xl:py-20">
+          <div class="max-w-2xl">
+            <p class="cp-eyebrow">The proof boundary</p>
+            <h2
+              id="boundary-heading"
+              class="mt-3 text-h2 text-balance text-neutral-950 xl:text-h2-lg"
+            >
+              What CrawlPact does — and does not do
+            </h2>
+            <p class="mt-4 text-body-lg text-neutral-700">
+              CrawlPact audits and monitors the public policy signals a website publishes. It does
+              not control crawlers or guarantee that any of them comply.
+            </p>
+          </div>
+          <div class="mt-10 grid gap-4 xl:grid-cols-2">
+            <div class="rounded-card border border-neutral-200 bg-white p-6">
+              <h3 class="flex items-center gap-2 text-h4 text-neutral-950">
+                <span class="flex size-7 items-center justify-center rounded-control bg-success-bg text-success">
+                  <Check aria-hidden="true" className="size-4" />
+                </span>
+                What it does
+              </h3>
+              <ul class="mt-4 flex flex-col gap-3">
+                {entry.data.boundary.does.map((item) => (
+                  <li class="flex gap-2.5 text-body text-neutral-800">
+                    <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-success" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div class="rounded-card border border-dashed border-neutral-300 bg-white/60 p-6">
+              <h3 class="flex items-center gap-2 text-h4 text-neutral-950">
+                <span class="flex size-7 items-center justify-center rounded-control bg-unknown-bg text-unknown">
+                  <Minus aria-hidden="true" className="size-4" />
+                </span>
+                What it does not do
+              </h3>
+              <ul class="mt-4 flex flex-col gap-3">
+                {entry.data.boundary.doesNot.map((item) => (
+                  <li class="flex gap-2.5 text-body text-neutral-800">
+                    <Minus aria-hidden="true" className="mt-1 size-4 shrink-0 text-unknown" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          {entry.data.boundary.note && (
+            <p class="mt-6 max-w-3xl text-body text-neutral-700">{entry.data.boundary.note}</p>
+          )}
+          <p class="mt-4 max-w-3xl text-supporting text-neutral-600">
+            Read the{" "}
+            <a href="/methodology/" class="font-medium text-brand-700 underline underline-offset-2">
+              methodology
+            </a>{" "}
+            for exactly what is evaluated, how the{" "}
+            <a href="/scoring/" class="font-medium text-brand-700 underline underline-offset-2">
+              Policy Health Score
+            </a>{" "}
+            is calculated, and the{" "}
+            <a href="/limitations/" class="font-medium text-brand-700 underline underline-offset-2">
+              limitations
+            </a>{" "}
+            before relying on a result.
+          </p>
+        </div>
+      </section>
+
+      <PlanFitSection
+        recommended={recommended}
+        alternative={alternative}
+        planFit={entry.data.planFit}
+        alternativeWhen={entry.data.alternativePlan.when}
+      />
+
+      {/* FAQ */}
+      <section aria-labelledby="faq-heading" class="border-t border-neutral-200 bg-neutral-50">
+        <div class="mx-auto grid max-w-site gap-8 px-4 py-16 sm:px-6 xl:py-20 2xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] 2xl:gap-16">
+          <div>
+            <p class="cp-eyebrow">Questions</p>
+            <h2 id="faq-heading" class="mt-3 text-h2 text-balance text-neutral-950 xl:text-h2-lg">
+              Frequently asked questions
+            </h2>
+          </div>
+          <div class="divide-y divide-neutral-200 rounded-card border border-neutral-200 bg-white">
+            {entry.data.faqs.map((faq, index) => (
+              <details class="group" open={index === 0}>
+                <summary class="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4 text-body font-medium text-neutral-950 hover:bg-neutral-50 [&::-webkit-details-marker]:hidden">
+                  <span>{faq.question}</span>
+                  <span
+                    aria-hidden="true"
+                    class="mt-0.5 text-h4 leading-none text-brand-700 transition-transform group-open:rotate-45"
+                  >
+                    +
+                  </span>
+                </summary>
+                <p class="px-5 pb-5 text-body text-neutral-700">{faq.answer}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Related */}
+      <section aria-label="Related resources" class="mx-auto max-w-site px-4 pt-6 pb-20 sm:px-6">
+        <div class="grid gap-x-10 2xl:grid-cols-2">
+          <RelatedLinks
+            heading="Relevant platform guides"
+            items={relatedPlatforms.map((platform) => ({
+              href: `/platforms/${platform.id}/`,
+              title: platform.data.title,
+              description: platform.data.description,
+            }))}
+          />
+          <RelatedLinks
+            heading="Related guides"
+            items={relatedGuides.map((guide) => ({
+              href: `/guides/${guide.id}/`,
+              title: guide.data.title,
+              description: guide.data.description,
+            }))}
+          />
+        </div>
 
         <RelatedLinks
           heading="Other teams CrawlPact serves"
           columns={2}
-          items={otherVerticals.map((other) => ({
-            href: `/for/${other.id}/`,
-            title: other.data.audience,
-            description: other.data.primaryProblem,
-          }))}
+          items={audiences
+            .filter((other) => other.id !== entry.id)
+            .map((other) => ({
+              href: `/for/${other.id}/`,
+              title: other.data.audience,
+              description: other.data.description,
+            }))}
         />
-      </ArticleShell>
+
+        <div class="max-w-3xl">
+          <AuditCta
+            title="See what your own site tells AI crawlers"
+            analyticsEvent="vertical_audit_cta_clicked"
+          >
+            Run a free audit on any public domain. The report shows every finding with the evidence
+            behind it — the same complete audit on every plan.
+          </AuditCta>
+        </div>
+      </section>
+
       <AnalyticsBeacon
         client:load
         eventName="vertical_page_viewed"

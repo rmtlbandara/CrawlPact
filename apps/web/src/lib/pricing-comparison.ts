@@ -1,4 +1,5 @@
 import type { PricingPlanEntry } from "../components/PricingPlans";
+import type { PlanCatalogEntry } from "./billing/plan-catalog";
 
 /**
  * Phase 19 pricing-comparison presentation metadata (§33 of the Phase 19 pricing-comparison
@@ -70,6 +71,29 @@ export function formatHistoryRetention(days: number): string {
 
 function formatBatchImport(limit: number): ComparisonCell {
   return limit > 0 ? { kind: "value", text: `Up to ${limit}` } : { kind: "not-included" };
+}
+
+/** The one mapping from a live `getPlanCatalog()` entry to the presentation shape every pricing
+ * surface (the /pricing page, the /for/* plan comparison) renders — never a second value source. */
+export function toPricingPlanEntry(entry: PlanCatalogEntry): PricingPlanEntry {
+  return {
+    id: entry.id,
+    name: entry.name,
+    audience: entry.audience,
+    cta: entry.cta,
+    recommended: entry.recommended,
+    savedDomainLimit: entry.savedDomainLimit,
+    monitoringFrequency: entry.monitoringFrequency,
+    historyRetentionDays: entry.historyRetentionDays,
+    manualRescansPerDomainPerMonth: entry.manualRescansPerDomainPerMonth,
+    domainGroupsEnabled: entry.domainGroupsEnabled,
+    csvExportEnabled: entry.csvExportEnabled,
+    privateAtomFeedEnabled: entry.privateAtomFeedEnabled,
+    batchImportLimit: entry.batchImportLimit,
+    agencyBrandingEnabled: entry.agencyBrandingEnabled,
+    monthlyCents: entry.pricing?.month.amountUsdCents ?? null,
+    yearlyCents: entry.pricing?.year.amountUsdCents ?? null,
+  };
 }
 
 export function formatUsdCents(cents: number): string {

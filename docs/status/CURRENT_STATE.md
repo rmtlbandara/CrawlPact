@@ -34,12 +34,21 @@ independently confirmed live (see the Phase 7 completion report).
 **Production and the default branch (`main`) are aligned** — no known drift as of the last
 deployed commit (`16fb160`).
 
-**`/compare/` decision-support layer (2026-10-03, branch `feat/compare-decision-layer`):** a
+**`/compare/` decision-support layer, deployed 2026-10-03 (`d6d724a`, Worker `49a77845`):** a
 prerendered hub, a comparison-methodology page and five evidence-based comparisons (Cloudflare AI
 Crawl Control, Known Agents, Vercel AI Bot Management, MaxAEO, TollBit), sitemap 92 → 99, Compare in
 the Resources menu and footer, eight first-party events, and a manual IndexNow client. Content-only
-at runtime: no migration, no scanner change. Production status of this release is recorded in
-`docs/baseline/2026-10-03-compare-launch/`; RISK-047 tracks the documented-capability basis.
+at runtime: no migration, no scanner change. Live verification and the IndexNow submission are in
+`docs/baseline/2026-10-03-compare-launch/PRODUCTION_RELEASE_EVIDENCE.md`; RISK-047 tracks the
+documented-capability basis.
+
+**Phase 1 product-wide UI/UX overhaul, deployed 2026-10-01 (`8e370d2`):** Evidence Observatory
+2.0 across the public site, reports, customer app and Super Admin — a five-entry public IA, a
+rebuilt homepage around an inline Policy Signal Map, one shared editorial reading system and page
+shells for every content, trust, legal and method page, a sidebar customer app shell, a regrouped
+admin shell, UTC timestamps, 15 meta descriptions brought into 25–160, and a regenerated OG image
+family. No URL, canonical, migration, dependency or CSP change. Evidence:
+`docs/baseline/2026-10-01-product-ui-overhaul-phase1/`.
 
 **CrawlPact Insights Phase 1, deployed 2026-09-30 (`dae55a9`):** a prerendered `/insights/` hub and
 five source-verified launch Insights, `BlogPosting` structured data on those pages only, sitemap

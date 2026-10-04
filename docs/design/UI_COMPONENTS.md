@@ -51,6 +51,7 @@ noted.
 | `editorial/FactSheet.astro`                   | Trust Ledger `<dl>` for an entity                                  | `null` renders "Not available"                                                   |
 | `editorial/RelatedLinks.astro`                | Contextual related content                                         | Renders nothing when empty; never a generic link block                           |
 | `editorial/AuditCta.astro`                    | Closing audit action                                               | One consistent CTA                                                               |
+| `audience/PlanFitSection.astro`               | `/for/*` recommended-vs-alternative plan table                     | Values only from live `getPlanCatalog()` via `COMPARISON_SECTIONS`; no guesses   |
 | `homepage/PolicySignalMap.astro`              | Signature diagram                                                  | Example tokens from the crawler collection; `figcaption` text equivalent         |
 | `homepage/ProofBoundarySection.astro`         | Declared / observed / actual behaviour                             | SRS §2.6                                                                         |
 | `homepage/TrustLedgerSection.astro`           | Evidence instead of social proof                                   | Six trust links                                                                  |
