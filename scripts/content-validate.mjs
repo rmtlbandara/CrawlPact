@@ -303,20 +303,34 @@ function main() {
     checkRelated(entry, "relatedCrawlerSlugs", crawlerIds, "crawler");
 
     // Pricing must always come from the live getPlanCatalog() call in for/[slug].astro, never a
-    // hard-coded figure that can drift from the real Paddle catalog (docs/seo/
-    // VERTICAL_PAGE_CONTENT_STANDARD.md rule 6). A literal "$<digit>" in the body is exactly the
-    // regression this content type is most at risk of.
-    if (/\$\d/.test(entry.body)) {
+    // hard-coded figure that can drift from the real Paddle catalog (docs/content/
+    // VERTICAL_PAGE_CONTENT_STANDARD.md rule 6). A literal "$<digit>" in the body or in the
+    // structured landing-page frontmatter is exactly the regression this content type is most at
+    // risk of.
+    if (/\$\d/.test(entry.body) || /\$\d/.test(JSON.stringify(entry.data))) {
       errors.push(
-        `${entry.file}: body contains a literal "$<number>" — pricing must only render from live getPlanCatalog() data, never hard-coded content`,
+        `${entry.file}: contains a literal "$<number>" — pricing must only render from live getPlanCatalog() data, never hard-coded content`,
       );
     }
 
     // Every vertical page must state what it does not do/include (content standard requirement).
-    if (!/^##\s+what\b.*\bdoes not\b/im.test(entry.body)) {
+    // Since the 2026-10-04 landing-page redesign this is the structured `boundary.doesNot` list,
+    // rendered as the page's proof-boundary section.
+    if ((entry.data.boundary?.doesNot?.length ?? 0) < 2) {
       errors.push(
-        `${entry.file}: missing a "What ... does not ..." limitations section (required by docs/content/VERTICAL_PAGE_CONTENT_STANDARD.md)`,
+        `${entry.file}: boundary.doesNot must list at least two things CrawlPact does not do (required by docs/content/VERTICAL_PAGE_CONTENT_STANDARD.md)`,
       );
+    }
+
+    // The structured sections the landing page renders (content.config.ts enforces their shape
+    // at build time; checked here too so the failure names the file before a build).
+    for (const field of ["planFit", "alternativePlan", "risks", "workflow", "faqs"]) {
+      if (entry.data[field] === undefined) {
+        errors.push(`${entry.file}: missing required landing-page field "${field}"`);
+      }
+    }
+    if (entry.data.alternativePlan?.plan === entry.data.recommendedPlan) {
+      errors.push(`${entry.file}: alternativePlan.plan must differ from recommendedPlan`);
     }
   }
 

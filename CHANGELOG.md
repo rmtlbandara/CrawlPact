@@ -14,6 +14,27 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Audience pages (`/for/*`) redesigned as landing pages (2026-10-04)
+
+#### Changed
+
+- `/for/agencies/`, `/for/publishers/`, `/for/saas-and-documentation/` and `/for/web-developers/`
+  move from one long article to a landing layout: hero with an audience switcher and a live
+  "Typical starting point" plan card; "Where it usually goes wrong" risk cards; a numbered
+  workflow; the in-depth Markdown body with contents; a does / does-not proof boundary; a plan-fit
+  section comparing the recommended plan with one alternative; an FAQ accordion; related guides,
+  other audiences and a closing audit CTA. Titles, H1s, descriptions, URLs, canonicals,
+  breadcrumbs and structured data are unchanged; `updatedDate` set to 2026-10-04.
+- The plan comparison reads every price and entitlement from the live `getPlanCatalog()` through
+  the `/pricing` row definitions; hard-coded limits were removed from the copy (FAQ answers now
+  point to the live table).
+- `verticals` collection gains `planFit`, `alternativePlan`, `risks`, `workflow`, `boundary` and
+  `faqs`; the workflow, capability lists, FAQs and does-not paragraphs moved out of the Markdown
+  bodies into them (same claims, no new ones). `content:validate` now requires them, checks the
+  frontmatter for literal prices, and reads the does-not requirement from `boundary.doesNot`.
+- New shared `toPricingPlanEntry()` (`lib/pricing-comparison.ts`), used by `/pricing` and
+  `/for/*`, with unit tests. New component `components/audience/PlanFitSection.astro`.
+
 ### Production deployment — `/compare/` decision-support layer (2026-10-03)
 
 PR #251 squash `d6d724a` deployed 2026-10-03T11:54:19Z: Worker

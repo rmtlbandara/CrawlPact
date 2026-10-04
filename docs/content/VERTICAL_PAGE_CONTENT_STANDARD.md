@@ -11,23 +11,45 @@ automatable; the rest is a human/agent review checklist.
 framing), `publishedDate`, optional `updatedDate`/`relatedPlatformSlugs`/`relatedGuideSlugs`/
 `relatedCrawlerSlugs`.
 
-## Required sections (body content)
+Landing-page structure (since the 2026-10-04 audience-page redesign — the page renders these as
+designed sections, so they are frontmatter rather than prose):
 
-Per the phase prompt, each vertical page's specific required-sections list differs slightly (see
-the phase prompt §14–17), but every vertical page must include, at minimum:
+- `planFit` — one or two sentences on why the recommended plan suits this audience. It must not
+  restate the heading ("<Plan> is the usual fit"), and never contains a price or a number of
+  domains, months or scans.
+- `alternativePlan` — `{ plan, when }`: one other paid plan (must differ from `recommendedPlan`)
+  and a full sentence saying when it fits better.
+- `risks` — 3–6 `{ title, body }` cards: the audience-specific ways policy goes wrong.
+- `workflow` — 3–6 `{ title, body }` steps: the CrawlPact workflow for this audience (audit →
+  evidence → monitor), always leaving the change decision with the customer.
+- `boundary` — `{ does, doesNot, note? }`: at least two of each. `doesNot` carries the per-vertical
+  "Do not claim" list (no client portal, team roles, daily/real-time monitoring, enforcement…).
+- `faqs` — at least two `{ question, answer }` pairs. Answers point to the live plan section for
+  any limit or price instead of repeating a number.
 
-1. A hero stating the audience and their core problem in the visible `<h1>`/lede.
-2. A section on the audience-specific risk/problem this page addresses.
-3. A section describing the relevant CrawlPact workflow (audit → evidence → monitor).
-4. A link to the sample report.
-5. A section on current, real product capabilities relevant to this audience — sourced from the
-   actual entitlement matrix (`docs/billing/APPROVED_PRICING_AND_ENTITLEMENT_MATRIX.md`), never a
-   duplicated or invented capability list.
-6. A pricing/plan-recommendation section that reads live pricing via `getPlanCatalog()` — never a
-   hard-coded figure.
-7. A methodology/trust section or link (what CrawlPact does and does not claim for this audience).
-8. An FAQ (optional; only add `FAQPage` structured data if this section exists and is genuine).
-9. A primary audit CTA.
+## Required sections (rendered page)
+
+`apps/web/src/pages/for/[slug].astro` renders, in order:
+
+1. Hero — audience switcher, `For <audience>` eyebrow, the `title` as the only `<h1>`,
+   `primaryProblem` as the lede, "Audit a domain" and "View a sample report" CTAs, and a live
+   "Typical starting point" plan card.
+2. "Where it usually goes wrong" — `risks`.
+3. "How CrawlPact fits the work" — `workflow`.
+4. In depth — the Markdown body: the audience's own narrative sections (why this audience's problem
+   is distinct, how evidence or monitoring applies to them). Do not repeat the workflow,
+   capability lists, FAQs or the does-not list in the body — they render from frontmatter.
+5. Proof boundary — `boundary`, with links to Methodology, the Policy Health Score and Limitations.
+6. Plan fit — `planFit`, `alternativePlan`, and a recommended-vs-alternative table whose every
+   price and entitlement is read live via `getPlanCatalog()` and formatted by the same row
+   definitions as `/pricing` (`COMPARISON_SECTIONS`). Never a hard-coded figure.
+7. FAQ — `faqs` as native `<details>` (no `FAQPage` structured data: the content is genuine, but
+   Google limits FAQ rich results to government and health sites, so it would add nothing).
+8. Related platform guides, related guides, the other audiences, and a closing audit CTA.
+
+`pnpm content:validate` enforces: no literal `$<number>` in the body or frontmatter, at least two
+`boundary.doesNot` entries, the presence of every structured field, and an `alternativePlan` that
+differs from `recommendedPlan`.
 
 ## Prohibited content (sitewide product-claim rules, applied here)
 

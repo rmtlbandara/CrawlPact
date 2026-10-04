@@ -9,6 +9,7 @@ import { createDb } from "@crawlpact/database";
 import { getEnv } from "../lib/env";
 import { getPageSession } from "../lib/auth/page-session";
 import { getPlanCatalog } from "../lib/billing/plan-catalog";
+import { toPricingPlanEntry } from "../lib/pricing-comparison";
 import { requireAppOrigin, toAppUrl } from "../lib/origin";
 
 const db = createDb(getEnv().DB);
@@ -20,24 +21,7 @@ const catalog = await getPlanCatalog(db, env.PADDLE_ENVIRONMENT);
 // (ADR-0010, Phase 4 directive §8–9, §11).
 const appOrigin = requireAppOrigin();
 
-const plans: PricingPlanEntry[] = catalog.map((entry) => ({
-  id: entry.id,
-  name: entry.name,
-  audience: entry.audience,
-  cta: entry.cta,
-  recommended: entry.recommended,
-  savedDomainLimit: entry.savedDomainLimit,
-  monitoringFrequency: entry.monitoringFrequency,
-  historyRetentionDays: entry.historyRetentionDays,
-  manualRescansPerDomainPerMonth: entry.manualRescansPerDomainPerMonth,
-  domainGroupsEnabled: entry.domainGroupsEnabled,
-  csvExportEnabled: entry.csvExportEnabled,
-  privateAtomFeedEnabled: entry.privateAtomFeedEnabled,
-  batchImportLimit: entry.batchImportLimit,
-  agencyBrandingEnabled: entry.agencyBrandingEnabled,
-  monthlyCents: entry.pricing?.month.amountUsdCents ?? null,
-  yearlyCents: entry.pricing?.year.amountUsdCents ?? null,
-}));
+const plans: PricingPlanEntry[] = catalog.map(toPricingPlanEntry);
 
 // Structured data lists every real offer (monthly and yearly for each paid plan) regardless of
 // which interval the client-side toggle currently shows — see docs/billing/APPROVED_PRICING_AND_ENTITLEMENT_MATRIX.md.

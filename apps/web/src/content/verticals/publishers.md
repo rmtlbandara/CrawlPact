@@ -4,6 +4,47 @@ description: "Audit and monitor the difference between what your site tells AI s
 audience: "Publishers"
 primaryProblem: "Search and AI-training crawlers often warrant different decisions, but a site's public signals frequently don't distinguish them clearly — and CDN or deployment changes can alter the actual response without an editorial decision being made."
 recommendedPlan: "pro"
+planFit: "Weekly monitoring catches a change quickly, and long audit history keeps your policy's evolution as evidence — not just its current state."
+alternativePlan:
+  plan: "solo"
+  when: "Fits a single publication that only needs a monthly recheck."
+risks:
+  - title: "One rule for “AI bots generally”"
+    body: "A robots.txt rule written against a single token, while other documented tokens for the same or a different purpose remain unaddressed."
+  - title: "Signals that contradict each other"
+    body: "A meta robots tag or X-Robots-Tag header that says something different from robots.txt for the same crawler."
+  - title: "A platform quietly rewrites the file"
+    body: "A CDN, caching layer or CMS plugin regenerating or overriding a previously set robots.txt after a migration or theme change."
+  - title: "Search access lost by accident"
+    body: "An overly broad rule meant for training crawlers that also restricts the search crawlers you rely on for visibility."
+workflow:
+  - title: "Fetch the live response"
+    body: "robots.txt, relevant meta directives and header signals — exactly as your site serves them today."
+  - title: "Classify every crawler by purpose"
+    body: "A versioned, source-cited registry separates search, training, user-triggered retrieval, agent, advertising-validation and research crawlers — and records “unspecified” honestly when an operator hasn't documented one."
+  - title: "Report conflicts with evidence"
+    body: "Every finding cites what was fetched, so editorial and technical teams can verify it independently rather than taking CrawlPact's word for it."
+  - title: "Decide, then change it yourself"
+    body: "Recommendations describe what a rule change would do. Applying it is always a manual, deliberate step."
+  - title: "Monitor for drift"
+    body: "Rechecks flag a change to your site's published policy and a change to the crawler registry itself."
+boundary:
+  does:
+    - "Distinguishes search, training, retrieval and agent crawlers by their documented purpose"
+    - "Attaches the fetched evidence to every finding"
+    - "Keeps a dated history of how your published policy changed"
+  doesNot:
+    - "Block scraping, monetise content or license content on your behalf"
+    - "Give legal advice, or a single recommended policy that fits every publisher"
+    - "Guarantee that any crawler complies — robots.txt and related signals are a publicly stated request, not enforcement"
+  note: "The right balance between AI-search visibility and training-data exclusion is an editorial decision. CrawlPact informs it with evidence; it does not make it."
+faqs:
+  - question: "Can CrawlPact guarantee my content won't be used for AI training?"
+    answer: "No. CrawlPact reports on the public signals a site publishes requesting that outcome; it cannot guarantee any crawler's actual compliance."
+  - question: "Does CrawlPact distinguish search crawlers from training crawlers automatically?"
+    answer: "Yes — the crawler registry classifies each documented token by purpose, and audit findings are organised around that distinction rather than treating “AI crawler” as one undifferentiated category."
+  - question: "What plan fits a single publication?"
+    answer: "Pro typically fits a single publisher's domain. The plan section above shows its current monitoring cadence, history and price, read live from the plan catalog."
 relatedPlatformSlugs: ["cloudflare", "wordpress"]
 relatedGuideSlugs:
   [
@@ -12,6 +53,7 @@ relatedGuideSlugs:
     "how-to-block-only-ai-training-crawlers",
   ]
 publishedDate: "2026-08-04"
+updatedDate: "2026-10-04"
 ---
 
 ## Why publishers face a distinct decision
@@ -24,77 +66,15 @@ that distinction right requires knowing, specifically, which documented crawler 
 which category, and confirming that the site's actual published rules reflect the intended
 decision — not assuming they do.
 
-## Common publisher policy conflicts
+## Why registry changes matter to publishers
 
-- A `robots.txt` rule intended to block "AI bots generally" written against a single token, while
-  several other documented tokens for the same or a different purpose remain unaddressed.
-- A meta robots tag or `X-Robots-Tag` header that contradicts what `robots.txt` says for the same
-  crawler.
-- A CDN, caching layer, or CMS plugin silently regenerating or overriding a previously-set
-  `robots.txt` after a platform migration or theme change.
-- Search-crawler access left unintentionally restricted while trying to block training crawlers
-  with an overly broad rule.
+A recheck flags both a change to the site's own published policy and a change to CrawlPact's
+verified crawler registry — relevant for publishers specifically because a registry correction (a
+newly documented crawler, or a corrected purpose classification) can change what a
+previously-reviewed policy effectively means, with zero change on the publisher's own site.
 
-## Public-signal audit workflow
+## Sharing findings inside the newsroom
 
-CrawlPact fetches and evaluates the actual public response — `robots.txt`, relevant meta
-directives, and header signals — for a domain, cross-references it against a versioned, source-
-cited crawler registry that classifies each documented crawler by purpose (search, training,
-user-triggered retrieval, agent, advertising validation, research, or an honestly-recorded
-"unspecified" when an operator hasn't documented one), and reports conflicts and unaddressed
-crawlers as explicit findings, with the underlying evidence attached.
-
-## Evidence and recommendations
-
-Every finding cites what was actually fetched, not just a conclusion — a publisher's technical or
-editorial team can verify a finding independently rather than taking CrawlPact's word for it.
-Recommendations describe what a rule change would do; applying it is always a manual, deliberate
-step.
-
-## Monitoring
-
-Automatic monitoring frequency depends on plan (Solo: monthly, Pro/Agency: weekly). A recheck
-flags both a change to the site's own published policy and a change to CrawlPact's verified
-crawler registry — relevant for publishers specifically because a registry correction (a newly
-documented crawler, or a corrected purpose classification) can change what a previously-reviewed
-policy effectively means, with zero change on the publisher's own site.
-
-## Current product capabilities relevant here
-
-- Automatic monitoring (Solo: monthly, Pro/Agency: weekly) with a private Atom feed for change
-  alerts on Solo and above.
-- Audit-history retention: 30 days (Free) up to 36 months (Agency), so a policy's evolution over
-  time is preserved as evidence, not just its current state.
-- Private, revocable report sharing on every plan, including Free — useful for sharing a finding
-  internally between editorial and technical teams without publishing it.
-- 2–20 manual re-scans per domain per month (plan-dependent), for rechecking immediately after a
-  deliberate change rather than waiting for the next scheduled cycle.
-
-## What CrawlPact does not do
-
-CrawlPact does not block scraping, monetise content, or license content on a publisher's behalf —
-it audits and reports on the public policy signals a site itself publishes. It does not provide
-legal advice or a single recommended policy that fits every publisher; the right balance between
-AI-search visibility and training-data exclusion is an editorial decision CrawlPact informs with
-evidence, not one it makes. `robots.txt` and related signals are a publicly stated request, not an
-enforcement mechanism — CrawlPact's reports describe what a site currently requests, not whether
-every crawler will actually comply.
-
-## Methodology and limitations
-
-See [Methodology](/methodology/) for the full description of what CrawlPact evaluates, and
-[Limitations](/limitations/) for what it deliberately does not claim.
-
-## Frequently asked questions
-
-**Can CrawlPact guarantee my content won't be used for AI training?** No. CrawlPact reports on the
-public signals a site publishes requesting that outcome; it cannot guarantee any crawler's actual
-compliance.
-
-**Does CrawlPact distinguish search crawlers from training crawlers automatically?** Yes — the
-crawler registry classifies each documented token by purpose, and audit findings are organised
-around that distinction rather than treating "AI crawler" as one undifferentiated category.
-
-**What plan fits a single publication?** Pro typically fits a single publisher's domain (weekly
-monitoring, 24 months of history) — see the plan guidance above for current pricing and exact
-limits.
+Private, revocable report sharing is available on every plan, including Free — useful for sharing a
+finding between editorial and technical teams without publishing it. Manual re-scans let you
+recheck immediately after a deliberate change rather than waiting for the next scheduled cycle.

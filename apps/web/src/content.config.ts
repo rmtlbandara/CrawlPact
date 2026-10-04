@@ -85,6 +85,28 @@ const verticals = defineCollection({
     // docs/billing/APPROVED_PRICING_AND_ENTITLEMENT_MATRIX.md for the entitlement source this
     // must stay consistent with (read at page-render time via getPlanCatalog, never duplicated).
     recommendedPlan: z.enum(["solo", "pro", "agency"]),
+    // Landing-page structure (2026-10-04 audience-page redesign). Short, audience-specific copy
+    // only — never a price or entitlement number, which /for/[slug].astro reads live from
+    // getPlanCatalog(). scripts/content-validate.mjs enforces the same rules on the raw files.
+    planFit: z.string(),
+    alternativePlan: z.object({
+      plan: z.enum(["solo", "pro", "agency"]),
+      when: z.string(),
+    }),
+    risks: z
+      .array(z.object({ title: z.string(), body: z.string() }))
+      .min(3)
+      .max(6),
+    workflow: z
+      .array(z.object({ title: z.string(), body: z.string() }))
+      .min(3)
+      .max(6),
+    boundary: z.object({
+      does: z.array(z.string()).min(2),
+      doesNot: z.array(z.string()).min(2),
+      note: z.string().optional(),
+    }),
+    faqs: z.array(z.object({ question: z.string(), answer: z.string() })).min(2),
     relatedPlatformSlugs: z.array(z.string()).optional(),
     relatedGuideSlugs: z.array(z.string()).optional(),
     relatedCrawlerSlugs: z.array(z.string()).optional(),

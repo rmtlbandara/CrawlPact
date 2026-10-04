@@ -6,7 +6,9 @@ import {
   formatAutomaticMonitoring,
   formatHistoryRetention,
   planPriceLabel,
+  toPricingPlanEntry,
 } from "./pricing-comparison";
+import type { PlanCatalogEntry } from "./billing/plan-catalog";
 
 /**
  * Phase 19 pricing-comparison data-truth tests (§50/§51/§52 of the Phase 19 pricing-comparison
@@ -265,5 +267,46 @@ describe("planPriceLabel (§25)", () => {
     expect(planPriceLabel(SOLO, "year")).toBe("$89/year");
     expect(planPriceLabel(PRO, "month")).toBe("$19/month");
     expect(planPriceLabel(AGENCY, "year")).toBe("$389/year");
+  });
+});
+
+describe("toPricingPlanEntry", () => {
+  const base = {
+    id: "pro",
+    name: "Pro",
+    audience: "For teams.",
+    cta: "Choose Pro",
+    recommended: true,
+    savedDomainLimit: 25,
+    monitoringFrequency: "weekly",
+    historyRetentionDays: 730,
+    manualRescansPerDomainPerMonth: 10,
+    domainGroupsEnabled: true,
+    csvExportEnabled: true,
+    privateAtomFeedEnabled: true,
+    batchImportLimit: 10,
+    agencyBrandingEnabled: false,
+  } as const;
+
+  it("copies every entitlement and takes prices from the live catalog pricing", () => {
+    const entry = {
+      ...base,
+      pricing: {
+        month: { paddlePriceId: "pri_m", paddleProductId: "pro_x", amountUsdCents: 1900 },
+        year: { paddlePriceId: "pri_y", paddleProductId: "pro_x", amountUsdCents: 18900 },
+      },
+    } as unknown as PlanCatalogEntry;
+    expect(toPricingPlanEntry(entry)).toEqual({
+      ...base,
+      monthlyCents: 1900,
+      yearlyCents: 18900,
+    });
+  });
+
+  it("maps a plan with no Paddle pricing (Free) to null prices, never a guessed figure", () => {
+    const entry = { ...base, pricing: null } as unknown as PlanCatalogEntry;
+    const mapped = toPricingPlanEntry(entry);
+    expect(mapped.monthlyCents).toBeNull();
+    expect(mapped.yearlyCents).toBeNull();
   });
 });
