@@ -20,8 +20,11 @@ the "Production deployment" entries below for the established pattern).
 
 - RISK-038: CI failure traces showed the long-lived Astro dev server cancelling requests
   ("Worker's code had hung") after the e2e suite, which failed the accessibility step's passkey
-  sign-ins on most attempts. `ci.yml` now restarts the server between the two suites. No test,
-  timeout or assertion changed. Production logs show no such errors.
+  sign-ins on most attempts. Fixes: `astro.config.mjs` pre-declares the two server-side
+  dependencies Vite otherwise discovers on the first requests (each discovery reloaded the
+  Worker's module runner mid-request); `ci.yml` and `verify:push` restart the server between the
+  two suites; CI uploads the dev server's log on failure. No test, timeout or assertion changed.
+  Production logs show no such errors.
 
 ### Production deployment — audience pages (`/for/*`) landing-page redesign (2026-10-04)
 

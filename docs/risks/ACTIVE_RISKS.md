@@ -536,8 +536,15 @@ via the Vite module runner); the e2e step runs first and mostly passes, and the 
 second against the same process after ~200 tests and failed on most attempts. Production is not
 affected: Workers Observability shows 13,348 sampled `crawlpact-web` events between 2026-09-28
 and 2026-10-05, all `info`, none with a "hung" error (the production bundle has no dev module
-runner). Mitigation: `ci.yml` now restarts the dev server before the accessibility step, so both
-suites start from a fresh process; no test, timeout or assertion changed. Still open: why the dev
+runner). Reproduced locally: on a fresh `astro dev --force`, the first SSR requests make Vite discover
+`astro/app/manifest` and `astro/logger/json`, re-optimize, and log "optimized dependencies changed.
+reloading" → "[vite] program reload" — a module-runner reload that strands in-flight requests.
+Fixes, none of which change a test, timeout or assertion: (1) `astro.config.mjs` declares both in
+`environments.ssr.optimizeDeps.include` (dev only — builds do not use dependency optimization); a
+115-route crawl of a fresh server then produced no reload at all; (2) `ci.yml` (and
+`verify:push`) restart the dev server before the accessibility step, so both suites start from a
+fresh process; (3) on failure, CI uploads the dev server's own log (`dev-server.log`), which the
+daemonized `astro dev` never wrote to the job log. Still open: why the dev
 server degrades (likely the dev module runner under sustained concurrency), and whether e2e's own
 late specs are affected the same way. Status: **monitoring** the restart's effect on first-attempt
 pass rates.
