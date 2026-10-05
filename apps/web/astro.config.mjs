@@ -62,5 +62,16 @@ export default defineConfig({
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],
+    // Dev server only (`astro build` does not use dependency optimization). Without this, Vite
+    // discovers these two server-side imports on the first SSR requests, re-optimizes, and
+    // reloads the Worker's module runner mid-request ("optimized dependencies changed.
+    // reloading" → "[vite] program reload") — requests in flight at that moment are cancelled
+    // by workerd as hung. Declaring them up front means they are optimized before the first
+    // request (RISK-038, 2026-10-05; found by crawling a fresh `astro dev --force`).
+    environments: {
+      ssr: {
+        optimizeDeps: { include: ["astro/app/manifest", "astro/logger/json"] },
+      },
+    },
   },
 });

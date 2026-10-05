@@ -269,10 +269,35 @@ jobs:
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:4321
 
+      - name: Restart preview server before the accessibility suite
+        # RISK-038 (2026-10-05): after ~200 e2e tests the long-lived Astro dev server starts
+        # cancelling requests with workerd's "Worker's code had hung and would never generate a
+        # response" (seen in the failure traces on /api/auth/login/begin and
+        # /api/analytics/track), so the a11y step — which runs second, against the same process —
+        # failed on authenticated routes on most attempts while e2e mostly passed. Production
+        # logs show no such errors (built bundle, no dev module runner). A fresh server gives the
+        # a11y suite the same starting conditions as e2e; every test and assertion is unchanged.
+        # Local D1 state lives on disk, so nothing seeded earlier is lost.
+        run: |
+          pnpm --filter @crawlpact/web exec astro dev stop || true
+          for pid in $(lsof -ti tcp:4321 2>/dev/null); do kill "$pid" || true; done
+          npx wait-on --reverse tcp:4321 --timeout 30000
+          pnpm --filter @crawlpact/web dev &
+          npx wait-on http://localhost:4321 --timeout 60000
+        env:
+          AUDIT_ENGINE_ENABLED: "true"
+
       - name: Accessibility tests (required Chromium smoke)
         run: pnpm test:a11y:chromium
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:4321
+
+      - name: Capture the dev server log
+        # Astro 7's `astro dev` runs as a background daemon, so its own output (dependency
+        # re-optimization, "hung" request cancellations) never reaches this job log. Saved only on
+        # failure, for RISK-038 diagnosis.
+        if: failure()
+        run: pnpm --filter @crawlpact/web exec astro dev logs > dev-server.log 2>&1 || true
 
       - name: Upload failure diagnostics
         if: failure()
@@ -282,6 +307,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            dev-server.log
           retention-days: 14
           if-no-files-found: ignore
 

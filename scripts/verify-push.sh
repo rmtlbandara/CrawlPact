@@ -172,6 +172,24 @@ fi
 echo "==> Required Chromium E2E smoke"
 CI=true PLAYWRIGHT_BASE_URL=http://localhost:4321 pnpm run test:e2e:chromium
 
+# Same restart as ci.yml's "Restart preview server before the accessibility suite" step
+# (RISK-038, 2026-10-05): the long-lived dev server starts cancelling requests as "hung" after the
+# e2e suite, so the a11y suite gets a fresh process. No test or assertion changes.
+echo "==> Restarting the preview server before the accessibility smoke"
+if [[ -n "$SERVER_PID" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
+  kill "$SERVER_PID" 2>/dev/null || true
+  wait "$SERVER_PID" 2>/dev/null || true
+fi
+pnpm --filter @crawlpact/web exec astro dev stop >/dev/null 2>&1 || true
+lsof -ti:4321 2>/dev/null | xargs -r kill 2>/dev/null || true
+npx wait-on --reverse tcp:4321 --timeout 30000
+AUDIT_ENGINE_ENABLED=true pnpm --filter @crawlpact/web dev >> /tmp/verify-push-server.log 2>&1 &
+SERVER_PID=$!
+if ! npx wait-on http://localhost:4321 --timeout 60000; then
+  echo "verify:push: the restarted local server never came up — see /tmp/verify-push-server.log" >&2
+  exit 1
+fi
+
 echo "==> Required Chromium accessibility smoke"
 CI=true PLAYWRIGHT_BASE_URL=http://localhost:4321 pnpm run test:a11y:chromium
 

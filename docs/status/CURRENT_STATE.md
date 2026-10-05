@@ -1,10 +1,10 @@
 ---
 Document owner: Engineering owner
 Status: current-authoritative
-Last verified: 2026-10-02 (Insights editorial release deployed — commit, Worker version and migration count re-verified live via `gh`, the Cloudflare deployments API and a read-only production D1 read; earlier header facts: see git history)
-Repository commit: bfee8d8710f4f015f5c54ab0f68e346256d1ed19 (main; PR #249, squash-merged — five Insights plus Content Signals corrections; production Worker runs this exact commit)
-Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains since Phase 3) — Worker version 6b3f86b0-44aa-4f8c-a2c4-67d48f83ec59, deployment a0cbb431-70b3-4c3a-bc41-1f24f762f241 (2026-10-02); rollback target e8dc5885 (8e370d2)
-Database migration version: 0044_users_internal_test_classification.sql (44/44 applied to production, confirmed via a live D1 read 2026-10-02; the 2026-10-02 Insights release applied none — "No migrations to apply!")
+Last verified: 2026-10-04 (audience-page redesign deployed — commit, Worker version and deployment re-verified live via `gh` and the Cloudflare deployments API; migration count from the deploy workflow's remote D1 step; earlier header facts: see git history)
+Repository commit: 876c06207c7f2a7e2f7f88a0152012695434c3a0 (main; PR #252, squash-merged — `/for/*` landing-page redesign plus the Phase 1 and `/compare/` release records; production Worker runs this exact commit)
+Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains since Phase 3) — Worker version 8237fb15-f245-4282-b5e2-f0c71fa2cb11, deployment e4663188-d915-429f-a38a-34f683c04af0 (2026-10-04T10:31:32Z via the guarded deploy-production.yml run 37194863877); rollback target 49a77845 (d6d724a)
+Database migration version: 0044_users_internal_test_classification.sql (44/44 applied to production; the 2026-10-04 release applied none — "No migrations to apply!"; last live D1 read 2026-10-02)
 Crawler registry version: 2026.09.1 (active release, published 2026-09-20 via /admin/registry/releases — 24 crawlers across 9 operators, Applebot included; confirmed live 2026-09-21 by a real audit reporting `registryVersion: 2026.09.1` with 24 crawler rows and independently by a D1 count of `registry_version_entries`). First research publication live: `/research/ai-crawler-registry-landscape-september-2026/`.
 Phase 0 baseline reference: docs/baseline/2026-08-03/ (superseded on billing/migration facts by Phases 5–6; superseded on production-parity/search-foundation facts by docs/baseline/2026-09-07-phase20/)
 Review frequency: Every release, or monthly
@@ -33,6 +33,12 @@ production 2026-08-04, Worker version `630258b4-c020-4105-9ca3-550897f7c0e3`; al
 independently confirmed live (see the Phase 7 completion report).
 **Production and the default branch (`main`) are aligned** — no known drift as of the last
 deployed commit (`16fb160`).
+
+**Audience pages redesigned, deployed 2026-10-04 (`876c062`, Worker `8237fb15`):** `/for/*` as
+landing pages — audience switcher, live plan card, risk cards, workflow, proof boundary, live
+recommended-vs-alternative plan table, FAQ — with every price and entitlement from the live plan
+catalog. No URL, metadata, migration or dependency change. Evidence:
+`docs/baseline/2026-10-04-audience-pages/PRODUCTION_RELEASE_EVIDENCE.md`.
 
 **`/compare/` decision-support layer, deployed 2026-10-03 (`d6d724a`, Worker `49a77845`):** a
 prerendered hub, a comparison-methodology page and five evidence-based comparisons (Cloudflare AI

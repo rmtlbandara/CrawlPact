@@ -14,6 +14,28 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### CI: restart the dev server before the accessibility suite (2026-10-05)
+
+#### Fixed
+
+- RISK-038: CI failure traces showed the long-lived Astro dev server cancelling requests
+  ("Worker's code had hung") after the e2e suite, which failed the accessibility step's passkey
+  sign-ins on most attempts. Fixes: `astro.config.mjs` pre-declares the two server-side
+  dependencies Vite otherwise discovers on the first requests (each discovery reloaded the
+  Worker's module runner mid-request); `ci.yml` and `verify:push` restart the server between the
+  two suites; CI uploads the dev server's log on failure. No test, timeout or assertion changed.
+  Production logs show no such errors.
+
+### Production deployment — audience pages (`/for/*`) landing-page redesign (2026-10-04)
+
+PR #252 squash `876c062` deployed 2026-10-04T10:31:32Z: Worker
+`8237fb15-f245-4282-b5e2-f0c71fa2cb11`, deployment `e4663188`, run `37194863877`; artifact checksum
+`a2d176edb567…` (368 files); no migrations; smoke 43/43 in-workflow and independently. Preview
+`a72dde04`: smoke 39/39, Lighthouse `/for/agencies/` 99 / 100 / 100, LCP 1.60 s. `main` CI passed on
+attempt 6 (RISK-038; a control run on the pre-change commit failed the same way). Rollback target
+`49a77845` (`d6d724a`). Evidence: `docs/baseline/2026-10-04-audience-pages/PRODUCTION_RELEASE_EVIDENCE.md`.
+The section below shipped in this deploy, together with the Phase 1 and `/compare/` release records.
+
 ### Audience pages (`/for/*`) redesigned as landing pages (2026-10-04)
 
 #### Changed
