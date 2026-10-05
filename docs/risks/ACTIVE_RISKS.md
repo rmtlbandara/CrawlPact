@@ -8,7 +8,7 @@ below rather than duplicated. Do not maintain a third active-risk list anywhere 
 
 Statuses: `open` · `mitigating` · `accepted` · `blocked` · `monitoring`.
 
-Last reviewed: 2026-10-04 (audience-page release: RISK-038 recurrence recorded — PR 5 attempts, `main` 6, control run on the pre-change commit also failing). Prior review: 2026-10-02 (next-four Insights release: added RISK-046, Content Signals check reads only the HTTP-header form; RISK-043 update for five new time-sensitive Insights). Prior review: 2026-10-01 (product-wide UI/UX overhaul live, `8e370d2`: closed RISK-041 shared reading styles and RISK-042 missing OG images — both moved to `RISK_ARCHIVE.md` as ARC-041/ARC-042; RISK-045 narrowed to the immutable research publication summary; RISK-038 recurrence recorded). Prior review: 2026-09-30 (Insights owner actions complete: RISK-039 Bing Site Scan now 87 / 0 / 87, still only the accepted decorative-alt reading; added RISK-045 over-long meta descriptions on 16 non-Insights pages. Earlier: Insights Phase 1 deployed, `dae55a9`: RISK-038 recurrence recorded; RISK-041/042/044 remain open and RISK-043 monitoring, all reviewed post-deploy — see each entry. Earlier the same day, Insights Phase 1: added RISK-041 inert `prose` styling on Markdown pages, RISK-042 missing `/og/platforms.png` and `/og/for.png`, RISK-043 Insights time-sensitive vendor claims, RISK-044 incomplete Google-Extended crawler reference). Earlier the same day (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
+Last reviewed: 2026-10-05 (RISK-038 root cause found in CI failure traces — dev-server "hung request" cancellations; CI now restarts the dev server before the a11y suite). Prior review: 2026-10-04 (audience-page release: RISK-038 recurrence recorded — PR 5 attempts, `main` 6, control run on the pre-change commit also failing). Prior review: 2026-10-02 (next-four Insights release: added RISK-046, Content Signals check reads only the HTTP-header form; RISK-043 update for five new time-sensitive Insights). Prior review: 2026-10-01 (product-wide UI/UX overhaul live, `8e370d2`: closed RISK-041 shared reading styles and RISK-042 missing OG images — both moved to `RISK_ARCHIVE.md` as ARC-041/ARC-042; RISK-045 narrowed to the immutable research publication summary; RISK-038 recurrence recorded). Prior review: 2026-09-30 (Insights owner actions complete: RISK-039 Bing Site Scan now 87 / 0 / 87, still only the accepted decorative-alt reading; added RISK-045 over-long meta descriptions on 16 non-Insights pages. Earlier: Insights Phase 1 deployed, `dae55a9`: RISK-038 recurrence recorded; RISK-041/042/044 remain open and RISK-043 monitoring, all reviewed post-deploy — see each entry. Earlier the same day, Insights Phase 1: added RISK-041 inert `prose` styling on Markdown pages, RISK-042 missing `/og/platforms.png` and `/og/for.png`, RISK-043 Insights time-sensitive vendor claims, RISK-044 incomplete Google-Extended crawler reference). Earlier the same day (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
 RISK-036: severity reduced P2→P3, impact/mitigation corrected to reflect that origin-pinned
 WebAuthn, self-referential CSRF, and the Cloudflare host boundary are now implemented and
 live-attached (Phase 2/3), not merely designed — closure still gated on Phase 4's remaining live
@@ -524,6 +524,23 @@ on the unchanged pre-change commit `d6d724a` at the same time (run `37192625446`
 same way (1 failed, 2 flaky). No test was changed or weakened. The failures point at the shared
 passkey test helpers or runner capacity, not product code; the trigger for a root-cause look is
 still met and overdue.
+
+**Update — 2026-10-05 (root cause found; mitigation in CI)**: the docs-only release-record PR #253
+failed the browser job on 10 consecutive attempts, so the Playwright failure artifacts were
+pulled. The traces show the server, not the tests: `/api/auth/login/begin` and
+`/api/analytics/track` returned HTTP 500 with workerd's "The Workers runtime canceled this request
+because it detected that your Worker's code had hung and would never generate a response", and the
+passkey UI then showed "Unexpected token 'E' … is not valid JSON" — which is why the passkey helpers
+timed out. CI runs both suites against one long-lived **Astro dev** server (`astro dev`, workerd
+via the Vite module runner); the e2e step runs first and mostly passes, and the a11y step runs
+second against the same process after ~200 tests and failed on most attempts. Production is not
+affected: Workers Observability shows 13,348 sampled `crawlpact-web` events between 2026-09-28
+and 2026-10-05, all `info`, none with a "hung" error (the production bundle has no dev module
+runner). Mitigation: `ci.yml` now restarts the dev server before the accessibility step, so both
+suites start from a fresh process; no test, timeout or assertion changed. Still open: why the dev
+server degrades (likely the dev module runner under sustained concurrency), and whether e2e's own
+late specs are affected the same way. Status: **monitoring** the restart's effect on first-attempt
+pass rates.
 
 - **Acceptance criteria for closure**: either a root cause is identified in the CI runner or
   Cloudflare Preview edge path (e.g. a specific resource-contention window, a runner sizing issue),
