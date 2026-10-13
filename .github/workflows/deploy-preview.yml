@@ -131,7 +131,7 @@ jobs:
       # median-of-3 gating this script now uses.
       - name: Upload Lighthouse results
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lighthouse-results-${{ env.DEPLOY_SHA }}
           path: ${{ runner.temp }}/lighthouse/lighthouse-results.json
@@ -149,7 +149,7 @@ jobs:
 
       - name: Upload failure diagnostics
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: preview-deploy-failure-${{ env.DEPLOY_SHA }}
           path: apps/web/dist/server/wrangler.json
