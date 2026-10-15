@@ -102,9 +102,18 @@ export async function runAudit(
       hasDuplicateGroups: parsedRobots?.issues.some((i) => i.code === "DUPLICATE_GROUP") ?? false,
       hasBroadWildcardBlock:
         parsedRobots?.issues.some((i) => i.code === "BROAD_WILDCARD_BLOCK") ?? false,
+      issues: parsedRobots?.issues.map((i) => ({ code: i.code, severity: i.severity })) ?? [],
     },
     contentSignals: scanSignals.contentSignals,
+    robotsContentSignals: scanSignals.robotsContentSignals,
     rsl: scanSignals.rsl.parsed,
+    rsl10: {
+      discovery: scanSignals.rslDiscovery,
+      validation: scanSignals.rslValidation,
+      retrieved:
+        scanSignals.rsl.fetch?.ok === true ||
+        scanSignals.rslDiscovery.selected?.method === "html_inline",
+    },
     html: scanSignals.homepage.parsed,
     sitemap: scanSignals.sitemap.parsed,
     xRobotsTag: scanSignals.xRobotsTag,

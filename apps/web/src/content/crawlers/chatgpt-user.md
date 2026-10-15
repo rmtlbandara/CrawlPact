@@ -7,6 +7,19 @@ lifecycleStatus: "active"
 officialSourceUrl: "https://developers.openai.com/api/docs/bots"
 lastVerified: "2026-07-24"
 summary: "Fetches a web page in direct response to a user's question inside ChatGPT or a Custom GPT."
+detailsVerified: "2026-10-15"
+metaDescription: "ChatGPT-User fetches a page when a ChatGPT user's action needs it. OpenAI says robots.txt rules may not apply, and it does not decide ChatGPT search inclusion."
+userAgentExample: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+verification:
+  summary: "OpenAI publishes ChatGPT-User's IP ranges at https://openai.com/chatgpt-user.json."
+  sourceUrl: "https://developers.openai.com/api/docs/bots"
+faqs:
+  - question: "What is ChatGPT-User?"
+    answer: "ChatGPT-User fetches a page when an action in ChatGPT or a Custom GPT requires it. OpenAI says it is not used for crawling the web automatically."
+  - question: "Does ChatGPT-User follow robots.txt?"
+    answer: "OpenAI says that because these actions are initiated by a user, robots.txt rules may not apply. A Disallow rule for ChatGPT-User is a published preference, not a reliable block."
+  - question: "Does ChatGPT-User decide whether my site appears in ChatGPT search?"
+    answer: "No. OpenAI says search inclusion is governed by OAI-SearchBot."
 ---
 
 OpenAI documents `ChatGPT-User` as the crawler used "when users ask ChatGPT or a CustomGPT a

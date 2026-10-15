@@ -4,15 +4,14 @@ seoTitle: "How to set Content Signals in robots.txt"
 description: "A step-by-step guide to publishing Content Signals: the documented robots.txt Content-Signal directive, the optional use field, and the HTTP header variant."
 category: "implementation"
 publishedDate: "2026-07-24"
-updatedDate: "2026-10-02"
+updatedDate: "2026-10-15"
 ---
 
 Content Signals is an emerging convention for declaring simple, machine-readable preferences —
 such as whether AI training is allowed — as comma-separated `key=value` pairs. The Content Signals
 Policy ([contentsignals.org](https://contentsignals.org/)) and Cloudflare document it as a
 `Content-Signal` line inside a `robots.txt` group. Some sites also send the same pairs as a
-`Content-Signal` HTTP response header; that is the form CrawlPact's checker currently reads (see
-step 4).
+`Content-Signal` HTTP response header, which neither documents.
 
 ## Step 1: Decide the values you want to declare
 
@@ -55,8 +54,8 @@ deprecated in favour of Bot Preference Sync — check your live `robots.txt` aft
 ## Step 3 (optional): Send the same pairs as an HTTP response header
 
 Neither contentsignals.org nor Cloudflare documents a header form, so treat it as a supplement to
-the `robots.txt` line, not a replacement. If you also want the header — for example so CrawlPact's
-checker can read it — add it wherever your responses are generated:
+the `robots.txt` line, not a replacement — most sites do not need it. If you have a reason to send
+it, add it wherever your responses are generated:
 
 - **Netlify** — a `_headers` file in your publish directory:
   ```txt
@@ -90,16 +89,18 @@ preference invite a crawler to pick either.
 Fetch `https://yourdomain.com/robots.txt` directly and confirm the `Content-Signal` line appears in
 the group you intended — this is the authoritative check for the documented form.
 
-CrawlPact's [Content Signals checker](/tools/content-signals-checker/) reports whether a
-`Content-Signal` **response header** is present on your homepage and which of `search`, `ai-input`
-and `ai-train` it declares. It does not currently read `Content-Signal` lines inside `robots.txt`,
-and it shows other fields, such as `use`, as unrecognised rather than interpreting them.
+CrawlPact's [Content Signals checker](/tools/content-signals-checker/) reads the `Content-Signal`
+lines in your live `robots.txt` and shows `search`, `ai-input` and `ai-train` for each User-agent
+group, with line numbers. It warns about a line outside any group, a value other than `yes` or
+`no`, and a group that declares both `yes` and `no` for one signal. It reports `use` as
+Cloudflare's testing-stage extension without interpreting it, and also shows a homepage
+`Content-Signal` header if you send one.
 
 ## Keep it consistent with your other declarations
 
-If you also publish an RSL declaration, make sure the two agree — CrawlPact specifically flags a
-disagreement between RSL prohibiting training and Content Signals declaring `ai-train=yes` for
-the same site, since a crawler reading only one of the two could reach either conclusion.
+If you also publish an RSL licence, make sure the two agree — CrawlPact flags an RSL licence that
+does not permit AI training next to `ai-train=yes`, and an RSL licence that permits it next to
+`ai-train=no`, since a crawler reading only one of the two could reach either conclusion.
 
 ## What this doesn't do
 

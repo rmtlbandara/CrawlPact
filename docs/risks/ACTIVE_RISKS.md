@@ -773,6 +773,79 @@ summary through the research correction process, or record that an immutable pub
 - **Acceptance criteria for closure**: not closable while comparisons exist; downgrade only if
   first-hand testing becomes possible and is documented on the page.
 
+### RISK-048 — Terms of Service say paid plans are billed annually; monthly prices are on sale
+
+- **Category**: Legal / billing accuracy · **Severity**: P1
+- **Impact**: `/terms/` §11 says "Paid plans are billed annually through Paddle". Production
+  `plan_prices` has had active monthly prices for Solo, Pro and Agency since 2026-08-04, and
+  `/pricing/` sells them. A monthly customer agrees to terms that describe a different interval.
+- **Evidence**: read-only D1 query of `plan_prices` (environment `production`), 2026-10-15;
+  `apps/web/src/pages/terms.astro` §11.
+- **Current mitigation**: the pricing FAQ (2026-10-15) states the real behaviour (monthly or
+  yearly, chosen at checkout). The Terms were not edited: they are a legal commitment that needs
+  product-owner review.
+- **Suggested wording for review**: "Paid plans are billed monthly or annually, as selected at
+  checkout, through Paddle, acting as merchant of record."
+- **Owner**: Product owner (legal review) · **Trigger**: next Terms revision
+- **Review date**: 2026-10-31 · **Status**: open
+
+### RISK-049 — Public GitHub repository versus the confidentiality policy
+
+- **Category**: Confidentiality · **Severity**: P2
+- **Impact**: GitHub reports `rmtlbandara/CrawlPact` as public (checked 2026-10-15), while
+  `docs/governance/REPOSITORY_CONFIDENTIALITY_POLICY.md` treats the repository as confidential.
+  Internal SEO playbooks, growth baselines and architecture are readable by anyone.
+- **Evidence**: `gh repo view --json visibility` → `PUBLIC`; GitHub secret-scanning open alerts:
+  none; `pnpm secrets:scan`: no known secret patterns (2026-10-15).
+- **Current mitigation**: README now states the policy and the actual visibility instead of
+  claiming the repository is private. Visibility was not changed — that affects access and
+  collaboration and is the owner's decision.
+- **Owner**: Product owner · **Status**: open (decision pending)
+
+### RISK-050 — Registry dataset download and `Dataset` markup need a licensing decision
+
+- **Category**: Authority / content rights · **Severity**: P3
+- **Impact**: a versioned CSV/JSON of the crawler registry would be the most citable research
+  asset (CP-13), but publishing it requires choosing a reuse licence for CrawlPact's registry
+  compilation (`/terms/` §13 reserves it). No licence was assigned without authority, so no
+  dataset or `Dataset` JSON-LD was published.
+- **Owner**: Product owner · **Trigger**: licence decision · **Status**: open
+
+### RISK-051 — CrawlPact's own AI crawler and content-use preferences are undeclared
+
+- **Category**: Product credibility · **Severity**: P3
+- **Impact**: crawlpact.com's robots.txt has no AI-crawler-specific groups and no Content-Signal
+  line. That is a valid, honest state (CrawlPact's own audit reports it as unspecified, not as an
+  error), but no recorded owner policy exists to declare. `/llms.txt` was published 2026-10-15
+  (generated from the site's content collections; it grants or restricts nothing).
+- **Owner**: Product owner · **Trigger**: a decision on training/search/AI-input preferences ·
+  **Status**: open (deliberately unspecified)
+
+### RISK-052 — CSP still allows inline scripts
+
+- **Category**: Security hardening · **Severity**: P3
+- **Impact**: `script-src` includes `'unsafe-inline'`, which removes most of CSP's protection
+  against injected inline script. Moving to nonces or hashes touches Astro hydration, Google
+  sign-in, Paddle checkout and consent-gated GA/Clarity on two origins, and needs cross-browser
+  and integration testing that this release did not include.
+- **Done 2026-10-15**: the one live CSP violation (zod's `Function("")` eval probe in the audit
+  form island, reported on every page with the form) was removed at the source — the island no
+  longer bundles zod — rather than by relaxing the policy.
+- **Owner**: Engineering · **Status**: open (deferred hardening)
+
+### RISK-053 — Ruleset 2026.10.1 changes Policy Health Scores for new scans
+
+- **Category**: Product behaviour / monitoring · **Severity**: P3
+- **Impact**: optional declarations no longer add score when present, and info-level robots.txt
+  notes no longer reduce syntax score. A monitored domain's first scan under 2026.10.1 can score
+  differently from its previous scan with no website change. Findings carry the ruleset version,
+  and change attribution is unaffected (a ruleset change is never classified as a website
+  change; RSL resources fetched from different URLs are no longer compared).
+- **Mitigation**: behaviour is keyed to each scan's ruleset id
+  (`packages/policy/src/ruleset.ts`); scans recorded under 2026.07.2 keep their original
+  interpretation; rollback via `rollbackRulesetVersion` restores the old behaviour for new scans.
+- **Owner**: Engineering · **Review date**: 2026-11-15 · **Status**: open (monitored)
+
 ---
 
 ## How to update this document

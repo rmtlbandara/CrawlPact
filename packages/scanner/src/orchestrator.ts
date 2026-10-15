@@ -8,10 +8,10 @@ import { validateSitemap } from "./signals/sitemap";
 import type { SitemapValidation } from "./signals/sitemap";
 import { parseHtmlSignals, parseXRobotsTag } from "./signals/html-signals";
 import type { HtmlSignals } from "./signals/html-signals";
-import { parseRsl } from "./signals/rsl";
-import type { RslDeclaration } from "./signals/rsl";
-import { parseContentSignals } from "./signals/content-signals";
-import type { ContentSignalsResult } from "./signals/content-signals";
+import { RSL_LEGACY_WELL_KNOWN_PATH, discoverRsl, parseRsl, validateRsl } from "./signals/rsl";
+import type { RslDeclaration, RslDiscovery, RslValidation } from "./signals/rsl";
+import { evaluateRobotsContentSignals, parseContentSignals } from "./signals/content-signals";
+import type { ContentSignalsResult, RobotsContentSignals } from "./signals/content-signals";
 
 export type ResourceOutcome<T> = {
   attempted: boolean;
@@ -27,7 +27,15 @@ export type ScanSignals = {
   sitemap: ResourceOutcome<SitemapValidation>;
   homepage: ResourceOutcome<HtmlSignals>;
   rsl: ResourceOutcome<RslDeclaration>;
+  /** RSL 1.0 associations found (robots.txt License, homepage Link header,
+   * HTML link/inline script) and which one was evaluated. */
+  rslDiscovery: RslDiscovery;
+  /** RSL 1.0 validation of the evaluated document (fetched or inline). */
+  rslValidation: RslValidation | null;
+  /** Legacy: the homepage `Content-Signal` *response header* (undocumented transport). */
   contentSignals: ContentSignalsResult | null;
+  /** Documented form: `Content-Signal` lines in robots.txt, per User-agent group. */
+  robotsContentSignals: RobotsContentSignals | null;
   xRobotsTag: string[];
   externalRequestCount: number;
 };
@@ -120,13 +128,35 @@ export async function runScan(
     : null;
   const contentSignals = contentSignalsHeader ? parseContentSignals(contentSignalsHeader) : null;
 
-  const rslUrl = new URL("/.well-known/rsl.xml", canonicalOrigin).toString();
-  const rslFetch = await attempt(rslUrl);
-  const rsl: ResourceOutcome<RslDeclaration> = {
-    attempted: rslFetch !== null,
-    fetch: rslFetch,
-    parsed: rslFetch?.ok ? parseRsl(rslFetch.body) : null,
-  };
+  const robotsContentSignals = robotsParsed ? evaluateRobotsContentSignals(robotsParsed) : null;
+
+  // RSL 1.0 §4 discovery. Exactly one licence document is evaluated per scan
+  // (the association that applies to crawlers in general), keeping the scan
+  // bounded; every other association found is reported, not fetched. The
+  // fetch goes through the same safe-fetch chokepoint as every other request.
+  const rslDiscovery = discoverRsl({
+    robots: robotsParsed,
+    linkHeader: homepageFetch?.ok ? (homepageFetch.headers["link"] ?? null) : null,
+    htmlLinks: homepage.parsed?.rslLinks ?? [],
+    inlineRsl: homepage.parsed?.inlineRsl ?? null,
+    baseUrl: homepageFetch?.ok ? (homepageFetch.finalUrl ?? canonicalOrigin) : canonicalOrigin,
+  });
+  const selected = rslDiscovery.selected;
+  let rsl: ResourceOutcome<RslDeclaration>;
+  let rslValidation: RslValidation | null = null;
+  if (selected?.method === "html_inline") {
+    rsl = { attempted: false, fetch: null, parsed: null };
+    rslValidation = validateRsl(homepage.parsed?.inlineRsl ?? "", { allowEmptyContentUrl: true });
+  } else {
+    const rslUrl = selected?.url ?? new URL(RSL_LEGACY_WELL_KNOWN_PATH, canonicalOrigin).toString();
+    const rslFetch = await attempt(rslUrl);
+    rsl = {
+      attempted: rslFetch !== null,
+      fetch: rslFetch,
+      parsed: rslFetch?.ok ? parseRsl(rslFetch.body) : null,
+    };
+    rslValidation = rslFetch?.ok ? validateRsl(rslFetch.body) : null;
+  }
 
   return {
     canonicalOrigin,
@@ -136,7 +166,10 @@ export async function runScan(
     sitemap,
     homepage,
     rsl,
+    rslDiscovery,
+    rslValidation,
     contentSignals,
+    robotsContentSignals,
     xRobotsTag,
     externalRequestCount,
   };

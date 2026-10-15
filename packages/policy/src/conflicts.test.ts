@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { parseRobotsTxt } from "@crawlpact/robots";
+import { discoverRsl, evaluateRobotsContentSignals, validateRsl } from "@crawlpact/scanner";
+import { RULESET_2026_07_2, RULESET_2026_10_1 } from "./ruleset";
 import { detectConflicts } from "./conflicts";
 import type { CrawlerEvaluation, PolicyEvaluationInput, SignalBundle } from "./types";
 
@@ -161,9 +164,10 @@ describe("detectConflicts", () => {
     );
   });
 
-  it("flags RSL vs Content Signals disagreement on training", () => {
+  it("flags RSL vs Content Signals disagreement on training (ruleset 2026.07.2)", () => {
     const conflicts = detectConflicts(
       input({
+        rulesetVersion: RULESET_2026_07_2,
         signals: {
           ...emptySignals(),
           rsl: {
@@ -190,5 +194,99 @@ describe("detectConflicts", () => {
       crawlerEvaluations: [crawler({ purpose: "training", result: "allowed" })],
     });
     expect(detectConflicts(testInput)).toEqual(detectConflicts(testInput));
+  });
+});
+
+describe("detectConflicts — ruleset 2026.10.1 declaration conflicts", () => {
+  const RSL_NO_TRAIN = `<rsl xmlns="https://rslstandard.org/rsl"><content url="/"><license><prohibits type="usage">ai-train</prohibits></license></content></rsl>`;
+  const robotsWith = (text: string) => parseRobotsTxt(text);
+
+  function declarationInput(robotsText: string, rslXml: string | null, retrieved = true) {
+    const robots = robotsWith(robotsText);
+    const discovery = discoverRsl({
+      robots,
+      linkHeader: null,
+      htmlLinks: [],
+      inlineRsl: null,
+      baseUrl: "https://example.com/",
+    });
+    return input({
+      rulesetVersion: RULESET_2026_10_1,
+      signals: {
+        ...emptySignals(),
+        robotsContentSignals: evaluateRobotsContentSignals(robots),
+        rsl10: { discovery, validation: rslXml ? validateRsl(rslXml) : null, retrieved },
+      },
+    });
+  }
+
+  it("flags robots.txt Content Signals ai-train=yes against an RSL licence prohibiting training", () => {
+    const conflicts = detectConflicts(
+      declarationInput(
+        "License: https://example.com/license.xml\nUser-agent: *\nContent-Signal: ai-train=yes\nAllow: /\n",
+        RSL_NO_TRAIN,
+      ),
+    );
+    expect(conflicts.map((c) => c.code)).toEqual(["RSL_CONTENT_SIGNALS_DISAGREEMENT"]);
+  });
+
+  it("does not flag agreement between RSL and Content Signals", () => {
+    const conflicts = detectConflicts(
+      declarationInput(
+        "License: https://example.com/license.xml\nUser-agent: *\nContent-Signal: ai-train=no\nAllow: /\n",
+        RSL_NO_TRAIN,
+      ),
+    );
+    expect(conflicts).toEqual([]);
+  });
+
+  it("never treats a robots.txt Allow as consent to a use", () => {
+    // Training crawlers allowed to crawl + Content-Signal ai-train=no is a
+    // coherent declaration (crawl permission ≠ use permission): no conflict.
+    const conflicts = detectConflicts(
+      declarationInput("User-agent: *\nContent-Signal: ai-train=no\nAllow: /\n", null),
+    );
+    expect(conflicts).toEqual([]);
+  });
+
+  it("does not flag an unspecified signal", () => {
+    expect(detectConflicts(declarationInput("User-agent: *\nAllow: /\n", null))).toEqual([]);
+  });
+
+  it("flags ambiguous Content Signals declarations", () => {
+    const conflicts = detectConflicts(
+      declarationInput(
+        "User-agent: *\nContent-Signal: ai-train=no\nContent-Signal: ai-train=yes\n",
+        null,
+      ),
+    );
+    expect(conflicts.map((c) => c.code)).toEqual(["CONTENT_SIGNALS_AMBIGUOUS"]);
+  });
+
+  it("flags a declared RSL licence that could not be retrieved", () => {
+    const conflicts = detectConflicts(
+      declarationInput(
+        "License: https://example.com/license.xml\nUser-agent: *\nAllow: /\n",
+        null,
+        false,
+      ),
+    );
+    expect(conflicts.map((c) => c.code)).toEqual(["RSL_DECLARATION_UNREACHABLE"]);
+    expect(conflicts[0]!.evidence).toMatch(/robots.txt line 1/);
+  });
+
+  it("flags a non-conformant RSL licence", () => {
+    const conflicts = detectConflicts(
+      declarationInput(
+        "License: https://example.com/license.xml\n",
+        "<rsl><content url='/'/></rsl>",
+      ),
+    );
+    expect(conflicts.map((c) => c.code)).toEqual(["RSL_DECLARATION_INVALID"]);
+  });
+
+  it("does not hold the legacy /.well-known location to RSL 1.0 discovery rules", () => {
+    const conflicts = detectConflicts(declarationInput("User-agent: *\nAllow: /\n", null, false));
+    expect(conflicts).toEqual([]);
   });
 });

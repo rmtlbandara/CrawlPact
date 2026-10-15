@@ -7,6 +7,18 @@ lifecycleStatus: "active"
 officialSourceUrl: "https://developer.amazon.com/amazonbot"
 lastVerified: "2026-09-08"
 summary: "Used by Amazon to improve its products and services, including Alexa answers, and may be used to train Amazon AI models."
+detailsVerified: "2026-10-15"
+userAgentExample: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amazonbot/0.1) Chrome/W.X.Y.Z Safari/537.36"
+verification:
+  summary: "Amazon publishes Amazonbot's IP addresses at https://developer.amazon.com/amazonbot/ip-addresses/. The Chrome version in the user agent varies (shown as W.X.Y.Z in Amazon's documentation)."
+  sourceUrl: "https://developer.amazon.com/amazonbot"
+faqs:
+  - question: "What is Amazonbot?"
+    answer: "Amazonbot is Amazon's crawler for improving its products and services. Amazon says the data may be used to train Amazon AI models, which is why CrawlPact classifies it as mixed-use."
+  - question: "Does blocking Amazonbot block Amazon's search crawler?"
+    answer: "No. Amazon documents each user agent's settings as independent, so Amzn-SearchBot (search experiences such as Alexa) and Amzn-User (user-initiated fetches) are addressed separately. Amazon says robots.txt changes may take about 24 hours to take effect."
+  - question: "Can I keep a page out of Amazon's model training without blocking crawling?"
+    answer: "Amazon documents a page-level option: a robots meta tag with noarchive tells its crawlers not to use the page for model training. Amazon also says its crawlers do not support Crawl-delay."
 ---
 
 Amazon's own developer documentation states that "Amazonbot is used to improve our products and

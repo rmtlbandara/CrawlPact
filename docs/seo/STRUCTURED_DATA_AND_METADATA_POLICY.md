@@ -153,3 +153,16 @@ as RISK-045.
   title ≤ 70 characters. No years, "best", "top" or "winner".
 - **Images.** `og:image` is the page's own 1200×630 card (`/og/compare/crawlpact-vs-<slug>.png`); the
   hub and methodology use `/og/compare.png`.
+
+## 2026-10-15 addendum
+
+- Google removed FAQ rich results for all sites on 2026-05-07. `FAQPage` JSON-LD is still valid
+  Schema.org and is kept only where the same questions and answers are visible on the page
+  (homepage, `/monitoring/`, `/pricing/`, tool pages, crawler pages with `faqs`). It is not a Google
+  growth tactic and is never added without visible Q&A.
+- `Organization.logo` points at the brand mark (`/favicon.png`, 155×155). No `sameAs` until real,
+  owned profiles exist.
+- Tool pages carry a `WebApplication` node (`isAccessibleForFree: true`, no ratings or offers).
+- `/for/` carries `CollectionPage` + `ItemList`; `/for/*` breadcrumbs now point at `/for/`.
+- Google states no special files or markup are needed for AI Overviews/AI Mode (page updated
+  2025-12-10); `/llms.txt` is published for tools that read it, with no ranking claim.

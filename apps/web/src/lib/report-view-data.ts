@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { buildRobotsDiff, fullProposedText } from "@crawlpact/policy";
@@ -24,7 +24,12 @@ export async function loadReportViewData(db: Database, scanId: string): Promise<
   const [resource] = await db
     .select({ snapshotText: schema.scanResources.snapshotText })
     .from(schema.scanResources)
-    .where(eq(schema.scanResources.scanId, scanId))
+    .where(
+      and(
+        eq(schema.scanResources.scanId, scanId),
+        eq(schema.scanResources.resourceType, "robots_txt"),
+      ),
+    )
     .limit(1);
 
   const originalText = resource?.snapshotText ?? "";

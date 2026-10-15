@@ -75,7 +75,16 @@ export async function computeChangeOrigin(
   ]);
 
   const comparedResourceTypes = COMPARABLE_RESOURCE_TYPES.filter(
-    (type) => previousResources.has(type) && currentResources.has(type),
+    (type) =>
+      previousResources.has(type) &&
+      currentResources.has(type) &&
+      // Ruleset 2026.10.1 retrieves the RSL licence a site associates via
+      // robots.txt/Link/HTML instead of only /.well-known/rsl.xml. Two
+      // different licence URLs are two different documents, not an edit to
+      // one — so they are compared only when both scans fetched the same
+      // URL. A real change to a robots.txt License line still registers
+      // through the robots_txt hash.
+      (type !== "rsl" || previousResources.get(type)!.url === currentResources.get(type)!.url),
   );
 
   if (comparedResourceTypes.length === 0) {
@@ -83,7 +92,7 @@ export async function computeChangeOrigin(
   }
 
   const changedResourceTypes = comparedResourceTypes.filter(
-    (type) => previousResources.get(type) !== currentResources.get(type),
+    (type) => previousResources.get(type)!.hash !== currentResources.get(type)!.hash,
   );
   const websiteChanged = changedResourceTypes.length > 0;
   const registryChanged = previousScan.registryVersionId !== currentScan.registryVersionId;
@@ -116,20 +125,24 @@ async function getScanRow(db: Database, scanId: string): Promise<ScanRow | null>
 async function getComparableResources(
   db: Database,
   scanId: string,
-): Promise<Map<ComparableResourceType, string | null>> {
+): Promise<Map<ComparableResourceType, { hash: string | null; url: string }>> {
   const rows = await db
     .select({
       resourceType: schema.scanResources.resourceType,
       resourceHash: schema.scanResources.resourceHash,
+      requestedUrl: schema.scanResources.requestedUrl,
     })
     .from(schema.scanResources)
     .where(eq(schema.scanResources.scanId, scanId));
 
   const comparable = new Set<string>(COMPARABLE_RESOURCE_TYPES);
-  const map = new Map<ComparableResourceType, string | null>();
+  const map = new Map<ComparableResourceType, { hash: string | null; url: string }>();
   for (const row of rows) {
     if (comparable.has(row.resourceType)) {
-      map.set(row.resourceType as ComparableResourceType, row.resourceHash);
+      map.set(row.resourceType as ComparableResourceType, {
+        hash: row.resourceHash,
+        url: row.requestedUrl,
+      });
     }
   }
   return map;

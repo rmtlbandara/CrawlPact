@@ -323,7 +323,9 @@ Mountaineers carry ropes, crampons and spare gloves.
     const result = validateComparisons({
       entries,
       ctx: {
-        today: TODAY,
+        // Real content is checked against the real date (as content-validate.mjs does); the
+        // fixed TODAY above is only for the synthetic fixtures.
+        today: new Date().toISOString().slice(0, 10),
         knownPaths,
         collectionIds: {
           guides: ids("guides"),

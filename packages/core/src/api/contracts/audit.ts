@@ -173,6 +173,90 @@ export const llmsTxtSignalSchema = z.object({
 });
 export type LlmsTxtSignal = z.infer<typeof llmsTxtSignalSchema>;
 
+const rslDiagnosticSchema = z.object({
+  severity: z.enum(["error", "warning", "info"]),
+  code: z.string(),
+  message: z.string(),
+  line: z.number().int().nullable(),
+});
+
+const rslUsageStatusSchema = z.enum(["permitted", "prohibited", "not_permitted", "unspecified"]);
+const rslTermsSchema = z.object({
+  usage: z.array(z.string()),
+  user: z.array(z.string()),
+  geo: z.array(z.string()),
+});
+
+export const rslDiscoveryMethodSchema = z.enum([
+  "robots_license",
+  "http_link",
+  "html_link",
+  "html_inline",
+  "legacy_well_known",
+]);
+
+/**
+ * RSL 1.0 evaluation (ruleset 2026.10.1+). Absent on reports built by older
+ * code; `evaluated: false` with a reason on scans recorded under an older
+ * ruleset, which are never re-interpreted with the RSL 1.0 validator.
+ */
+export const rsl10SignalSchema = z.object({
+  evaluated: z.boolean(),
+  notEvaluatedReason: z.string().nullable(),
+  /** How the evaluated document was found; null when none was found. */
+  discovery: z
+    .object({
+      method: rslDiscoveryMethodSchema,
+      url: z.string().nullable(),
+      lineNumber: z.number().int().nullable(),
+    })
+    .nullable(),
+  candidates: z.array(
+    z.object({
+      method: rslDiscoveryMethodSchema,
+      url: z.string().nullable(),
+      lineNumber: z.number().int().nullable(),
+      appliesTo: z.enum(["all_crawlers", "named_crawlers"]),
+      userAgents: z.array(z.string()),
+    }),
+  ),
+  retrieved: z.boolean(),
+  conformant: z.boolean().nullable(),
+  namespace: z.string().nullable(),
+  maxAgeDays: z.number().int().nullable(),
+  contents: z.array(
+    z.object({
+      url: z.string(),
+      licenseServer: z.string().nullable(),
+      encrypted: z.boolean(),
+      terms: z.string().nullable(),
+      licenses: z.array(
+        z.object({
+          permits: rslTermsSchema,
+          prohibits: rslTermsSchema,
+          usage: z.object({
+            search: rslUsageStatusSchema,
+            "ai-index": rslUsageStatusSchema,
+            "ai-input": rslUsageStatusSchema,
+            "ai-train": rslUsageStatusSchema,
+          }),
+          payment: z.array(
+            z.object({
+              type: z.string(),
+              standard: z.string().nullable(),
+              custom: z.string().nullable(),
+              amount: z.string().nullable(),
+              currency: z.string().nullable(),
+            }),
+          ),
+        }),
+      ),
+    }),
+  ),
+  diagnostics: z.array(rslDiagnosticSchema),
+});
+export type Rsl10Signal = z.infer<typeof rsl10SignalSchema>;
+
 export const rslSignalSchema = z.object({
   checked: z.boolean(),
   discovered: z.boolean(),
@@ -181,19 +265,91 @@ export const rslSignalSchema = z.object({
   paymentTerms: z.array(z.string()),
   unsupportedElements: z.array(z.string()),
   issues: z.array(z.string()),
+  rsl10: rsl10SignalSchema.optional(),
 });
 export type RslSignal = z.infer<typeof rslSignalSchema>;
 
 export const contentSignalValueSchema = z.enum(["yes", "no", "unknown"]);
 
+/**
+ * robots.txt `Content-Signal` declarations (ruleset 2026.10.1+), the form
+ * Cloudflare documents. `evaluated: false` (with a reason) on scans recorded
+ * under an older ruleset, which only read the response header.
+ */
+export const robotsContentSignalsSchema = z.object({
+  evaluated: z.boolean(),
+  notEvaluatedReason: z.string().nullable(),
+  declarationCount: z.number().int().nonnegative(),
+  groups: z.array(
+    z.object({
+      userAgents: z.array(z.string()),
+      groupStartLine: z.number().int(),
+      isWildcard: z.boolean(),
+      signals: z.record(z.string(), z.enum(["yes", "no", "conflicting"])),
+      evidenceLines: z.record(z.string(), z.array(z.number().int())),
+      useExtension: z
+        .object({ value: z.string(), recognised: z.boolean(), lineNumber: z.number().int() })
+        .nullable(),
+      unknownKeys: z.record(z.string(), z.string()),
+    }),
+  ),
+  issues: z.array(
+    z.object({
+      code: z.string(),
+      severity: z.enum(["info", "warning", "error"]),
+      lineNumber: z.number().int().nullable(),
+      message: z.string(),
+    }),
+  ),
+});
+export type RobotsContentSignalsSignal = z.infer<typeof robotsContentSignalsSchema>;
+
+/** `checked`/`present`/`recognised`/`unknownFields`/`raw` describe the
+ * homepage `Content-Signal` *response header* — a transport Cloudflare does
+ * not document, kept because CrawlPact has always reported it. */
 export const contentSignalsSignalSchema = z.object({
   checked: z.boolean(),
   present: z.boolean(),
   recognised: z.record(z.string(), contentSignalValueSchema),
   unknownFields: z.record(z.string(), z.string()),
   raw: z.string().nullable(),
+  robotsTxt: robotsContentSignalsSchema.optional(),
 });
 export type ContentSignalsSignal = z.infer<typeof contentSignalsSignalSchema>;
+
+/**
+ * robots.txt as parsed (RFC 9309 grouping): groups, sitemap lines and the
+ * parser's own syntax issues, each with its line number. Read from the
+ * persisted robots.txt snapshot. Optional on reports built by older code.
+ */
+export const robotsTxtSignalSchema = z.object({
+  checked: z.boolean(),
+  found: z.boolean(),
+  statusCode: z.number().int().nullable(),
+  sizeBytes: z.number().int().nonnegative(),
+  lineCount: z.number().int().nonnegative(),
+  groups: z.array(
+    z.object({
+      userAgents: z.array(z.string()),
+      startLine: z.number().int(),
+      endLine: z.number().int(),
+      allowCount: z.number().int().nonnegative(),
+      disallowCount: z.number().int().nonnegative(),
+    }),
+  ),
+  sitemaps: z.array(
+    z.object({ value: z.string(), lineNumber: z.number().int(), valid: z.boolean() }),
+  ),
+  issues: z.array(
+    z.object({
+      code: z.string(),
+      severity: z.enum(["info", "warning", "error"]),
+      lineNumber: z.number().int().nullable(),
+      message: z.string(),
+    }),
+  ),
+});
+export type RobotsTxtSignal = z.infer<typeof robotsTxtSignalSchema>;
 
 export const robotsMetaSignalSchema = z.object({
   checked: z.boolean(),
@@ -227,6 +383,7 @@ export const auditReportResponseSchema = z.object({
   rsl: rslSignalSchema,
   contentSignals: contentSignalsSignalSchema,
   robotsMeta: robotsMetaSignalSchema,
+  robotsTxt: robotsTxtSignalSchema.optional(),
 });
 export type AuditReportResponse = z.infer<typeof auditReportResponseSchema>;
 

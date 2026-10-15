@@ -35,6 +35,8 @@ export const PRERENDERED_ROUTES = [
   "/tools/rsl-validator",
   "/tools/llms-txt-validator",
   "/tools/content-signals-checker",
+  // Audience hub (2026-10-15) — lists the /for/<slug>/ landing pages, which are SSR.
+  "/for",
   "/guides",
   "/platforms",
   "/insights",
@@ -54,6 +56,9 @@ export const PRERENDERED_ROUTES = [
 /** SSR pages (on-demand rendered) — canonical redirect enforced in `middleware.ts`. */
 export const SSR_INDEXABLE_ROUTES = [
   "/pricing",
+  // Monitoring landing page (2026-10-15) — SSR because plan limits are read live from the
+  // plan catalogue, like /pricing/.
+  "/monitoring",
   "/status",
   "/changelog",
   "/scanner",
@@ -134,7 +139,11 @@ export function canonicalStaticPath(path: string): string {
 export function needsTrailingSlashRedirect(pathname: string): boolean {
   if (pathname === "/" || pathname.endsWith("/")) return false;
   if ((SSR_INDEXABLE_ROUTES as readonly string[]).includes(pathname)) return true;
-  return SSR_INDEXABLE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  // The bare hub path of an SSR prefix (`/research`) gets the same one-hop 301 as its children
+  // (CP-14: `/research` previously answered 200 next to its `/research/` canonical).
+  return SSR_INDEXABLE_PREFIXES.some(
+    (prefix) => pathname.startsWith(prefix) || pathname === prefix.slice(0, -1),
+  );
 }
 
 /**

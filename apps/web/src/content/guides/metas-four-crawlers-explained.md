@@ -6,13 +6,18 @@ category: "decision"
 publishedDate: "2026-07-24"
 relatedCrawlerSlugs:
   ["meta-externalagent", "meta-webindexer", "meta-externalads", "meta-externalfetcher"]
+updatedDate: "2026-10-15"
 ---
 
 Meta documents more separate crawler tokens than most other operators, each for a distinct
 purpose. Writing one `robots.txt` rule intending to cover "Meta AI" usually misses at least one of
 them.
 
-## The four tokens
+## Which Meta crawler should I block?
+
+To opt out of Meta's AI model training while staying citable in Meta AI search, disallow `Meta-ExternalAgent` and leave `Meta-WebIndexer` allowed. `Meta-ExternalFetcher` fetches links a user asks for and, Meta says, may bypass robots.txt; `Meta-ExternalAds` serves Meta's advertising products.
+
+## What does each Meta token do?
 
 - [`Meta-ExternalAgent`](/crawlers/meta-externalagent/) — training. Crawls the web "for use cases
   such as training foundation AI models or improving products by indexing content directly."
@@ -23,7 +28,7 @@ them.
 - [`Meta-ExternalFetcher`](/crawlers/meta-externalfetcher/) — agent. Fetches individual links at a
   user's request, to support agentic AI capabilities in Meta products.
 
-## The decision
+## What happens when you block each one?
 
 - Disallow `Meta-ExternalAgent` to opt out of Meta's AI training use of your content.
 - Disallow `Meta-WebIndexer` if you don't want your pages surfaced in Meta AI's search features.
@@ -34,7 +39,7 @@ them.
   requested by the user," so a `Disallow` for it is a declared preference, not a dependable
   control.
 
-## Common mistake CrawlPact flags
+## Does one rule cover "Meta AI"?
 
 A `robots.txt` rule naming only `Meta-ExternalAgent` — the most widely discussed of the four —
 leaves `Meta-WebIndexer`, `Meta-ExternalAds`, and `Meta-ExternalFetcher` completely unaffected,

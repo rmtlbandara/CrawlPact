@@ -1,0 +1,482 @@
+---
+// Monitoring landing page (CP-01, 2026-10-15). Owns the "AI crawler policy monitoring" and
+// "robots.txt change monitoring" intents (config/search-intent-registry.json). SSR like
+// /pricing/: plan limits are read live from getPlanCatalog() — never typed into copy. Every
+// capability described here is implemented: scheduled rechecks (lib/monitoring.ts), change
+// attribution (lib/change-attribution.ts), finding lifecycle (lib/finding-lifecycle.ts),
+// in-app notifications and the private Atom feed (lib/notifications.ts, /feed/[token].xml).
+export const prerender = false;
+import { ArrowRight, Bell, FileClock, Globe, ListChecks, Rss, ShieldAlert } from "lucide-react";
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+import { AnalyticsBeacon } from "../components/AnalyticsBeacon";
+import { createDb } from "@crawlpact/database";
+import { getEnv } from "../lib/env";
+import { getPlanCatalog } from "../lib/billing/plan-catalog";
+import {
+  formatAutomaticMonitoring,
+  formatHistoryRetention,
+  toPricingPlanEntry,
+} from "../lib/pricing-comparison";
+
+Astro.response.headers.set("Cache-Control", "public, max-age=300");
+
+const env = getEnv();
+const plans = (await getPlanCatalog(createDb(env.DB), env.PADDLE_ENVIRONMENT)).map(
+  toPricingPlanEntry,
+);
+const monitoredPlans = plans.filter((plan) => plan.monitoringFrequency !== "none");
+const frequencies = [...new Set(monitoredPlans.map((plan) => plan.monitoringFrequency))];
+const frequencyText = frequencies
+  .map((f) => formatAutomaticMonitoring(f).toLowerCase())
+  .join(" or ");
+const feedPlans = plans.filter((plan) => plan.privateAtomFeedEnabled).map((plan) => plan.name);
+const freePlan = plans.find((plan) => plan.id === "free");
+
+const faqs = [
+  {
+    question: "What is AI crawler policy monitoring?",
+    answer: `It is a scheduled re-audit of the crawler policy a website publicly declares. CrawlPact rechecks each saved domain ${frequencyText}, depending on the plan, compares the result with the previous scan, and records what changed, with evidence.`,
+  },
+  {
+    question: "Is monitoring real-time?",
+    answer: `No. Checks run on a schedule (${frequencyText}, depending on the plan), and you can start a manual rescan within your plan's monthly allowance. A change made between checks is detected at the next one.`,
+  },
+  {
+    question: "How is monitoring different from a one-time audit?",
+    answer:
+      "Every plan, Free included, gets the same complete audit. Monitoring adds saved baselines, scheduled rechecks, change history and notifications, so you learn when the declared policy changes instead of re-running audits by hand.",
+  },
+  {
+    question: "How will I find out about a change?",
+    answer: `Through the in-app notification centre${feedPlans.length > 0 ? ` and, on the ${feedPlans.join(", ")} plans, a private Atom feed you can add to a feed reader or another tool` : ""}. CrawlPact does not send email, SMS or chat alerts.`,
+  },
+  {
+    question: "Does CrawlPact tell me whether my website or the crawler registry changed?",
+    answer:
+      "Yes. Each change is classified as a website change, a registry-driven change (new information about crawlers re-evaluated against your unchanged policy), both, or not comparable because a scan was incomplete.",
+  },
+  {
+    question: "What happens if my site cannot be reached during a check?",
+    answer:
+      "The check is recorded as incomplete rather than as a policy change. If a saved domain fails five scheduled checks in a row, monitoring for it pauses and you are notified; you can resume it.",
+  },
+  {
+    question: "Does monitoring change my website or prove what crawlers do?",
+    answer:
+      "No. CrawlPact only reads public policy files and the homepage. It never modifies your site, and it reports declared policy, not real crawler traffic or compliance.",
+  },
+];
+
+const faqJsonLd = {
+  "@type": "FAQPage",
+  mainEntity: faqs.map((faq) => ({
+    "@type": "Question",
+    name: faq.question,
+    acceptedAnswer: { "@type": "Answer", text: faq.answer },
+  })),
+};
+---
+
+<MarketingLayout
+  title="AI Crawler Policy Monitoring & robots.txt Change Alerts | CrawlPact"
+  headline="Monitor AI crawler policy changes across your websites"
+  description="Scheduled rechecks of robots.txt, Content Signals, RSL and llms.txt, with evidence for every change and whether your website or the crawler registry caused it."
+  canonicalPath="/monitoring/"
+  ogImage="/og/default.png"
+  breadcrumbs={[{ name: "Monitoring", url: "/monitoring/" }]}
+  extraJsonLd={[faqJsonLd]}
+>
+  <AnalyticsBeacon client:load eventName="monitoring_page_viewed" />
+
+  <section class="cp-grid-bg border-b border-paper-line">
+    <div class="mx-auto max-w-site px-4 pt-12 pb-14 sm:px-6 xl:pt-16">
+      <p class="cp-eyebrow">Monitoring</p>
+      <h1
+        class="mt-3 max-w-3xl text-h1 tracking-tight text-balance text-neutral-950 xl:text-display"
+      >
+        Monitor AI crawler policy changes across your websites
+      </h1>
+      <p class="mt-4 max-w-2xl text-body-lg text-neutral-700">
+        A deployment, CDN setting or plugin update can quietly change what your site tells AI
+        crawlers. CrawlPact rechecks every saved domain on a schedule, records each change with its
+        evidence, and tells you whether your website changed or what CrawlPact knows about crawlers
+        did.
+      </p>
+      <div class="mt-8 flex flex-wrap items-center gap-3">
+        <a
+          href="/audit/"
+          data-analytics-event="monitoring_audit_cta_clicked"
+          class="inline-flex items-center gap-2 rounded-control bg-brand-600 px-5 py-2.5 text-body font-medium text-white hover:bg-brand-700"
+        >
+          Start with a free audit <ArrowRight aria-hidden="true" className="size-4" />
+        </a>
+        <a
+          href="#plans"
+          data-analytics-event="monitoring_pricing_clicked"
+          class="rounded-control border border-neutral-300 bg-white px-5 py-2.5 text-body font-medium text-neutral-800 hover:border-brand-600"
+        >
+          See monitoring by plan
+        </a>
+      </div>
+      <p class="mt-4 text-supporting text-neutral-600">
+        The audit needs no account. Save the domain from your report to start monitoring it.
+      </p>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-site px-4 py-16 sm:px-6">
+    <section aria-labelledby="audit-vs-monitoring">
+      <h2 id="audit-vs-monitoring" class="text-h2 text-neutral-950">
+        A one-time audit answers "what does my site declare today?"
+      </h2>
+      <p class="mt-3 max-w-reading text-body-lg text-neutral-700">
+        Monitoring answers the next question: "has that changed, and why?"
+      </p>
+      <div class="mt-8 grid gap-4 md:grid-cols-2">
+        <div class="rounded-card border border-neutral-200 bg-white p-6">
+          <h3 class="text-card-heading text-neutral-950">
+            One-time audit — every plan, Free included
+          </h3>
+          <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body text-neutral-700">
+            <li>Every documented crawler evaluated against your robots.txt, by purpose</li>
+            <li>Content Signals, RSL, llms.txt and page directives read and checked</li>
+            <li>Findings with the exact line, evidence and a recommended fix</li>
+            <li>A Policy Health Score for that moment</li>
+          </ul>
+        </div>
+        <div class="rounded-card border border-brand-200 bg-white p-6">
+          <h3 class="text-card-heading text-neutral-950">Monitoring — paid plans</h3>
+          <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body text-neutral-700">
+            <li>A saved baseline per domain</li>
+            <li>Automatic rechecks ({frequencyText}, by plan) plus manual rescans</li>
+            <li>A change timeline with the cause of each change</li>
+            <li>Findings tracked as they appear, change and resolve</li>
+            <li>Notifications{feedPlans.length > 0 ? " and a private Atom feed" : ""}</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="what-is-rechecked" class="mt-16">
+      <h2 id="what-is-rechecked" class="text-h2 text-neutral-950">What each recheck reads</h2>
+      <p class="mt-3 max-w-reading text-body text-neutral-700">
+        Each scheduled check runs the same bounded audit as the free tool, through the same
+        safe-fetch scanner, and compares it with the domain's previous complete scan.
+      </p>
+      <div class="mt-6 overflow-x-auto rounded-card border border-neutral-200 bg-white">
+        <table class="w-full min-w-[36rem] text-left text-body">
+          <caption class="sr-only">Resources compared between scans</caption>
+          <thead class="border-b border-neutral-200 text-supporting text-neutral-500">
+            <tr>
+              <th scope="col" class="px-5 py-3 font-medium">Resource</th>
+              <th scope="col" class="px-5 py-3 font-medium">What a change can mean</th>
+            </tr>
+          </thead>
+          <tbody class="text-neutral-700">
+            <tr class="border-b border-neutral-100">
+              <th scope="row" class="px-5 py-3 font-mono font-normal">robots.txt</th>
+              <td class="px-5 py-3">
+                A crawler moved between allowed, blocked and unspecified; a Content-Signal or
+                License line was added, removed or edited
+              </td>
+            </tr>
+            <tr class="border-b border-neutral-100">
+              <th scope="row" class="px-5 py-3 font-normal">RSL licence document</th>
+              <td class="px-5 py-3">Declared usage, payment or licensing terms changed</td>
+            </tr>
+            <tr class="border-b border-neutral-100">
+              <th scope="row" class="px-5 py-3 font-mono font-normal">llms.txt, llms-full.txt</th>
+              <td class="px-5 py-3">The file appeared, disappeared or changed</td>
+            </tr>
+            <tr class="border-b border-neutral-100">
+              <th scope="row" class="px-5 py-3 font-normal">Homepage meta robots, X-Robots-Tag</th>
+              <td class="px-5 py-3">Page-level indexing or snippet directives changed</td>
+            </tr>
+            <tr>
+              <th scope="row" class="px-5 py-3 font-normal">Homepage Content-Signal header</th>
+              <td class="px-5 py-3"
+                >A header form of Content Signals was added, removed or changed</td
+              >
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="change-causes" class="mt-16">
+      <h2 id="change-causes" class="text-h2 text-neutral-950">
+        Every change is attributed to its cause
+      </h2>
+      <div class="mt-8 grid gap-4 md:grid-cols-3">
+        <div class="rounded-card border border-neutral-200 bg-white p-5">
+          <h3 class="flex items-center gap-2 text-card-heading text-neutral-950">
+            <Globe aria-hidden="true" className="size-4 text-brand-600" /> Website change
+          </h3>
+          <p class="mt-2 text-supporting text-neutral-700">
+            A resource your site serves changed between two complete scans — for example a
+            deployment rewrote robots.txt.
+          </p>
+        </div>
+        <div class="rounded-card border border-neutral-200 bg-white p-5">
+          <h3 class="flex items-center gap-2 text-card-heading text-neutral-950">
+            <ListChecks aria-hidden="true" className="size-4 text-brand-600" /> Registry-driven change
+          </h3>
+          <p class="mt-2 text-supporting text-neutral-700">
+            Your site did not change, but a new crawler registry release did — say, a newly
+            documented crawler token — so the same policy now reads differently.
+          </p>
+        </div>
+        <div class="rounded-card border border-neutral-200 bg-white p-5">
+          <h3 class="flex items-center gap-2 text-card-heading text-neutral-950">
+            <ShieldAlert aria-hidden="true" className="size-4 text-brand-600" /> Incomplete check
+          </h3>
+          <p class="mt-2 text-supporting text-neutral-700">
+            One of the two scans could not retrieve your site, so nothing is compared and no policy
+            change is claimed.
+          </p>
+        </div>
+      </div>
+      <p class="mt-4 max-w-reading text-supporting text-neutral-600">
+        When both happened at once, the change is labelled as both. Findings carry a stable
+        fingerprint, so the timeline shows which appeared, changed or were resolved.
+      </p>
+    </section>
+
+    <section aria-labelledby="example" class="mt-16">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="example" class="text-h2 text-neutral-950">What a recorded change looks like</h2>
+        <span class="rounded-chip bg-unknown-bg px-2 py-0.5 text-metadata font-medium text-unknown">
+          Synthetic example — not customer data
+        </span>
+      </div>
+      <figure class="mt-6 rounded-panel border border-neutral-200 bg-white p-6">
+        <figcaption class="text-supporting text-neutral-600">
+          <span class="font-mono">sample-domain.example</span> · scheduled recheck · classified as a
+          <strong class="text-neutral-900">website change</strong>
+        </figcaption>
+        <div class="mt-4 grid gap-4 md:grid-cols-2">
+          <div>
+            <p class="text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+              Previous scan
+            </p>
+            <pre
+              class="mt-2 overflow-x-auto rounded-control bg-neutral-50 p-3 font-mono text-supporting text-neutral-800"><code>User-agent: GPTBot
+Disallow: /
+
+User-agent: *
+Content-Signal: search=yes, ai-train=no
+Allow: /</code></pre>
+          </div>
+          <div>
+            <p class="text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
+              Current scan
+            </p>
+            <pre
+              class="mt-2 overflow-x-auto rounded-control bg-neutral-50 p-3 font-mono text-supporting text-neutral-800"><code>User-agent: *
+Allow: /</code></pre>
+          </div>
+        </div>
+        <ul class="mt-5 flex flex-col gap-2 text-body text-neutral-700">
+          <li>
+            <strong class="text-neutral-900">GPTBot</strong> (training): blocked by
+            <span class="font-mono">Disallow: /</span> on line 2 → allowed, because only the wildcard
+            group's <span class="font-mono">Allow: /</span> (line 2) now applies.
+          </li>
+          <li>
+            <strong class="text-neutral-900">Content Signals</strong>:
+            <span class="font-mono">ai-train=no</span> → unspecified.
+          </li>
+          <li>
+            Finding appeared: <em>A training crawler is not restricted</em> (under the "allow search,
+            block training" objective).
+          </li>
+        </ul>
+      </figure>
+    </section>
+
+    <section aria-labelledby="alerts" class="mt-16 grid gap-8 lg:grid-cols-2">
+      <div>
+        <h2 id="alerts" class="text-h2 text-neutral-950">How you hear about it</h2>
+        <ul class="mt-6 flex flex-col gap-4">
+          <li class="flex gap-3">
+            <Bell aria-hidden="true" className="mt-1 size-5 shrink-0 text-brand-600" />
+            <p class="text-body text-neutral-700">
+              <strong class="text-neutral-900">In-app notifications</strong> for policy changes, registry-driven
+              changes, resources that stop responding, and paused monitoring.
+            </p>
+          </li>
+          {
+            feedPlans.length > 0 && (
+              <li class="flex gap-3">
+                <Rss aria-hidden="true" className="mt-1 size-5 shrink-0 text-brand-600" />
+                <p class="text-body text-neutral-700">
+                  <strong class="text-neutral-900">A private Atom feed</strong> (
+                  {feedPlans.join(", ")}) — add it to a feed reader or another tool that reads
+                  feeds.
+                </p>
+              </li>
+            )
+          }
+          <li class="flex gap-3">
+            <FileClock aria-hidden="true" className="mt-1 size-5 shrink-0 text-brand-600" />
+            <p class="text-body text-neutral-700">
+              <strong class="text-neutral-900">A change timeline per domain</strong>, with scan
+              history kept for your plan's retention period.
+            </p>
+          </li>
+        </ul>
+        <p class="mt-4 text-supporting text-neutral-600">
+          CrawlPact does not send email, SMS or chat alerts.
+        </p>
+      </div>
+      <div>
+        <h2 class="text-h2 text-neutral-950">For agencies and multi-site teams</h2>
+        <p class="mt-4 text-body text-neutral-700">
+          Save every client domain, organise them into groups, import them in batches, and export
+          the portfolio as CSV where your plan includes it. On Agency, shared reports can carry your
+          own branding. Each domain keeps its own baseline, timeline and findings.
+        </p>
+        <a
+          href="/for/agencies/"
+          class="mt-4 inline-flex items-center gap-1.5 text-body font-medium text-brand-700 underline underline-offset-2"
+          >AI crawler policy for agencies <ArrowRight aria-hidden="true" className="size-4" /></a
+        >
+      </div>
+    </section>
+
+    <section id="plans" aria-labelledby="plans-heading" class="mt-16 scroll-mt-24">
+      <h2 id="plans-heading" class="text-h2 text-neutral-950">Monitoring by plan</h2>
+      <div class="mt-6 overflow-x-auto rounded-card border border-neutral-200 bg-white">
+        <table class="w-full min-w-[40rem] text-left text-body">
+          <caption class="sr-only">Monitoring capabilities by plan</caption>
+          <thead class="border-b border-neutral-200 text-supporting text-neutral-500">
+            <tr>
+              <th scope="col" class="px-5 py-3 font-medium">Plan</th>
+              <th scope="col" class="px-5 py-3 font-medium">Saved domains</th>
+              <th scope="col" class="px-5 py-3 font-medium">Automatic rechecks</th>
+              <th scope="col" class="px-5 py-3 font-medium">Manual rescans / domain / month</th>
+              <th scope="col" class="px-5 py-3 font-medium">History</th>
+              <th scope="col" class="px-5 py-3 font-medium">Atom feed</th>
+            </tr>
+          </thead>
+          <tbody class="text-neutral-700">
+            {
+              plans.map((plan) => (
+                <tr class="border-b border-neutral-100 last:border-b-0">
+                  <th scope="row" class="px-5 py-3 font-medium text-neutral-900">
+                    {plan.name}
+                  </th>
+                  <td class="px-5 py-3">{plan.savedDomainLimit}</td>
+                  <td class="px-5 py-3">{formatAutomaticMonitoring(plan.monitoringFrequency)}</td>
+                  <td class="px-5 py-3">{plan.manualRescansPerDomainPerMonth}</td>
+                  <td class="px-5 py-3">{formatHistoryRetention(plan.historyRetentionDays)}</td>
+                  <td class="px-5 py-3">{plan.privateAtomFeedEnabled ? "Included" : "—"}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 text-supporting text-neutral-600">
+        {
+          freePlan
+            ? `${freePlan.name} keeps ${freePlan.savedDomainLimit} saved domain with no automatic rechecks. `
+            : ""
+        }
+        Prices, taxes and billing intervals are on the{" "}
+        <a
+          href="/pricing/"
+          data-analytics-event="monitoring_pricing_clicked"
+          class="font-medium text-brand-700 underline underline-offset-2">pricing page</a
+        >.
+      </p>
+    </section>
+
+    <section
+      aria-labelledby="limits"
+      class="mt-16 rounded-panel border border-neutral-200 bg-neutral-50 p-6"
+    >
+      <h2 id="limits" class="text-h3 text-neutral-950">What monitoring does not do</h2>
+      <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body text-neutral-700">
+        <li>
+          It does not watch traffic. It reports declared policy, not which crawlers visited or
+          obeyed.
+        </li>
+        <li>
+          It is not real-time; a change is detected at the next scheduled check or manual rescan.
+        </li>
+        <li>It reads the homepage and the policy files above, not every page of the site.</li>
+        <li>It never edits your site, robots.txt or CDN settings.</li>
+      </ul>
+      <p class="mt-3 text-supporting text-neutral-600">
+        Full detail: <a href="/limitations/" class="text-brand-700 underline underline-offset-2"
+          >limitations</a
+        >
+        and <a href="/scanner/" class="text-brand-700 underline underline-offset-2"
+          >what the scanner requests</a
+        >.
+      </p>
+    </section>
+
+    <section aria-labelledby="faq" class="mt-16 max-w-reading">
+      <h2 id="faq" class="text-h2 text-neutral-950">Questions about monitoring</h2>
+      <dl class="mt-6 flex flex-col gap-6">
+        {
+          faqs.map((faq) => (
+            <div>
+              <dt class="text-card-heading text-neutral-950">{faq.question}</dt>
+              <dd class="mt-1.5 text-body text-neutral-700">{faq.answer}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
+    <section class="mt-16 overflow-hidden rounded-panel border border-neutral-200 bg-white">
+      <div class="cp-grid-bg border-b border-paper-line px-6 py-6">
+        <h2 class="text-h3 text-neutral-950">Start with what your site declares today</h2>
+        <p class="mt-1.5 text-body text-neutral-700">
+          Run a free audit, then save the domain from the report to turn it into a monitored
+          baseline.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4">
+        <a
+          href="/audit/"
+          data-analytics-event="monitoring_audit_cta_clicked"
+          class="rounded-control bg-brand-600 px-5 py-2.5 text-body font-medium text-white hover:bg-brand-700"
+          >Audit a domain</a
+        >
+        <a
+          href="/sample-report/"
+          class="text-body font-medium text-brand-700 underline underline-offset-2"
+          >View a sample report</a
+        >
+        <a href="/tools/" class="text-body font-medium text-brand-700 underline underline-offset-2"
+          >Free tools</a
+        >
+        <a
+          href="/guides/policy-health-score-dropped-between-scans/"
+          class="text-body font-medium text-brand-700 underline underline-offset-2"
+          >Why a score changes between scans</a
+        >
+      </div>
+    </section>
+  </div>
+
+  <script>
+    document.addEventListener("click", (event) => {
+      const target = (event.target as HTMLElement).closest<HTMLElement>("[data-analytics-event]");
+      const eventName = target?.dataset.analyticsEvent;
+      if (!eventName) return;
+      fetch("/api/analytics/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ eventName }),
+        keepalive: true,
+      }).catch(() => {
+        // Analytics must never surface an error to the user.
+      });
+    });
+  </script>
+</MarketingLayout>

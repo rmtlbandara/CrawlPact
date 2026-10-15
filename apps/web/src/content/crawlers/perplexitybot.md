@@ -8,6 +8,16 @@ officialSourceUrl: "https://docs.perplexity.ai/guides/bots"
 lastVerified: "2026-09-08"
 metaDescription: "PerplexityBot indexes web content for Perplexity's AI search answers. Perplexity says it respects robots.txt and recommends allowing it."
 summary: "Indexes web content to power Perplexity's AI-generated search answers; Perplexity's own documentation recommends allowing it in robots.txt and states it respects robots.txt rules."
+detailsVerified: "2026-10-15"
+userAgentExample: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)"
+verification:
+  summary: "Perplexity publishes PerplexityBot's IP ranges at https://www.perplexity.com/perplexitybot.json."
+  sourceUrl: "https://docs.perplexity.ai/guides/bots"
+faqs:
+  - question: "What is PerplexityBot?"
+    answer: "PerplexityBot surfaces and links websites in Perplexity search results. Perplexity says it is not used to crawl content for AI foundation models."
+  - question: "Is PerplexityBot the same as Perplexity-User?"
+    answer: "No. Perplexity-User fetches pages when a user asks a question, and Perplexity says it generally ignores robots.txt rules because the fetch was user-requested."
 ---
 
 `PerplexityBot` crawls and indexes web content that Perplexity's search product may cite when

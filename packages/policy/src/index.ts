@@ -5,3 +5,4 @@ export * from "./findings";
 export * from "./scoring";
 export * from "./recommendations";
 export * from "./diff";
+export * from "./ruleset";

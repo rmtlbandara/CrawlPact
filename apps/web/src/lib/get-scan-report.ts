@@ -7,22 +7,35 @@ import type {
   AuditReportResponse,
   AuditStateResponse,
   ContentSignalsSignal,
+  Rsl10Signal,
+  RobotsContentSignalsSignal,
+  RobotsTxtSignal,
   CrawlerMatrixRow,
   LlmsTxtSignal,
   RobotsMetaSignal,
   RslSignal,
 } from "@crawlpact/core";
 import {
+  RSL_LEGACY_WELL_KNOWN_PATH,
+  discoverRsl,
+  evaluateRobotsContentSignals,
   isHtmlMetaEvidence,
   parseContentSignals,
   parseHtmlSignals,
   parseLlmsTxt,
   parseRsl,
+  rslValidationToDeclaration,
+  validateRsl,
+  type HtmlSignals,
+  type RslValidation,
 } from "@crawlpact/scanner";
+import { parseRobotsTxt } from "@crawlpact/robots";
 import {
   SCORE_CATEGORY_LABELS,
   SCORE_CATEGORY_ORDER,
+  rulesetCapabilities,
   scoreLabelFor,
+  type RulesetCapabilities,
   type ScoreCategory,
 } from "@crawlpact/policy";
 
@@ -56,20 +69,277 @@ const EMPTY_RSL_SIGNAL: RslSignal = {
   issues: [],
 };
 
-function buildRslSignal(row: ScanResourceRow | undefined): RslSignal {
-  if (!row || row.snapshotText === null) return EMPTY_RSL_SIGNAL;
-  return { checked: true, ...parseRsl(row.snapshotText) };
+const LEGACY_RULESET_REASON =
+  "This scan was evaluated under ruleset 2026.07.2, before this check existed. It is shown as originally evaluated; run a new audit to apply the current checks.";
+
+function buildRobotsTxtSignal(row: ScanResourceRow | undefined): RobotsTxtSignal {
+  if (!row) {
+    return {
+      checked: false,
+      found: false,
+      statusCode: null,
+      sizeBytes: 0,
+      lineCount: 0,
+      groups: [],
+      sitemaps: [],
+      issues: [],
+    };
+  }
+  const parsed = parsedRobotsSnapshot(row);
+  if (!parsed) {
+    return {
+      checked: true,
+      found: false,
+      statusCode: row.statusCode,
+      sizeBytes: 0,
+      lineCount: 0,
+      groups: [],
+      sitemaps: [],
+      issues: [],
+    };
+  }
+  return {
+    checked: true,
+    found: true,
+    statusCode: row.statusCode,
+    sizeBytes: row.contentSizeBytes ?? parsed.originalText.length,
+    lineCount: parsed.lines.length,
+    groups: parsed.groups.map((group) => ({
+      userAgents: group.userAgents,
+      startLine: group.startLine,
+      endLine: group.endLine,
+      allowCount: group.rules.filter((rule) => rule.type === "allow").length,
+      disallowCount: group.rules.filter((rule) => rule.type === "disallow").length,
+    })),
+    sitemaps: parsed.sitemaps,
+    issues: parsed.issues.map((issue) => ({
+      code: issue.code,
+      severity: issue.severity,
+      lineNumber: issue.lineNumber ?? null,
+      message: issue.message,
+    })),
+  };
 }
 
-function buildContentSignalsSignal(row: ScanResourceRow | undefined): ContentSignalsSignal {
+/** The robots.txt snapshot actually persisted for this scan, parsed. */
+function parsedRobotsSnapshot(row: ScanResourceRow | undefined) {
+  if (!row || row.snapshotText === null || !isFoundStatus(row.statusCode)) return null;
+  return parseRobotsTxt(row.snapshotText);
+}
+
+function htmlSignalsFromEvidence(row: ScanResourceRow | undefined): HtmlSignals | null {
+  if (!row || row.snapshotText === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(row.snapshotText);
+    if (isHtmlMetaEvidence(parsed)) return parsed;
+  } catch {
+    // Pre-Phase-11 rows hold raw HTML.
+  }
+  return parseHtmlSignals(row.snapshotText);
+}
+
+function buildRsl10(
+  rslRow: ScanResourceRow | undefined,
+  robotsRow: ScanResourceRow | undefined,
+  htmlRow: ScanResourceRow | undefined,
+  origin: string,
+): Rsl10Signal {
+  const html = htmlSignalsFromEvidence(htmlRow);
+  const discovery = discoverRsl({
+    robots: parsedRobotsSnapshot(robotsRow),
+    // The homepage Link header is not persisted; a fetched URL that no
+    // persisted association explains can only have come from it.
+    linkHeader: null,
+    htmlLinks: html?.rslLinks ?? [],
+    inlineRsl: html?.inlineRsl ?? null,
+    baseUrl: origin,
+  });
+
+  let method: Rsl10Signal["candidates"][number]["method"] | null = null;
+  let url: string | null = null;
+  let lineNumber: number | null = null;
+  let validation: RslValidation | null = null;
+  let retrieved = false;
+
+  if (rslRow) {
+    url = rslRow.requestedUrl;
+    const match = discovery.candidates.find((c) => c.url === rslRow.requestedUrl);
+    if (match) {
+      method = match.method;
+      lineNumber = match.lineNumber;
+    } else if (new URL(rslRow.requestedUrl).pathname === RSL_LEGACY_WELL_KNOWN_PATH) {
+      method = "legacy_well_known";
+    } else {
+      method = "http_link";
+    }
+    retrieved = isFoundStatus(rslRow.statusCode) && rslRow.snapshotText !== null;
+    if (retrieved) validation = validateRsl(rslRow.snapshotText!);
+  } else if (discovery.selected?.method === "html_inline" && html?.inlineRsl) {
+    method = "html_inline";
+    retrieved = true;
+    validation = validateRsl(html.inlineRsl, { allowEmptyContentUrl: true });
+  }
+
+  // A legacy /.well-known miss is "nothing declared", not a discovery.
+  const found = method !== null && !(method === "legacy_well_known" && !retrieved);
+  return {
+    evaluated: true,
+    notEvaluatedReason: null,
+    discovery: found && method ? { method, url, lineNumber } : null,
+    candidates: discovery.candidates,
+    retrieved,
+    conformant: validation ? validation.conformant : null,
+    namespace: validation?.namespace ?? null,
+    maxAgeDays: validation?.isRslDocument ? validation.maxAgeDays : null,
+    contents: (validation?.contents ?? []).map((content) => ({
+      url: content.url,
+      licenseServer: content.licenseServer,
+      encrypted: content.encrypted,
+      terms: content.terms,
+      licenses: content.licenses.map((license) => ({
+        permits: license.permits,
+        prohibits: license.prohibits,
+        usage: license.usage,
+        payment: license.payment,
+      })),
+    })),
+    diagnostics: [...discovery.issues, ...(validation?.diagnostics ?? [])],
+  };
+}
+
+function buildRslSignal(
+  row: ScanResourceRow | undefined,
+  capabilities: RulesetCapabilities,
+  robotsRow: ScanResourceRow | undefined,
+  htmlRow: ScanResourceRow | undefined,
+  origin: string,
+): RslSignal {
+  if (!capabilities.rsl10) {
+    const legacy: RslSignal =
+      !row || row.snapshotText === null
+        ? EMPTY_RSL_SIGNAL
+        : { checked: true, ...parseRsl(row.snapshotText) };
+    return {
+      ...legacy,
+      rsl10: {
+        evaluated: false,
+        notEvaluatedReason: LEGACY_RULESET_REASON,
+        discovery: null,
+        candidates: [],
+        retrieved: false,
+        conformant: null,
+        namespace: null,
+        maxAgeDays: null,
+        contents: [],
+        diagnostics: [],
+      },
+    };
+  }
+  const rsl10 = buildRsl10(row, robotsRow, htmlRow, origin);
+  const checked = row !== undefined || rsl10.discovery?.method === "html_inline";
+  if (!checked) return { ...EMPTY_RSL_SIGNAL, rsl10 };
+  const evaluatedXml =
+    rsl10.discovery?.method === "html_inline"
+      ? (htmlSignalsFromEvidence(htmlRow)?.inlineRsl ?? "")
+      : row && rsl10.retrieved
+        ? row.snapshotText!
+        : null;
+  const legacyShape = evaluatedXml
+    ? rslValidationToDeclaration(
+        validateRsl(evaluatedXml, {
+          allowEmptyContentUrl: rsl10.discovery?.method === "html_inline",
+        }),
+      )
+    : {
+        discovered: false,
+        permits: [],
+        prohibits: [],
+        paymentTerms: [],
+        unsupportedElements: [],
+        issues: [],
+      };
+  return {
+    checked: true,
+    discovered: legacyShape.discovered,
+    permits: legacyShape.permits,
+    prohibits: legacyShape.prohibits,
+    paymentTerms: legacyShape.paymentTerms,
+    unsupportedElements: legacyShape.unsupportedElements,
+    issues: legacyShape.issues,
+    rsl10,
+  };
+}
+
+function buildRobotsContentSignals(
+  capabilities: RulesetCapabilities,
+  robotsRow: ScanResourceRow | undefined,
+): RobotsContentSignalsSignal {
+  if (!capabilities.robotsContentSignals) {
+    return {
+      evaluated: false,
+      notEvaluatedReason: LEGACY_RULESET_REASON,
+      declarationCount: 0,
+      groups: [],
+      issues: [],
+    };
+  }
+  const parsed = parsedRobotsSnapshot(robotsRow);
+  if (!parsed) {
+    return {
+      evaluated: false,
+      notEvaluatedReason:
+        "robots.txt was not retrieved for this scan, so Content-Signal lines could not be read.",
+      declarationCount: 0,
+      groups: [],
+      issues: [],
+    };
+  }
+  const result = evaluateRobotsContentSignals(parsed);
+  return {
+    evaluated: true,
+    notEvaluatedReason: null,
+    declarationCount: result.declarations.length,
+    groups: result.groups.map((group) => ({
+      userAgents: group.userAgents,
+      groupStartLine: group.groupStartLine,
+      isWildcard: group.isWildcard,
+      signals: group.signals,
+      evidenceLines: group.evidenceLines,
+      useExtension: group.useExtension,
+      unknownKeys: group.unknownKeys,
+    })),
+    issues: result.issues,
+  };
+}
+
+function buildContentSignalsSignal(
+  row: ScanResourceRow | undefined,
+  capabilities: RulesetCapabilities,
+  robotsRow: ScanResourceRow | undefined,
+): ContentSignalsSignal {
+  const robotsTxt = buildRobotsContentSignals(capabilities, robotsRow);
   if (!row || row.snapshotText === null) {
-    return { checked: false, present: false, recognised: {}, unknownFields: {}, raw: null };
+    return {
+      checked: false,
+      present: false,
+      recognised: {},
+      unknownFields: {},
+      raw: null,
+      robotsTxt,
+    };
   }
   if (row.snapshotText.length === 0) {
-    return { checked: true, present: false, recognised: {}, unknownFields: {}, raw: null };
+    return {
+      checked: true,
+      present: false,
+      recognised: {},
+      unknownFields: {},
+      raw: null,
+      robotsTxt,
+    };
   }
   const parsed = parseContentSignals(row.snapshotText);
-  return { checked: true, present: true, ...parsed };
+  return { checked: true, present: true, ...parsed, robotsTxt };
 }
 
 export type CrawlerMatrixSourceRow = {
@@ -283,6 +553,8 @@ export async function getScanReport(
         .limit(1)
     : [];
 
+  const capabilities = rulesetCapabilities(scan.rulesetVersionId);
+
   return {
     auditId: scan.id,
     domain: scan.canonicalOrigin,
@@ -326,9 +598,20 @@ export async function getScanReport(
     ],
     llmsTxt: buildLlmsTxtSignal(resourceByType("llms_txt")),
     llmsFullTxt: buildLlmsTxtSignal(resourceByType("llms_full_txt")),
-    rsl: buildRslSignal(resourceByType("rsl")),
-    contentSignals: buildContentSignalsSignal(resourceByType("content_signals")),
+    rsl: buildRslSignal(
+      resourceByType("rsl"),
+      capabilities,
+      resourceByType("robots_txt"),
+      resourceByType("html_meta"),
+      scan.canonicalOrigin,
+    ),
+    contentSignals: buildContentSignalsSignal(
+      resourceByType("content_signals"),
+      capabilities,
+      resourceByType("robots_txt"),
+    ),
     robotsMeta: buildRobotsMetaSignal(resourceByType("html_meta"), resourceByType("http_headers")),
+    robotsTxt: buildRobotsTxtSignal(resourceByType("robots_txt")),
   };
 }
 

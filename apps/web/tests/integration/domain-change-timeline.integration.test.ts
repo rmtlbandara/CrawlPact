@@ -80,6 +80,7 @@ async function createScan(
     status?: string;
     registryVersionId?: string;
     robotsTxtHash?: string | null;
+    rsl?: { url: string; hash: string };
     findings?: {
       code: string;
       severity: string;
@@ -119,6 +120,18 @@ async function createScan(
       fetchedAt: now,
     });
   }
+  if (options.rsl) {
+    await db.insert(schema.scanResources).values({
+      id: `${scanId}_rsl`,
+      scanId,
+      resourceType: "rsl",
+      requestedUrl: options.rsl.url,
+      resourceHash: options.rsl.hash,
+      truncated: false,
+      snapshotText: "<rsl/>",
+      fetchedAt: now,
+    });
+  }
   for (const [i, finding] of (options.findings ?? []).entries()) {
     await db.insert(schema.findings).values({
       id: `${scanId}_finding_${i}`,
@@ -145,6 +158,26 @@ async function createScan(
 }
 
 describe("change-attribution (real D1)", () => {
+  it("does not report a website change when only the RSL licence URL differs (ruleset 2026.10.1 discovery)", async () => {
+    const { domainId } = await createUserAndDomain();
+    const previous = await createScan(domainId, {
+      rsl: { url: "https://timeline-test.example/.well-known/rsl.xml", hash: "rsl_404_page" },
+    });
+    const current = await createScan(domainId, {
+      rsl: { url: "https://timeline-test.example/license.xml", hash: "rsl_licence" },
+    });
+    expect(await computeChangeOrigin(db, previous, current)).toEqual({ origin: "no_change" });
+  });
+
+  it("still reports a change to the same RSL licence URL", async () => {
+    const { domainId } = await createUserAndDomain();
+    const url = "https://timeline-test.example/license.xml";
+    const previous = await createScan(domainId, { rsl: { url, hash: "v1" } });
+    const current = await createScan(domainId, { rsl: { url, hash: "v2" } });
+    const result = await computeChangeOrigin(db, previous, current);
+    expect(result).toMatchObject({ origin: "website_policy", changedResourceTypes: ["rsl"] });
+  });
+
   it("classifies a website-only change (registry unchanged, robots.txt hash differs)", async () => {
     const { domainId } = await createUserAndDomain();
     const previous = await createScan(domainId, { robotsTxtHash: "hash_a" });

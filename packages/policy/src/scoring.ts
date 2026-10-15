@@ -1,6 +1,7 @@
 import { evaluateAlignment } from "./presets";
 import type { Conflict } from "./conflicts";
 import type { PolicyEvaluationInput } from "./types";
+import { rulesetCapabilities } from "./ruleset";
 
 export type ScoreCategory =
   | "resource_availability"
@@ -73,19 +74,53 @@ export function computePolicyHealthScore(
 
   const { crawlerEvaluations, signals } = input;
 
-  // Resource availability: robots.txt succeeded (required to reach this
-  // point); count llms.txt/sitemap/rsl/content-signals as bonus signals.
-  const optionalSignalsAttempted = 4;
-  const optionalSignalsPresent = [
-    signals.rsl?.discovered,
-    signals.sitemap?.looksLikeSitemap,
-    signals.contentSignals !== null,
-  ].filter(Boolean).length;
-  const resourceAvailability = 70 + (optionalSignalsPresent / optionalSignalsAttempted) * 30;
+  const capabilities = rulesetCapabilities(input.rulesetVersion);
 
-  // Syntax and deterministic evaluation: penalise robots.txt parser issues.
-  const syntaxPenalty = Math.min(100, signals.robots.issueCodes.length * 10);
-  const syntaxEvaluation = Math.max(0, 100 - syntaxPenalty);
+  let resourceAvailability: number;
+  let syntaxEvaluation: number;
+  if (capabilities.neutralOptionalSignals) {
+    // Ruleset 2026.10.1+: robots.txt is the one required resource (reaching
+    // this point means it was retrieved). Optional declarations — RSL,
+    // Content Signals, llms.txt, a sitemap — are publisher choices: their
+    // absence neither adds nor removes points, so the score never rewards
+    // publishing a directive the publisher does not need. Only a
+    // declaration that is present but broken costs points.
+    let penalty = 0;
+    if (signals.sitemap && !signals.sitemap.looksLikeSitemap) penalty += 20;
+    const rsl10 = signals.rsl10 ?? null;
+    const rslSelected = rsl10?.discovery.selected ?? null;
+    if (rsl10 && rslSelected && rslSelected.method !== "legacy_well_known") {
+      if (!rsl10.retrieved && rslSelected.method !== "html_inline") penalty += 20;
+      else if (rsl10.validation && !rsl10.validation.conformant) penalty += 20;
+    }
+    const contentSignalProblems = (signals.robotsContentSignals?.issues ?? []).filter(
+      (issue) => issue.severity !== "info",
+    ).length;
+    if (contentSignalProblems > 0) penalty += 15;
+    resourceAvailability = Math.max(0, 100 - penalty);
+
+    // Syntax: only warning/error robots.txt issues are problems. Info notes
+    // (a recognised extension field, an empty file, a duplicated token) are
+    // context, not defects.
+    const problemCount = signals.robots.issues
+      ? signals.robots.issues.filter((issue) => issue.severity !== "info").length
+      : signals.robots.issueCodes.length;
+    syntaxEvaluation = Math.max(0, 100 - Math.min(100, problemCount * 10));
+  } else {
+    // Ruleset 2026.07.2 (unchanged): robots.txt succeeded; count
+    // sitemap/rsl/content-signals as bonus signals.
+    const optionalSignalsAttempted = 4;
+    const optionalSignalsPresent = [
+      signals.rsl?.discovered,
+      signals.sitemap?.looksLikeSitemap,
+      signals.contentSignals !== null,
+    ].filter(Boolean).length;
+    resourceAvailability = 70 + (optionalSignalsPresent / optionalSignalsAttempted) * 30;
+
+    // Syntax and deterministic evaluation: penalise robots.txt parser issues.
+    const syntaxPenalty = Math.min(100, signals.robots.issueCodes.length * 10);
+    syntaxEvaluation = Math.max(0, 100 - syntaxPenalty);
+  }
 
   // Business-objective alignment: proportion aligned among applicable crawlers.
   const applicable = crawlerEvaluations

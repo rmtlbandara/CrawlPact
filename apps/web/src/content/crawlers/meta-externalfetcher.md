@@ -7,6 +7,11 @@ lifecycleStatus: "active"
 officialSourceUrl: "https://developers.facebook.com/docs/sharing/webmasters/web-crawlers/"
 lastVerified: "2026-07-24"
 summary: "Fetches individual links at a user's request to support agentic AI capabilities in Meta products."
+detailsVerified: "2026-10-15"
+metaDescription: "Meta-ExternalFetcher fetches individual links at a user's request for Meta AI. Meta says it may bypass robots.txt because the fetch is user-requested."
+faqs:
+  - question: "Does Meta-ExternalFetcher follow robots.txt?"
+    answer: "Meta says this crawler may bypass robots.txt rules, because it performs fetches a user requested. A Disallow rule for it is a published preference, not a reliable block."
 ---
 
 Meta documents `Meta-ExternalFetcher` as a crawler that "fetches individual links at a user's

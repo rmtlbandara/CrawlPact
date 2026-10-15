@@ -8,6 +8,11 @@ officialSourceUrl: "https://developer.amazon.com/amazonbot"
 lastVerified: "2026-09-08"
 metaDescription: "Amzn-User fetches pages for Amazon users and apps, such as Alexa answers. Not used for model training; Amazon says it may not follow all robots.txt rules."
 summary: "Fetches a page on behalf of an end user or Amazon application, such as responding to an Alexa query that needs up-to-date information; not used for generative AI model training; Amazon's own documentation states it may not follow all robots.txt directives."
+detailsVerified: "2026-10-15"
+userAgentExample: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amzn-User/0.1) Chrome/W.X.Y.Z Safari/537.36"
+verification:
+  summary: "Amazon publishes Amzn-User's IP addresses at https://developer.amazon.com/amazonbot/live-ip-addresses/."
+  sourceUrl: "https://developer.amazon.com/amazonbot"
 ---
 
 `Amzn-User` fetches individual pages in direct response to a user action or an Amazon

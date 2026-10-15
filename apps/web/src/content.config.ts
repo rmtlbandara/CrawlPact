@@ -43,6 +43,20 @@ const crawlers = defineCollection({
      * itself is registry content and is never shortened outside the registry process.
      */
     metaDescription: z.string().min(25).max(160).optional(),
+    /**
+     * Operator-documented details added 2026-10-15 (CP-07). Every value must be quoted or
+     * paraphrased from the operator's own documentation, cited in `verification.sourceUrl` or the
+     * entry's `officialSourceUrl`, and re-read on `detailsVerified`. Never invent a user-agent
+     * string or a verification method: leave a field out when the operator does not document it.
+     */
+    detailsVerified: z.string().optional(),
+    /** True for a robots.txt control token that has no HTTP user agent of its own
+     * (Google-Extended, Applebot-Extended). */
+    robotsTokenOnly: z.boolean().optional(),
+    /** A full user-agent string exactly as the operator documents it. */
+    userAgentExample: z.string().optional(),
+    verification: z.object({ summary: z.string(), sourceUrl: z.string().url() }).optional(),
+    faqs: z.array(z.object({ question: z.string(), answer: z.string() })).optional(),
   }),
 });
 

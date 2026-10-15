@@ -1,25 +1,59 @@
+import { findExtensionDirectives, isWildcardGroup } from "@crawlpact/robots";
+import type { ParsedRobots } from "@crawlpact/robots";
+
 /**
- * Content Signals parsing (SRS §19.3). Content Signals is an emerging,
- * evolving convention for expressing machine-readable permissions (e.g. a
- * `Content-Signal` robots.txt directive or HTTP response header with
- * comma-separated `key=value` pairs such as `search=yes, ai-train=no`).
+ * Content Signals parsing (SRS §19.3).
  *
- * BEST-EFFORT NOTICE: because this is an emerging, still-evolving spec, this
- * parser recognises a small set of currently-documented keys and preserves
- * everything else verbatim rather than discarding it — re-verify the known
- * key list against the current specification before treating this as
- * authoritative (see docs/registry/SOURCE_VERIFICATION_POLICY.md).
+ * Content Signals is Cloudflare's robots.txt extension (Content Signals
+ * Policy, 24 Sep 2025; https://blog.cloudflare.com/content-signals-policy/,
+ * https://developers.cloudflare.com/bots/additional-configurations/managed-robots-txt/,
+ * both re-read 2026-10-15). The documented form is a `Content-Signal`
+ * line inside a robots.txt User-agent group, e.g.
+ * `Content-Signal: search=yes, ai-train=no`, with three signals:
+ *
+ * - `search`   — building a search index and providing search results
+ *                (not AI-generated search summaries)
+ * - `ai-input` — inputting content into AI models (RAG, grounding,
+ *                generative AI search answers)
+ * - `ai-train` — training or fine-tuning AI models
+ *
+ * Each takes `yes` or `no`. An omitted signal means the operator "neither
+ * grants nor restricts permission via content signal" for that use — it is
+ * never reported as a block or as consent. Cloudflare's AI Audit API models
+ * signals per user-agent group, so they are evaluated per group here.
+ *
+ * Cloudflare is also *testing* an optional `use` extension
+ * (`immediate` | `reference` | `full`). It is recognised and reported as a
+ * testing-stage extension, never folded into the three core signals.
+ *
+ * Cloudflare documents no HTTP response-header form. CrawlPact has read a
+ * homepage `Content-Signal` response header since launch; that reading is
+ * preserved (`parseContentSignals`) but is labelled as an undocumented
+ * transport wherever it is shown.
+ *
+ * Content Signals express preferences. They are not technical enforcement,
+ * and not every bot reads them.
  */
+
+export const CONTENT_SIGNAL_KEYS = ["search", "ai-input", "ai-train"] as const;
+export type ContentSignalKey = (typeof CONTENT_SIGNAL_KEYS)[number];
+
+/** Legacy shape: `unknown` covers any value other than yes/no. */
 export type ContentSignalValue = "yes" | "no" | "unknown";
 
 export type ContentSignalsResult = {
-  recognised: Partial<Record<"search" | "ai-train" | "ai-input", ContentSignalValue>>;
+  recognised: Partial<Record<ContentSignalKey, ContentSignalValue>>;
   unknownFields: Record<string, string>;
   raw: string;
 };
 
-const KNOWN_KEYS = new Set(["search", "ai-train", "ai-input"]);
+const KNOWN_KEYS = new Set<string>(CONTENT_SIGNAL_KEYS);
 
+/**
+ * Parses one comma-separated `key=value` list (the shape of both a robots.txt
+ * `Content-Signal` value and the legacy response header). Kept unchanged for
+ * scans evaluated under ruleset 2026.07.2 and for the header transport.
+ */
 export function parseContentSignals(rawValue: string): ContentSignalsResult {
   const recognised: ContentSignalsResult["recognised"] = {};
   const unknownFields: Record<string, string> = {};
@@ -38,11 +72,267 @@ export function parseContentSignals(rawValue: string): ContentSignalsResult {
     if (KNOWN_KEYS.has(key)) {
       const normalizedValue: ContentSignalValue =
         value === "yes" || value === "no" ? value : "unknown";
-      recognised[key as "search" | "ai-train" | "ai-input"] = normalizedValue;
+      recognised[key as ContentSignalKey] = normalizedValue;
     } else {
       unknownFields[rawKey] = rawVal ?? "";
     }
   }
 
   return { recognised, unknownFields, raw: rawValue };
+}
+
+// ---------------------------------------------------------------------------
+// robots.txt Content-Signal evaluation (ruleset 2026.10.1+)
+// ---------------------------------------------------------------------------
+
+export type ContentSignalIssueCode =
+  | "MALFORMED_PAIR"
+  | "INVALID_VALUE"
+  | "NON_CANONICAL_CASE"
+  | "UNKNOWN_KEY"
+  | "DUPLICATE_KEY"
+  | "CONFLICTING_VALUES"
+  | "EMPTY_DIRECTIVE"
+  | "OUTSIDE_GROUP"
+  | "TESTING_EXTENSION";
+
+export type ContentSignalIssue = {
+  code: ContentSignalIssueCode;
+  severity: "info" | "warning" | "error";
+  lineNumber: number | null;
+  message: string;
+};
+
+/** `conflicting` = the same group declares both yes and no for one signal. */
+export type ResolvedSignalValue = "yes" | "no" | "conflicting";
+
+export type ContentUseExtension = {
+  value: string;
+  recognised: boolean;
+  lineNumber: number;
+};
+
+export type ContentSignalDeclaration = {
+  lineNumber: number;
+  raw: string;
+  value: string;
+  scope: "group" | "global";
+  userAgents: string[];
+};
+
+export type ContentSignalGroupResult = {
+  userAgents: string[];
+  groupStartLine: number;
+  isWildcard: boolean;
+  signals: Partial<Record<ContentSignalKey, ResolvedSignalValue>>;
+  /** Signal → line numbers that declared it, for evidence. */
+  evidenceLines: Partial<Record<ContentSignalKey, number[]>>;
+  useExtension: ContentUseExtension | null;
+  unknownKeys: Record<string, string>;
+};
+
+export type RobotsContentSignals = {
+  declarations: ContentSignalDeclaration[];
+  groups: ContentSignalGroupResult[];
+  /** The `User-agent: *` group's resolved signals — what a crawler with no
+   * more specific group would read — or null when no wildcard group
+   * declares any Content-Signal. */
+  wildcard: ContentSignalGroupResult | null;
+  issues: ContentSignalIssue[];
+};
+
+const USE_EXTENSION_VALUES = new Set(["immediate", "reference", "full"]);
+
+type PairResult = {
+  signals: Array<{ key: ContentSignalKey; value: "yes" | "no" }>;
+  use: string | null;
+  unknown: Record<string, string>;
+  issues: ContentSignalIssue[];
+};
+
+function parseDirectiveValue(value: string, lineNumber: number): PairResult {
+  const result: PairResult = { signals: [], use: null, unknown: {}, issues: [] };
+  const seenKeys = new Set<string>();
+  const pairs = value
+    .split(",")
+    .map((pair) => pair.trim())
+    .filter((pair) => pair.length > 0);
+
+  if (pairs.length === 0) {
+    result.issues.push({
+      code: "EMPTY_DIRECTIVE",
+      severity: "warning",
+      lineNumber,
+      message: `Line ${lineNumber} has a Content-Signal directive with no signals.`,
+    });
+    return result;
+  }
+
+  for (const pair of pairs) {
+    const eq = pair.indexOf("=");
+    if (eq <= 0 || eq === pair.length - 1) {
+      result.issues.push({
+        code: "MALFORMED_PAIR",
+        severity: "warning",
+        lineNumber,
+        message: `Line ${lineNumber}: "${pair}" is not a key=value pair, so it is ignored.`,
+      });
+      continue;
+    }
+    const rawKey = pair.slice(0, eq).trim();
+    const rawVal = pair.slice(eq + 1).trim();
+    const key = rawKey.toLowerCase();
+    const val = rawVal.toLowerCase();
+
+    if (seenKeys.has(key)) {
+      result.issues.push({
+        code: "DUPLICATE_KEY",
+        severity: "warning",
+        lineNumber,
+        message: `Line ${lineNumber} declares "${key}" more than once.`,
+      });
+    }
+    seenKeys.add(key);
+
+    if (KNOWN_KEYS.has(key)) {
+      if (val !== "yes" && val !== "no") {
+        result.issues.push({
+          code: "INVALID_VALUE",
+          severity: "warning",
+          lineNumber,
+          message: `Line ${lineNumber}: "${rawKey}=${rawVal}" — Content Signals accepts only "yes" or "no", so this signal is treated as unspecified.`,
+        });
+        continue;
+      }
+      if (rawKey !== key || rawVal !== val) {
+        result.issues.push({
+          code: "NON_CANONICAL_CASE",
+          severity: "info",
+          lineNumber,
+          message: `Line ${lineNumber}: "${rawKey}=${rawVal}" is read case-insensitively; the documented form is lowercase ("${key}=${val}").`,
+        });
+      }
+      result.signals.push({ key: key as ContentSignalKey, value: val });
+      continue;
+    }
+
+    if (key === "use") {
+      result.use = val;
+      result.issues.push({
+        code: "TESTING_EXTENSION",
+        severity: "info",
+        lineNumber,
+        message: USE_EXTENSION_VALUES.has(val)
+          ? `Line ${lineNumber}: "use=${val}" is Cloudflare's content-use extension, which Cloudflare describes as being tested. It is reported, not evaluated.`
+          : `Line ${lineNumber}: "use=${rawVal}" is not one of the values Cloudflare documents for its testing-stage content-use extension (immediate, reference, full).`,
+      });
+      continue;
+    }
+
+    result.unknown[rawKey] = rawVal;
+    result.issues.push({
+      code: "UNKNOWN_KEY",
+      severity: "info",
+      lineNumber,
+      message: `Line ${lineNumber}: "${rawKey}" is not a documented Content Signals key; it is preserved but not interpreted.`,
+    });
+  }
+  return result;
+}
+
+/**
+ * Reads every `Content-Signal` line from an already-parsed robots.txt and
+ * resolves the declared signals per User-agent group. Pure: no fetching.
+ */
+export function evaluateRobotsContentSignals(parsed: ParsedRobots): RobotsContentSignals {
+  const directives = findExtensionDirectives(parsed, "content-signal");
+  const issues: ContentSignalIssue[] = [];
+  const declarations: ContentSignalDeclaration[] = [];
+  const byGroup = new Map<number, ContentSignalGroupResult>();
+  const seenPerGroup = new Map<number, Map<ContentSignalKey, Set<string>>>();
+
+  for (const directive of directives) {
+    declarations.push({
+      lineNumber: directive.lineNumber,
+      raw: directive.raw,
+      value: directive.value,
+      scope: directive.scope.kind,
+      userAgents: directive.scope.kind === "group" ? directive.scope.userAgents : [],
+    });
+
+    const parsedValue = parseDirectiveValue(directive.value, directive.lineNumber);
+    issues.push(...parsedValue.issues);
+
+    if (directive.scope.kind === "global") {
+      issues.push({
+        code: "OUTSIDE_GROUP",
+        severity: "warning",
+        lineNumber: directive.lineNumber,
+        message: `Line ${directive.lineNumber} declares Content-Signal before any User-agent line. Content Signals are documented inside a User-agent group, so this line is not applied to any crawler.`,
+      });
+      continue;
+    }
+
+    const { groupIndex, userAgents, groupStartLine } = directive.scope;
+    let group = byGroup.get(groupIndex);
+    if (!group) {
+      group = {
+        userAgents,
+        groupStartLine,
+        isWildcard: isWildcardGroup(userAgents),
+        signals: {},
+        evidenceLines: {},
+        useExtension: null,
+        unknownKeys: {},
+      };
+      byGroup.set(groupIndex, group);
+      seenPerGroup.set(groupIndex, new Map());
+    }
+    const seen = seenPerGroup.get(groupIndex)!;
+
+    for (const { key, value } of parsedValue.signals) {
+      const values = seen.get(key) ?? new Set<string>();
+      values.add(value);
+      seen.set(key, values);
+      group.signals[key] = values.size > 1 ? "conflicting" : value;
+      group.evidenceLines[key] = [...(group.evidenceLines[key] ?? []), directive.lineNumber];
+    }
+    if (parsedValue.use !== null) {
+      group.useExtension = {
+        value: parsedValue.use,
+        recognised: USE_EXTENSION_VALUES.has(parsedValue.use),
+        lineNumber: directive.lineNumber,
+      };
+    }
+    Object.assign(group.unknownKeys, parsedValue.unknown);
+  }
+
+  for (const group of byGroup.values()) {
+    for (const key of CONTENT_SIGNAL_KEYS) {
+      if (group.signals[key] === "conflicting") {
+        issues.push({
+          code: "CONFLICTING_VALUES",
+          severity: "warning",
+          lineNumber: group.evidenceLines[key]?.[0] ?? null,
+          message: `The group for ${group.userAgents.join(", ")} declares both "${key}=yes" and "${key}=no" (lines ${(group.evidenceLines[key] ?? []).join(", ")}). The preference for ${key} is ambiguous.`,
+        });
+      }
+    }
+  }
+
+  const groups = [...byGroup.entries()].sort(([a], [b]) => a - b).map(([, group]) => group);
+  return {
+    declarations,
+    groups,
+    wildcard: groups.find((group) => group.isWildcard) ?? null,
+    issues,
+  };
+}
+
+/** Human-readable meaning of each signal value, shared by the report and tool pages. */
+export function describeSignalValue(value: ResolvedSignalValue | undefined): string {
+  if (value === "yes") return "Declared yes (use permitted by this signal)";
+  if (value === "no") return "Declared no (use not permitted by this signal)";
+  if (value === "conflicting") return "Ambiguous — both yes and no declared";
+  return "Unspecified — neither granted nor restricted by Content Signals";
 }

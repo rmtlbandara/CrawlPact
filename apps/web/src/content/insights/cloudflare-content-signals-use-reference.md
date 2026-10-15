@@ -4,6 +4,7 @@ seoTitle: "Cloudflare Content Signals use=reference Explained"
 description: "Cloudflare's Content Signals use field caps reuse at immediate, reference or full, separate from search, ai-input and ai-train. What it means, and its limits."
 category: "publisher-policy"
 publishedDate: "2026-10-02"
+updatedDate: "2026-10-15"
 sourceVerifiedDate: "2026-10-02"
 image:
   alt: "Diagram: Content Signals has two separate dimensions. Purpose (search, ai-input, ai-train) runs across; the use ceiling (immediate, reference, full) runs up. use=reference is highlighted as retain, index and cite. Purpose and use are separate policy dimensions."
@@ -164,12 +165,13 @@ after any migration rather than assuming the `Content-signal` line is still ther
 
 ## What CrawlPact checks today
 
-CrawlPact's [Content Signals checker](/tools/content-signals-checker/) reads a `Content-Signal`
-**HTTP response header** on a site's homepage and recognises `search`, `ai-input` and `ai-train`.
-Any other field in that header — including `use` — is preserved and shown as an unrecognised field,
-not interpreted. It does **not** currently read `Content-signal` lines inside `robots.txt`, which
-is where Cloudflare and contentsignals.org document them; for that form, read your live
-`robots.txt` directly. CrawlPact does not turn a trust-based signal into enforcement, decide its
+Since 15 October 2026 (ruleset 2026.10.1), CrawlPact's
+[Content Signals checker](/tools/content-signals-checker/) reads `Content-Signal` lines inside
+`robots.txt` — where Cloudflare and contentsignals.org document them — and reports `search`,
+`ai-input` and `ai-train` for each User-agent group, with line numbers. It reports `use` as
+Cloudflare's testing-stage extension without interpreting it, and still shows a homepage
+`Content-Signal` response header if a site sends one. Before that date the checker read only the
+response header. CrawlPact does not turn a trust-based signal into enforcement, decide its
 legal effect, or confirm which crawlers honour it.
 
 ## The takeaway

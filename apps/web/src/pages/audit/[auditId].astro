@@ -28,6 +28,10 @@ const { report, diffLines, proposedRobotsText } = auditId
   ? await loadReportViewData(db, auditId)
   : { report: null, diffLines: null, proposedRobotsText: null };
 
+// CP-15 (2026-10-15): an unknown audit id is a real 404, not a 200 page that says "not available".
+// The friendly message below is unchanged; noindex stays on either way.
+if (!report) Astro.response.status = 404;
+
 // Crawlable since 2026-09-29 (still noindex) — never count a search-engine fetch as a view.
 if (report && !isCrawlerUserAgent(Astro.request.headers.get("user-agent"))) {
   await trackEvent(db, "result_viewed");

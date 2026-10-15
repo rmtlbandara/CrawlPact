@@ -1,12 +1,30 @@
 {
   "$comment": "Search intents already owned by an existing CrawlPact page (2026-10-03). A /compare/ page may never claim one as its primary or secondary intent; it may list it under excludedIntents, pointing at the owner. Read by lib/compare.ts and scripts/content-validate.mjs. Rationale per intent: docs/seo/COMPARE_SEARCH_INTENT_AND_SOURCE_REGISTER.md.",
   "protectedIntents": [
-    { "intent": "robots.txt validator", "owner": "/tools/robots-txt-ai-validator/" },
-    { "intent": "AI crawler checker", "owner": "/tools/ai-crawler-checker/" },
-    { "intent": "llms.txt validator", "owner": "/tools/llms-txt-validator/" },
-    { "intent": "RSL validator", "owner": "/tools/rsl-validator/" },
-    { "intent": "Content Signals checker", "owner": "/tools/content-signals-checker/" },
-    { "intent": "robots.txt syntax", "owner": "/guides/robots-txt-syntax-basics/" },
+    {
+      "intent": "robots.txt validator",
+      "owner": "/tools/robots-txt-ai-validator/"
+    },
+    {
+      "intent": "AI crawler checker",
+      "owner": "/tools/ai-crawler-checker/"
+    },
+    {
+      "intent": "llms.txt validator",
+      "owner": "/tools/llms-txt-validator/"
+    },
+    {
+      "intent": "RSL validator",
+      "owner": "/tools/rsl-validator/"
+    },
+    {
+      "intent": "Content Signals checker",
+      "owner": "/tools/content-signals-checker/"
+    },
+    {
+      "intent": "robots.txt syntax",
+      "owner": "/guides/robots-txt-syntax-basics/"
+    },
     {
       "intent": "how to block AI bots",
       "owner": "/guides/how-to-block-only-ai-training-crawlers/"
@@ -23,15 +41,45 @@
       "intent": "RSL vs Content Signals vs robots.txt",
       "owner": "/guides/rsl-vs-content-signals-vs-robots-txt/"
     },
-    { "intent": "Cloudflare AI crawler policy setup", "owner": "/platforms/cloudflare/" },
-    { "intent": "Vercel AI crawler policy setup", "owner": "/platforms/vercel/" },
-    { "intent": "AI visibility", "owner": "/insights/google-vs-bing-ai-search-visibility/" },
+    {
+      "intent": "Cloudflare AI crawler policy setup",
+      "owner": "/platforms/cloudflare/"
+    },
+    {
+      "intent": "Vercel AI crawler policy setup",
+      "owner": "/platforms/vercel/"
+    },
+    {
+      "intent": "AI visibility",
+      "owner": "/insights/google-vs-bing-ai-search-visibility/"
+    },
     {
       "intent": "Google vs Bing AI search visibility",
       "owner": "/insights/google-vs-bing-ai-search-visibility/"
     },
-    { "intent": "Web Bot Auth", "owner": "/insights/web-bot-auth-ai-agent-verification/" },
-    { "intent": "what CrawlPact cannot prove", "owner": "/limitations/" },
-    { "intent": "CrawlPact audit methodology", "owner": "/methodology/" }
+    {
+      "intent": "Web Bot Auth",
+      "owner": "/insights/web-bot-auth-ai-agent-verification/"
+    },
+    {
+      "intent": "what CrawlPact cannot prove",
+      "owner": "/limitations/"
+    },
+    {
+      "intent": "CrawlPact audit methodology",
+      "owner": "/methodology/"
+    },
+    {
+      "intent": "AI crawler policy monitoring",
+      "owner": "/monitoring/"
+    },
+    {
+      "intent": "robots.txt change monitoring",
+      "owner": "/monitoring/"
+    },
+    {
+      "intent": "AI crawler policy by team",
+      "owner": "/for/"
+    }
   ]
 }

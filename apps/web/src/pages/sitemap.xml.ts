@@ -32,9 +32,10 @@ export const prerender = false;
  *
  * Research: each *published or corrected* publication (never a withdrawn,
  * draft or in-review one — the same set the article page serves as
- * indexable) is listed at its own canonical `/research/<slug>/`. `/research/`
- * itself stays unlisted: it is a one-item index, and listing thin index
- * pages is exactly what the policy above rules out. Until a publication is
+ * indexable) is listed at its own canonical `/research/<slug>/`. The
+ * `/research/` hub is listed exactly when it is indexable — it renders
+ * noindex until a publication exists (CP-14, 2026-10-15: it had been left
+ * out while indexable and linked from every page). Until a publication is
  * published nothing under /research is listed. This was prerendered (and
  * therefore blind to D1) through Phase 16; the first publication went live
  * on 2026-09-20 and the omission was caught by post-deploy verification.
@@ -118,6 +119,20 @@ export const GET: APIRoute = async ({ site }) => {
       path: `/compare/${comparison.id}/`,
       lastmod: comparison.data.updatedDate ?? comparison.data.publishedDate,
     })),
+    ...(research.length > 0
+      ? [
+          {
+            path: "/research/",
+            lastmod: research
+              .map((publication) =>
+                (publication.correctedAt ?? publication.publishedAt)?.slice(0, 10),
+              )
+              .filter((date): date is string => Boolean(date))
+              .sort()
+              .at(-1),
+          },
+        ]
+      : []),
     ...research.map((publication) => ({
       path: `/research/${publication.slug}/`,
       lastmod: (publication.correctedAt ?? publication.publishedAt)?.slice(0, 10),

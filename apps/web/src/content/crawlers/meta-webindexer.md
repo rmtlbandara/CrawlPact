@@ -7,6 +7,13 @@ lifecycleStatus: "active"
 officialSourceUrl: "https://developers.facebook.com/docs/sharing/webmasters/web-crawlers/"
 lastVerified: "2026-07-24"
 summary: "Navigates the web to improve Meta AI search result quality."
+detailsVerified: "2026-10-15"
+metaDescription: "Meta-WebIndexer crawls to improve Meta AI search results; Meta says allowing it helps Meta AI cite and link to your content. It is not Meta's training crawler."
+faqs:
+  - question: "What is Meta-WebIndexer?"
+    answer: "Meta says it navigates the web to improve Meta AI search result quality, and that allowing it helps Meta cite and link to your content in Meta AI's responses."
+  - question: "Is Meta-WebIndexer used for AI training?"
+    answer: "Meta describes training as a use of Meta-ExternalAgent, a separate crawler with its own robots.txt token."
 ---
 
 Meta documents `Meta-WebIndexer` as a crawler that "navigates the web to improve Meta AI search

@@ -239,11 +239,23 @@ VALUES (
   NULL, '2026-07-28T00:00:00.000Z', 1
 );
 
+-- rules_2026_07_2 is inserted inactive and rules_2026_10_1 active. Both are
+-- INSERT OR IGNORE, so on an existing database (Preview, Production) this
+-- never changes which ruleset is active: there, migration 0045 published
+-- 2026.10.1 exactly once, and an admin rollback must survive later seed
+-- re-runs. On a fresh database this yields the current ruleset active.
 INSERT OR IGNORE INTO ruleset_versions (id, version_label, description, published_by_user_id, published_at, is_active)
 VALUES (
   'rules_2026_07_2', '2026.07.2',
   'Conflict detection, findings, and Policy Health Score logic (packages/policy).',
-  NULL, '2026-07-28T00:00:00.000Z', 1
+  NULL, '2026-07-28T00:00:00.000Z', 0
+);
+
+INSERT OR IGNORE INTO ruleset_versions (id, version_label, description, published_by_user_id, published_at, is_active)
+VALUES (
+  'rules_2026_10_1', '2026.10.1',
+  'Reads Content-Signal lines from robots.txt per User-agent group. Validates RSL against RSL 1.0 with robots.txt License, HTTP Link and HTML discovery. Optional declarations no longer add score when present, and only broken declarations cost points.',
+  NULL, '2026-10-15T00:00:00.000Z', 1
 );
 
 -- RISK-018 fix (Phase 0-18 final release, 2026-08-14): membership of an

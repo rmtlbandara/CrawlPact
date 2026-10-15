@@ -7,6 +7,7 @@ import type { PolicySummaryLabel } from "../lib/policy-summary";
 import { STATUS_LABEL, STATUS_TONE } from "../lib/scan-status-labels";
 import { AuditConversionCta } from "./AuditConversionCta";
 import { BrandMark } from "./BrandMark";
+import { ContentSignalsPanel, RobotsTxtPanel, RslPanel } from "./report/DeclarationSignals";
 import { CRAWLER_PURPOSE_LABELS, type CrawlerPurpose } from "@crawlpact/registry";
 import { RESULT_LABEL, RESULT_TONE, SEVERITY_TONE } from "../lib/report-labels";
 
@@ -104,12 +105,28 @@ export type ReportFocus = "crawlers" | "robots" | "llms" | "rsl" | "content-sign
 
 const SECTION_ORDER: Record<ReportFocus, string[]> = {
   crawlers: ["crawlers", "findings", "recommendation", "llms", "rsl", "content-signals"],
-  robots: ["findings", "recommendation", "crawlers", "llms", "rsl", "content-signals"],
+  robots: [
+    "robots-txt",
+    "findings",
+    "recommendation",
+    "crawlers",
+    "llms",
+    "rsl",
+    "content-signals",
+  ],
   llms: ["llms", "crawlers", "findings", "recommendation", "rsl", "content-signals"],
   rsl: ["rsl", "crawlers", "findings", "recommendation", "llms", "content-signals"],
   "content-signals": ["content-signals", "crawlers", "findings", "recommendation", "llms", "rsl"],
 };
-const DEFAULT_ORDER = ["crawlers", "findings", "recommendation", "llms", "rsl", "content-signals"];
+const DEFAULT_ORDER = [
+  "crawlers",
+  "findings",
+  "recommendation",
+  "robots-txt",
+  "llms",
+  "rsl",
+  "content-signals",
+];
 
 function LlmsTxtBlock({
   label,
@@ -136,6 +153,20 @@ function LlmsTxtBlock({
           <li>Size: {signal.sizeBytes.toLocaleString()} bytes</li>
           <li>Top-level Markdown heading: {signal.hasH1Heading ? "Present" : "Missing"}</li>
           <li>Linked resources found: {signal.linkedResources.length}</li>
+          {signal.linkedResources.length > 0 && (
+            <li>
+              <ul className="mt-1 list-disc pl-5 text-supporting text-neutral-600">
+                {signal.linkedResources.slice(0, 20).map((link) => (
+                  <li key={link} className="break-all font-mono">
+                    {link}
+                  </li>
+                ))}
+                {signal.linkedResources.length > 20 && (
+                  <li>…and {signal.linkedResources.length - 20} more</li>
+                )}
+              </ul>
+            </li>
+          )}
         </ul>
       )}
       {signal.issues.length > 0 && (
@@ -319,6 +350,15 @@ export function AuditReportView({
       </section>
     ),
 
+    "robots-txt": report.robotsTxt ? (
+      <section key="robots-txt" id="robots-txt" className="scroll-mt-24">
+        <h2 className="text-h3 text-neutral-950">robots.txt syntax</h2>
+        <div className="mt-4 rounded-card border border-neutral-200 bg-white p-5">
+          <RobotsTxtPanel signal={report.robotsTxt} />
+        </div>
+      </section>
+    ) : null,
+
     llms: (
       <section key="llms" id="signals" className="scroll-mt-24">
         <h2 className="text-h3 text-neutral-950">llms.txt</h2>
@@ -333,48 +373,9 @@ export function AuditReportView({
       <section key="rsl">
         <h2 className="text-h3 text-neutral-950">RSL (Really Simple Licensing)</h2>
         <div className="mt-4 rounded-card border border-neutral-200 bg-white p-5">
-          {!report.rsl.checked ? (
-            <p className="text-body text-neutral-600">Could not be checked for this scan.</p>
-          ) : !report.rsl.discovered ? (
-            <p className="text-body text-neutral-600">
-              No RSL declaration was found at <code>/.well-known/rsl.xml</code>. This is
-              informational — RSL is optional and emerging.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-3 text-body text-neutral-700">
-              <p>
-                Permits:{" "}
-                {report.rsl.permits.length > 0 ? report.rsl.permits.join(", ") : "none declared"}
-              </p>
-              <p>
-                Prohibits:{" "}
-                {report.rsl.prohibits.length > 0
-                  ? report.rsl.prohibits.join(", ")
-                  : "none declared"}
-              </p>
-              <p>
-                Payment terms:{" "}
-                {report.rsl.paymentTerms.length > 0
-                  ? report.rsl.paymentTerms.join(", ")
-                  : "none declared"}
-              </p>
-              {report.rsl.unsupportedElements.length > 0 && (
-                <p className="text-supporting text-neutral-500">
-                  Additional, unrecognised elements were present:{" "}
-                  {report.rsl.unsupportedElements.join(", ")}
-                </p>
-              )}
-            </div>
-          )}
-          {report.rsl.issues.length > 0 && (
-            <ul className="mt-2 list-disc pl-5 text-supporting text-neutral-600">
-              {report.rsl.issues.map((issue) => (
-                <li key={issue}>{issue}</li>
-              ))}
-            </ul>
-          )}
+          <RslPanel signal={report.rsl} />
           <p className="mt-3 text-supporting text-neutral-500">
-            RSL is a machine-readable declaration, not technical enforcement — see{" "}
+            RSL is a machine-readable licensing declaration, not technical enforcement — see{" "}
             <a href="/limitations/" className="text-brand-700 underline underline-offset-2">
               limitations
             </a>
@@ -388,32 +389,7 @@ export function AuditReportView({
       <section key="content-signals">
         <h2 className="text-h3 text-neutral-950">Content Signals</h2>
         <div className="mt-4 flex flex-col gap-5 rounded-card border border-neutral-200 bg-white p-5">
-          <div>
-            {!report.contentSignals.checked ? (
-              <p className="text-body text-neutral-600">Could not be checked for this scan.</p>
-            ) : !report.contentSignals.present ? (
-              <p className="text-body text-neutral-600">
-                No <code>Content-Signal</code> response header was present on the homepage. This is
-                informational — Content Signals is an emerging, optional convention.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-1 text-body text-neutral-700">
-                {Object.entries(report.contentSignals.recognised).map(([key, value]) => (
-                  <li key={key}>
-                    <span className="font-mono">{key}</span>: {value}
-                  </li>
-                ))}
-                {Object.keys(report.contentSignals.unknownFields).length > 0 && (
-                  <li className="text-supporting text-neutral-500">
-                    Unrecognised fields:{" "}
-                    {Object.entries(report.contentSignals.unknownFields)
-                      .map(([k, v]) => `${k}=${v}`)
-                      .join(", ")}
-                  </li>
-                )}
-              </ul>
-            )}
-          </div>
+          <ContentSignalsPanel signal={report.contentSignals} />
           <div>
             <h3 className="text-card-heading text-neutral-950">Related directives</h3>
             <ul className="mt-2 flex flex-col gap-1 text-body text-neutral-700">
