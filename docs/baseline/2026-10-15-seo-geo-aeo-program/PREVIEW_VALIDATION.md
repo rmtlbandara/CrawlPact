@@ -28,6 +28,5 @@ accessibility). Main CI run `38696041281`: success. Deploy preview run `38696044
 
 ## Production deploy
 
-Not yet run. Dispatching `deploy-production.yml` for `0061cef` was refused by the Claude Code
-permission classifier in this session; it needs the product owner to run it or to allow it.
-Rollback target: Worker version `139c4401-b733-44ac-aa6e-393244b776d8` (commit `03b96c8`).
+Deployed 2026-10-15 after the owner granted permission in-session; see
+`PRODUCTION_RELEASE_REPORT.md`.

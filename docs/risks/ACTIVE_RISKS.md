@@ -789,7 +789,7 @@ summary through the research correction process, or record that an immutable pub
 - **Resolution (2026-10-15)**: §11 corrected to "billed monthly or annually, as selected at
   checkout", matching the owner-approved pricing matrix; no other commitment changed. See
   `docs/trust/TRUST_AND_LEGAL_CONFIGURATION.md`. Move to the archive once live in production.
-- **Owner**: Product owner · **Status**: resolved (pending production deploy)
+- **Owner**: Product owner · **Status**: resolved — live in production 2026-10-15 (Worker 85bad027); move to the archive at the next risk review
 
 ### RISK-049 — Public GitHub repository versus the confidentiality policy
 
@@ -861,7 +861,7 @@ summary through the research correction process, or record that an immutable pub
   now counts only its own events. Regression test in
   `audit-abuse-prevention.integration.test.ts` (fails without the fix). The limit itself is
   unchanged.
-- **Owner**: Engineering · **Status**: resolved (pending production deploy)
+- **Owner**: Engineering · **Status**: resolved — live in production 2026-10-15 (Worker 35252c69), confirmed by a real audit
 
 ### RISK-055 — A 5xx robots.txt produced a "completed", scored audit (fixed 2026-10-15)
 
@@ -877,7 +877,7 @@ summary through the research correction process, or record that an immutable pub
 - **Known limitation**: the production Worker cannot audit crawlpact.com itself (same-zone
   fetch → 522). Fetching its own assets another way would add a fetch path outside the scanner
   chokepoint (ADR-0005), so self-audits are run with the scanner outside the Worker.
-- **Owner**: Engineering · **Status**: resolved (pending production deploy)
+- **Owner**: Engineering · **Status**: resolved — live in production 2026-10-15 (Worker bb01a0e0), confirmed by a real audit
 
 ---
 

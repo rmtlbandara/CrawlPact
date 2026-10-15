@@ -1,14 +1,14 @@
 ---
 Document owner: Engineering owner
 Status: current-authoritative
-Last verified: 2026-10-04 (audience-page redesign deployed — commit, Worker version and deployment re-verified live via `gh` and the Cloudflare deployments API; migration count from the deploy workflow's remote D1 step; earlier header facts: see git history)
-Repository commit: 876c06207c7f2a7e2f7f88a0152012695434c3a0 (main; PR #252, squash-merged — `/for/*` landing-page redesign plus the Phase 1 and `/compare/` release records; production Worker runs this exact commit)
-Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains since Phase 3) — Worker version 8237fb15-f245-4282-b5e2-f0c71fa2cb11, deployment e4663188-d915-429f-a38a-34f683c04af0 (2026-10-04T10:31:32Z via the guarded deploy-production.yml run 37194863877); rollback target 49a77845 (d6d724a)
-Database migration version: 0044_users_internal_test_classification.sql (44/44 applied to production; the 2026-10-04 release applied none — "No migrations to apply!"; last live D1 read 2026-10-02)
+Last verified: 2026-10-15 (SEO/GEO/AEO product-accuracy program deployed in three guarded releases and verified live — Worker version, deployment, D1 migration and ruleset read via the Cloudflare API and production D1; see docs/baseline/2026-10-15-seo-geo-aeo-program/PRODUCTION_RELEASE_REPORT.md)
+Repository commit: 27d4f9f9282127b811e95b59bc38a942bc490420 (main; PRs #256–#259 — ruleset 2026.10.1, Content Signals from robots.txt, RSL 1.0, /monitoring/, /for/, rebuilt tools, Terms §11, audit rate-limit scope, 5xx robots.txt handling; production Worker runs this exact commit)
+Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains) — Worker version bb01a0e0-bf28-4a0e-a63c-bf57f410d458, deployment f28a20a4-e06f-462a-ba3c-9a719bc0947d (2026-10-15T10:54:20Z via deploy-production.yml run 38722545902); rollback target 35252c69 (7b20096), pre-program 139c4401 (03b96c8)
+Database migration version: 0045_ruleset_2026_10_1.sql (45/45 applied to production at 2026-10-15T08:52:40Z); active ruleset rules_2026_10_1 (2026.10.1), rules_2026_07_2 retained inactive
 Crawler registry version: 2026.09.1 (active release, published 2026-09-20 via /admin/registry/releases — 24 crawlers across 9 operators, Applebot included; confirmed live 2026-09-21 by a real audit reporting `registryVersion: 2026.09.1` with 24 crawler rows and independently by a D1 count of `registry_version_entries`). First research publication live: `/research/ai-crawler-registry-landscape-september-2026/`.
 Phase 0 baseline reference: docs/baseline/2026-08-03/ (superseded on billing/migration facts by Phases 5–6; superseded on production-parity/search-foundation facts by docs/baseline/2026-09-07-phase20/)
 Review frequency: Every release, or monthly
-Next review date: 2026-10-07 (or sooner, at the next release)
+Next review date: 2026-11-15 (or sooner, at the next release)
 ---
 
 # Current State
