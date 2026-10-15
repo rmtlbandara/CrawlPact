@@ -38,8 +38,12 @@ test.describe("published research in the public sitemap", () => {
 
     const articlePath = `/research/${slug}/`;
     expect(locs.filter((path) => path === articlePath)).toHaveLength(1);
-    // The one-item index is deliberately not listed (thin index page).
-    expect(locs).not.toContain("/research/");
+    // CP-14 (2026-10-15): the hub is listed exactly when it is indexable, i.e. once a
+    // publication exists — it had been left out while indexable and linked from every page.
+    expect(locs.filter((path) => path === "/research/")).toHaveLength(1);
+    const hubResponse = await page.request.get("/research/", { maxRedirects: 0 });
+    expect(hubResponse.status()).toBe(200);
+    expect(await hubResponse.text()).not.toMatch(/<meta name="robots"[^>]*noindex/i);
     // Whatever else changed, the sitemap must still be duplicate-free.
     expect(new Set(locs).size).toBe(locs.length);
 
