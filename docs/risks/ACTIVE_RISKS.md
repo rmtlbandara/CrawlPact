@@ -786,8 +786,10 @@ summary through the research correction process, or record that an immutable pub
   product-owner review.
 - **Suggested wording for review**: "Paid plans are billed monthly or annually, as selected at
   checkout, through Paddle, acting as merchant of record."
-- **Owner**: Product owner (legal review) · **Trigger**: next Terms revision
-- **Review date**: 2026-10-31 · **Status**: open
+- **Resolution (2026-10-15)**: §11 corrected to "billed monthly or annually, as selected at
+  checkout", matching the owner-approved pricing matrix; no other commitment changed. See
+  `docs/trust/TRUST_AND_LEGAL_CONFIGURATION.md`. Move to the archive once live in production.
+- **Owner**: Product owner · **Status**: resolved (pending production deploy)
 
 ### RISK-049 — Public GitHub repository versus the confidentiality policy
 

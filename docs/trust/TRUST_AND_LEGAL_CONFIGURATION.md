@@ -97,3 +97,13 @@ machine-readable, type-safe copy consumed by pages, structured data, and `pnpm t
 
 **Registered address, registration number, and tax information are not approved for public
 inclusion** and remain `null` in `trust-config.ts` — see "Intentionally omitted fields" above.
+
+## Terms §11 billing interval corrected (2026-10-15)
+
+`/terms/` §11 said paid plans were "billed annually". Monthly prices for Solo, Pro and Agency have
+been active for new checkout since 2026-08-04 (production `plan_prices`), as recorded in the
+owner-approved `docs/billing/APPROVED_PRICING_AND_ENTITLEMENT_MATRIX.md`. §11 now reads "billed
+monthly or annually, as selected at checkout". This aligns the Terms with the approved catalogue;
+no refund, cancellation, renewal or liability term changed. Terms carry their own effective date
+(`TRUST_CONFIG.termsEffectiveDate`, 2026-10-15); the Acceptable Use Policy keeps 2026-09-08.
+Closes RISK-048.
