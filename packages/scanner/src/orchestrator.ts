@@ -82,7 +82,10 @@ export async function runScan(
   }
 
   const robotsFetch = await attempt(new URL("/robots.txt", canonicalOrigin).toString());
-  const robotsParsed = robotsFetch?.ok ? parseRobotsTxt(robotsFetch.body) : null;
+  // A 5xx response means robots.txt is unreachable (RFC 9309 §2.3.1.4) — its body is an error
+  // page, never robots.txt, so it is not parsed. 4xx handling is unchanged.
+  const robotsParsed =
+    robotsFetch?.ok && robotsFetch.statusCode < 500 ? parseRobotsTxt(robotsFetch.body) : null;
 
   const robotsTxt: ResourceOutcome<ParsedRobots> = {
     attempted: robotsFetch !== null,

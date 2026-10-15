@@ -151,6 +151,28 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
     return scanId;
   }
 
+  it("records an audit whose robots.txt answers 5xx as incomplete and unscored", async () => {
+    const { cookie } = await signUpUser("Robots 5xx User");
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/robots.txt")) {
+        return makeResponse(522, "<!DOCTYPE html><html><body>Connection timed out</body></html>");
+      }
+      if (url.endsWith("/sitemap.xml") || url.includes("/llms") || url.includes("rsl")) {
+        return makeResponse(404, "");
+      }
+      return makeResponse(200, "<html><head></head></html>");
+    }) as unknown as typeof fetch;
+
+    const scanId = await runAndPersistScan(cookie, "robots-5xx.example");
+    const [scan] = await db.select().from(schema.scans).where(eq(schema.scans.id, scanId));
+    expect(scan?.status).toBe("incomplete");
+    expect(scan?.scoreState).toBe("incomplete");
+    const report = await getScanReport(db, scanId);
+    expect(report?.score).toEqual({ state: "incomplete" });
+    expect(report?.crawlerMatrix.every((row) => row.result === "resource_unavailable")).toBe(true);
+  });
+
   it("renders a scan recorded under ruleset 2026.07.2 exactly as before (no re-interpretation)", async () => {
     const { cookie } = await signUpUser("Legacy Ruleset User");
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {

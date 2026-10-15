@@ -59,7 +59,11 @@ export async function runAudit(
 ): Promise<AuditResult> {
   const scanSignals = await runScan(canonicalOrigin, scanOptions);
 
-  const robotsFetchSucceeded = scanSignals.robotsTxt.fetch?.ok === true;
+  // `ok` means the request completed. A 5xx robots.txt is unreachable, not a policy: the audit
+  // is incomplete and unscored rather than scored on an error page (found 2026-10-15, when a
+  // Cloudflare 522 was recorded as a "completed" scored audit).
+  const robotsFetchSucceeded =
+    scanSignals.robotsTxt.fetch?.ok === true && scanSignals.robotsTxt.fetch.statusCode < 500;
   const parsedRobots = scanSignals.robotsTxt.parsed;
 
   const crawlerEvaluations: CrawlerEvaluation[] = registryCrawlers.map((crawler) => {
@@ -130,9 +134,10 @@ export async function runAudit(
   const findings = buildFindings(conflicts, rulesetVersion);
   const score = computePolicyHealthScore(evaluationInput, conflicts, robotsFetchSucceeded);
   const recommendation = generateRecommendations(conflicts, crawlerEvaluations);
-  const originalRobotsText = scanSignals.robotsTxt.fetch?.ok
-    ? scanSignals.robotsTxt.fetch.body
-    : null;
+  const originalRobotsText =
+    robotsFetchSucceeded && scanSignals.robotsTxt.fetch?.ok
+      ? scanSignals.robotsTxt.fetch.body
+      : null;
   const diff = buildRobotsDiff(originalRobotsText ?? "", recommendation.proposedAdditions);
   const proposedRobotsText = fullProposedText(
     originalRobotsText ?? "",
