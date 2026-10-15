@@ -11,6 +11,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { validateComparisons } from "./lib/compare-validate.mjs";
+import { lintPublicClaims } from "./lib/claim-lint.mjs";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 const CONTENT_ROOT = path.join(REPO_ROOT, "apps/web/src/content");
@@ -501,6 +502,9 @@ function main() {
     "scanner",
     "observatory",
     "observatory/registry",
+    "monitoring",
+    "for",
+    "research",
   ];
   const barePagePattern = new RegExp(
     `\\]\\(/(?:${CANONICAL_BARE_PAGES.map((p) => p.replace(/\//g, "\\/")).join("|")})\\)`,
@@ -573,6 +577,9 @@ function main() {
   });
   errors.push(...compareResult.errors);
   warnings.push(...compareResult.warnings);
+
+  // CP-05 (2026-10-15): no unsupported empirical claims in public content.
+  errors.push(...lintPublicClaims(REPO_ROOT));
 
   if (warnings.length > 0) {
     console.warn(`\n${warnings.length} warning(s):`);

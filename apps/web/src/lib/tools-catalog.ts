@@ -9,19 +9,19 @@ export const FREE_TOOLS: FreeTool[] = [
   {
     href: "/tools/ai-crawler-checker/",
     title: "AI crawler checker",
-    body: "Check whether a specific documented AI crawler appears allowed or blocked for a domain.",
+    body: "See which documented AI crawlers your robots.txt allows or blocks, by purpose, with the rule and line behind each.",
     signal: "Crawler registry match",
   },
   {
     href: "/tools/robots-txt-ai-validator/",
     title: "Robots.txt AI validator",
-    body: "Validate robots.txt syntax and AI-crawler-specific groups against RFC 9309 behaviour.",
+    body: "Validate robots.txt groups, rules, sitemap lines and syntax problems by line, following RFC 9309.",
     signal: "robots.txt",
   },
   {
     href: "/tools/rsl-validator/",
     title: "RSL validator",
-    body: "Validate supported RSL syntax and view declared permissions and prohibitions.",
+    body: "Find the RSL licence a site declares and validate it against RSL 1.0, with its usage and payment terms.",
     signal: "RSL",
   },
   {
@@ -33,7 +33,7 @@ export const FREE_TOOLS: FreeTool[] = [
   {
     href: "/tools/content-signals-checker/",
     title: "Content Signals checker",
-    body: "Detect recognised Content Signals and identify contradictions with crawler-specific rules.",
+    body: "Read robots.txt Content-Signal lines (search, ai-input, ai-train) per User-agent group, with conflicts.",
     signal: "Content Signals",
   },
 ];

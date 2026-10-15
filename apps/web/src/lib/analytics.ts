@@ -75,6 +75,12 @@ export const PRODUCT_EVENT_NAMES = [
   // full URL with private identifiers, or report evidence is ever sent as a property — see
   // docs/analytics/PHASE_07_CONTENT_CONVERSION_EVENT_MODEL.md.
   "vertical_page_viewed",
+  // Monitoring landing page and free-tool pages (2026-10-15). No audited domain or URL is sent;
+  // `tool_page_viewed` carries only the tool's own slug.
+  "monitoring_page_viewed",
+  "monitoring_audit_cta_clicked",
+  "monitoring_pricing_clicked",
+  "tool_page_viewed",
   "vertical_audit_cta_clicked",
   "vertical_sample_report_clicked",
   "vertical_pricing_clicked",

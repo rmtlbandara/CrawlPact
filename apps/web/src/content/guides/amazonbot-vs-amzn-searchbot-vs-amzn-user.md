@@ -5,6 +5,7 @@ description: "Amazon runs three crawler tokens with different purposes and diffe
 category: "decision"
 publishedDate: "2026-09-08"
 relatedCrawlerSlugs: ["amazonbot", "amzn-searchbot", "amzn-user"]
+updatedDate: "2026-10-15"
 ---
 
 Amazon documents three crawler tokens on a single page, which is why a search for "amazonbot user
@@ -12,7 +13,11 @@ agent" often surfaces more than one CrawlPact crawler page — they share a comm
 but each has a distinct purpose and, unlike some other operators' crawler families, each has
 distinct `robots.txt` compliance behaviour too.
 
-## The three tokens
+## Which Amazon crawler should I block?
+
+To keep content out of Amazon's AI model training while staying eligible for Alexa and other Amazon search experiences, disallow `Amazonbot` and leave `Amzn-SearchBot` allowed — Amazon documents each token's settings as independent. `Amzn-User` fetches pages for user requests and, Amazon says, may not follow all robots.txt directives.
+
+## What does each Amazon token do?
 
 - [`Amazonbot`](/crawlers/amazonbot/) — mixed use. Amazon's documentation states it "is used to
   improve our products and services" and "may be used to train Amazon AI models." This is the only
@@ -24,7 +29,7 @@ distinct `robots.txt` compliance behaviour too.
   to a person's request, such as an Alexa query needing current information. Also not used for AI
   training.
 
-## The decision
+## What happens when you block each one?
 
 - Disallow `Amazonbot` to opt out of Amazon's general product-improvement crawling, including any
   possible AI-model-training use — this does not affect the other two tokens.
@@ -41,7 +46,7 @@ distinct `robots.txt` compliance behaviour too.
   prevent this specific fetch, `robots.txt` alone will not guarantee it; see
   [/limitations](/limitations/) for what a `robots.txt` rule can and cannot guarantee.
 
-## Common mistake CrawlPact flags
+## Does an Amazonbot rule cover Amazon's other crawlers?
 
 Site owners sometimes write a single `Amazonbot` rule expecting it to cover Amazon's crawling
 broadly, then are surprised when `Amzn-SearchBot` or `Amzn-User` activity continues (or, in

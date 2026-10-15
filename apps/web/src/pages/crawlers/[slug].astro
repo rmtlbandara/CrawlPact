@@ -48,6 +48,21 @@ const sourceHost = (() => {
   }
 })();
 
+const faqs = crawler.data.faqs ?? [];
+const faqJsonLd =
+  faqs.length > 0
+    ? [
+        {
+          "@type": "FAQPage",
+          mainEntity: faqs.map((faq) => ({
+            "@type": "Question",
+            name: faq.question,
+            acceptedAnswer: { "@type": "Answer", text: faq.answer },
+          })),
+        },
+      ]
+    : [];
+
 const allGuides = await getCollection("guides");
 const relatedGuides = allGuides.filter((guide) =>
   guide.data.relatedCrawlerSlugs?.includes(crawler.id),
@@ -62,6 +77,8 @@ const relatedGuides = allGuides.filter((guide) =>
   ogImage="/og/crawlers.png"
   ogType="article"
   publishedDate={crawler.data.lastVerified}
+  updatedDate={crawler.data.detailsVerified}
+  extraJsonLd={faqJsonLd}
   breadcrumbs={[
     { name: "Crawler directory", url: "/crawlers/" },
     { name: crawler.data.name, url: `/crawlers/${crawler.id}/` },
@@ -78,6 +95,16 @@ const relatedGuides = allGuides.filter((guide) =>
           >{formatDate(crawler.data.lastVerified)}</time
         > against the operator's documentation
       </span>
+      {
+        crawler.data.detailsVerified && (
+          <span>
+            Questions and verification details checked{" "}
+            <time datetime={crawler.data.detailsVerified}>
+              {formatDate(crawler.data.detailsVerified)}
+            </time>
+          </span>
+        )
+      }
     </Fragment>
 
     <Fragment slot="aside">
@@ -85,6 +112,9 @@ const relatedGuides = allGuides.filter((guide) =>
         heading="Registry record"
         facts={[
           { label: "User-agent token", value: crawler.data.userAgentToken, mono: true },
+          ...(crawler.data.robotsTokenOnly
+            ? [{ label: "HTTP user agent", value: "None — robots.txt control token only" }]
+            : []),
           { label: "Operator", value: crawler.data.operator },
           { label: "Purpose", value: CRAWLER_PURPOSE_LABELS[crawler.data.purpose] },
           {
@@ -108,7 +138,49 @@ const relatedGuides = allGuides.filter((guide) =>
     </Fragment>
 
     <div class="cp-prose">
+      {
+        faqs.length > 0 && (
+          <section aria-labelledby="quick-answers">
+            <h2 id="quick-answers">Questions about {crawler.data.name}</h2>
+            {faqs.map((faq) => (
+              <>
+                <h3>{faq.question}</h3>
+                <p>{faq.answer}</p>
+              </>
+            ))}
+          </section>
+        )
+      }
       <Content />
+      {
+        (crawler.data.verification || crawler.data.userAgentExample) && (
+          <>
+            <h2 id="verification">How to verify {crawler.data.name} requests</h2>
+            {crawler.data.userAgentExample && (
+              <>
+                <p>{crawler.data.operator} documents this user agent:</p>
+                <pre tabindex="0" aria-label={`${crawler.data.name} user agent`}>
+                  <code>{crawler.data.userAgentExample}</code>
+                </pre>
+              </>
+            )}
+            {crawler.data.verification && (
+              <p>
+                {crawler.data.verification.summary}{" "}
+                <a href={crawler.data.verification.sourceUrl} rel="noopener">
+                  Operator documentation
+                </a>
+                .
+              </p>
+            )}
+            <p>
+              A user-agent string alone can be copied by anyone; confirming a request really came
+              from {crawler.data.operator} needs your server or CDN logs. CrawlPact audits declared
+              policy and does not see your traffic.
+            </p>
+          </>
+        )
+      }
 
       <h2 id="example-robots-txt">Example robots.txt configuration</h2>
       <p>To disallow {crawler.data.name} specifically, without affecting any other crawler:</p>
@@ -169,7 +241,7 @@ Disallow: /</code></pre>
       Run a free audit to check your declared AI crawler policy against your own domain, or use the <a
         href="/tools/ai-crawler-checker/"
         class="text-brand-700 underline underline-offset-2">AI crawler checker</a
-      > to check this one crawler specifically.
+      > to see how your robots.txt treats {crawler.data.name} and every other documented crawler.
     </AuditCta>
   </ArticleShell>
   <AnalyticsBeacon

@@ -3,6 +3,7 @@ title: "How to publish an llms.txt file"
 description: "A step-by-step implementation guide for adding a valid llms.txt (and llms-full.txt) file to your site."
 category: "implementation"
 publishedDate: "2026-07-24"
+updatedDate: "2026-10-15"
 ---
 
 `llms.txt` is a community-proposed convention (not an IETF or W3C standard) for giving AI systems
@@ -33,7 +34,7 @@ file physically lives depends on your hosting:
 
 A top-level `#` heading near the start of the file is the structural convention this format is
 built around — CrawlPact's [llms.txt validator](/tools/llms-txt-validator/) specifically checks
-for its presence, since its absence is the most common structural issue.
+for its presence, since the proposal starts the file with one.
 
 ## Step 3: Add links to your most relevant resources
 

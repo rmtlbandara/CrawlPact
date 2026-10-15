@@ -20,6 +20,7 @@ excludedIntents:
   - { intent: "AI crawler checker", ownedBy: "/tools/ai-crawler-checker/" }
   - { intent: "Cloudflare AI crawler policy setup", ownedBy: "/platforms/cloudflare/" }
 publishedDate: "2026-10-03"
+updatedDate: "2026-10-15"
 factsVerifiedDate: "2026-10-03"
 image:
   alt: "Diagram with two parallel layers: public policy signals such as robots.txt, meta and header directives flow into CrawlPact, which audits them and keeps evidence; live HTTP requests flow through Cloudflare's edge, which observes them and can allow, block or charge. One layer reads what the site declares, the other acts on traffic."
@@ -116,7 +117,7 @@ sources:
     verifiedDate: "2026-10-03"
     supportsClaims:
       - "Signals CrawlPact retrieves and how robots.txt matching works"
-      - "Content Signals are read from the homepage Content-Signal header only"
+      - "Content Signals are read from robots.txt Content-Signal lines per User-agent group, plus any homepage header"
   - title: "Limitations"
     publisher: "CrawlPact"
     url: "https://crawlpact.com/limitations/"
@@ -253,8 +254,8 @@ evidence about its own layer, and drift between the two shows up as a disagreeme
 - CrawlPact cannot prove that any crawler obeyed a rule; it audits declared policy and the responses
   it retrieved. See [what CrawlPact cannot prove](/limitations/).
 - CrawlPact has no access to your Cloudflare account and cannot read dashboard or WAF settings.
-- CrawlPact reads Content Signals only from the homepage `Content-Signal` response header, not from a
-  `Content-Signal` line in robots.txt.
+- CrawlPact reports Content Signals as declared in robots.txt (and any homepage `Content-Signal`
+  header); like Cloudflare, it cannot confirm which crawlers honour them.
 - Cloudflare's analytics describe only traffic that passes through Cloudflare for the configured
   zone; they are not an audit of every public declaration the site makes.
 - Plans, detection methods and Pay Per Crawl availability change. The facts on this page were

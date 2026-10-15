@@ -10,7 +10,15 @@ export type HtmlSignals = {
   metaRobots: string | null;
   canonicalUrl: string | null;
   policyReferenceLinks: string[];
+  /** `<link rel="license" type="application/rsl+xml" href>` values (RSL 1.0 §4.6).
+   * Optional: evidence rows written before ruleset 2026.10.1 lack it. */
+  rslLinks?: string[];
+  /** Body of the first `<script type="application/rsl+xml">` (RSL 1.0 §4.6),
+   * bounded to MAX_INLINE_RSL_BYTES; null when absent. Optional as above. */
+  inlineRsl?: string | null;
 };
+
+export const MAX_INLINE_RSL_BYTES = 50_000;
 
 function extractAttr(tag: string, attr: string): string | null {
   const pattern = new RegExp(`${attr}\\s*=\\s*["']([^"']*)["']`, "i");
@@ -38,6 +46,7 @@ export function parseHtmlSignals(html: string): HtmlSignals {
   const linkTagPattern = /<link\s+[^>]*>/gi;
   let linkMatch: RegExpExecArray | null;
   const policyReferenceLinks: string[] = [];
+  const rslLinks: string[] = [];
   while ((linkMatch = linkTagPattern.exec(bounded)) !== null) {
     const tag = linkMatch[0];
     if (/rel\s*=\s*["']canonical["']/i.test(tag) && !canonicalUrl) {
@@ -46,10 +55,19 @@ export function parseHtmlSignals(html: string): HtmlSignals {
     if (/rel\s*=\s*["']license["']/i.test(tag)) {
       const href = extractAttr(tag, "href");
       if (href) policyReferenceLinks.push(href);
+      if (href && (extractAttr(tag, "type") ?? "").trim().toLowerCase() === "application/rsl+xml") {
+        rslLinks.push(href);
+      }
     }
   }
 
-  return { metaRobots, canonicalUrl, policyReferenceLinks };
+  const inlineMatch =
+    /<script\b[^>]*type\s*=\s*["']application\/rsl\+xml["'][^>]*>([\s\S]*?)<\/script>/i.exec(
+      bounded,
+    );
+  const inlineRsl = inlineMatch ? inlineMatch[1]!.trim().slice(0, MAX_INLINE_RSL_BYTES) : null;
+
+  return { metaRobots, canonicalUrl, policyReferenceLinks, rslLinks, inlineRsl };
 }
 
 /**

@@ -14,8 +14,8 @@ traffic logs (which CrawlPact does not ingest). See
 [`docs/product/CRAWLPACT_FINAL_SRS.md`](docs/product/CRAWLPACT_FINAL_SRS.md) for the authoritative
 specification.
 
-**This is a private repository.** Source code, documentation, and internal architecture are not
-publicly available — nothing in this repository is intended to be discoverable, forkable, or
+**This repository is confidential by policy.** GitHub reported its visibility as **public** on 2026-10-15; changing visibility is a pending product-owner decision (see `docs/status/KNOWN_RISKS.md`). Source code, documentation, and internal architecture are not
+intended for public use — nothing in this repository is meant to be discoverable, forkable, or
 citable outside the authorized team. See
 [`docs/governance/REPOSITORY_CONFIDENTIALITY_POLICY.md`](docs/governance/REPOSITORY_CONFIDENTIALITY_POLICY.md)
 for the governing policy and [`docs/governance/PHASE_13_REPOSITORY_EXPOSURE_AUDIT.md`](docs/governance/PHASE_13_REPOSITORY_EXPOSURE_AUDIT.md)
@@ -54,7 +54,7 @@ presence from production verification:
   validation (an independent external customer paying) is still open, see
   [`docs/risks/ACTIVE_RISKS.md`](docs/risks/ACTIVE_RISKS.md) RISK-001
 - **Agency capabilities** — client groups, batch import, branded client-safe shares
-- **Crawler registry** — 23 crawlers across 9 operators, versioned releases, Super Admin
+- **Crawler registry** — 24 tracked records across 9 operators in release 2026.09.1 (22 with public reference pages), versioned releases, Super Admin
   governance UI
 - **Public status page and incident tracking** — `verified-live`
 - **Super Admin Control Center** — dashboard, user/subscription/domain/scan/registry/security

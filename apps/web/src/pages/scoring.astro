@@ -73,6 +73,17 @@ const labels = [
       </tbody>
     </table>
 
+    <h2 class="mt-8 text-h2 text-neutral-950">Optional declarations are neutral</h2>
+    <p class="mt-3 text-body text-neutral-700">
+      Since ruleset 2026.10.1 (15 October 2026), publishing an optional declaration — an RSL
+      licence, Content Signals, <code>llms.txt</code> or a sitemap — neither adds to nor subtracts from
+      the score. Only a declaration that is present but broken costs points: a licence that cannot be
+      retrieved or does not conform to RSL 1.0, a malformed or ambiguous Content-Signal line, or a sitemap
+      that is not a sitemap. Informational robots.txt notes, such as a recognised extension field, are
+      not syntax problems. The score never rewards adding a directive you don't need. Scans evaluated
+      under ruleset 2026.07.2 keep the scores they were given.
+    </p>
+
     <h2 class="mt-8 text-h2 text-neutral-950">When there is not enough evidence</h2>
     <p class="mt-3 text-body text-neutral-700">
       When a scan cannot retrieve enough policy resources to evaluate confidently, CrawlPact shows
@@ -85,10 +96,11 @@ const labels = [
       always produces the same score — see{" "}
       <a href="/methodology/" class="text-brand-700 underline underline-offset-2">methodology</a> for
       why. This means a score can change between two scans of an unchanged website for a reason that has
-      nothing to do with that website: a registry or ruleset update. CrawlPact labels this "registry drift"
-      and distinguishes it from "website drift" (a change in what the site itself declares) — comparing
-      scores across a registry update is comparing against a different, newer yardstick, not evidence
-      the site got better or worse.
+      nothing to do with that website: a registry or ruleset update. CrawlPact labels a registry update
+      "registry drift" and distinguishes it from "website drift" (a change in what the site itself declares);
+      every report and finding also names the ruleset version it was evaluated with — comparing scores
+      across a registry update is comparing against a different, newer yardstick, not evidence the site
+      got better or worse.
     </p>
   </TrustPageShell>
 </MarketingLayout>

@@ -4,7 +4,7 @@ seoTitle: "Google-Extended vs. Googlebot: what each controls"
 description: "A decision guide for separating AI-training opt-out from Search indexing when configuring robots.txt for Google's crawlers."
 category: "decision"
 publishedDate: "2026-07-01"
-updatedDate: "2026-09-30"
+updatedDate: "2026-10-15"
 relatedCrawlerSlugs: ["google-extended", "googlebot"]
 ---
 
@@ -13,7 +13,11 @@ Google operates [`Googlebot`](/crawlers/googlebot/) for Search indexing and
 training use (Gemini, Vertex AI). These are frequently confused because they come from the same
 operator and are often configured in the same `robots.txt` file.
 
-## The decision
+## Should I block Google-Extended or Googlebot?
+
+To opt out of Gemini training and grounding without affecting Google Search, disallow `Google-Extended` and leave `Googlebot` allowed. Google says Google-Extended does not affect Search inclusion or ranking. AI Overviews and AI Mode are part of Search: they follow Googlebot's rules, Google's snippet controls and the Search generative AI control in Search Console described below.
+
+## What happens when you block each one?
 
 - Disallow [`Googlebot`](/crawlers/googlebot/) only if you want to leave Google Search entirely —
   this is rarely the right choice for a public website that depends on organic search traffic.
@@ -31,7 +35,7 @@ Search Console, not `robots.txt`, so CrawlPact cannot see it in an audit. See
 [what Google's generative AI performance reports show](/insights/google-generative-ai-performance-reports/)
 for how to measure that visibility.
 
-## Common mistake CrawlPact flags
+## Why do "block all AI" snippets block Google Search?
 
 Copying a "block all AI" `robots.txt` snippet from a general audience article often disallows
 `Googlebot` by accident, alongside AI-specific tokens. CrawlPact's conflict detector raises this

@@ -15,6 +15,12 @@ const KNOWN_FIELDS: Record<string, RobotsFieldType> = {
   "crawl-delay": "crawl-delay",
 };
 
+/** Extension fields CrawlPact evaluates outside the RFC 9309 rule engine. */
+const RECOGNISED_EXTENSION_FIELDS: Record<string, string> = {
+  "content-signal": "Content Signals",
+  license: "RSL licence (RSL 1.0 §4.4)",
+};
+
 const STANDARD_FIELDS = new Set<RobotsFieldType>(["user-agent", "allow", "disallow", "sitemap"]);
 
 function isValidAbsoluteUrl(value: string): boolean {
@@ -134,11 +140,14 @@ export function parseRobotsTxt(originalText: string, maxBytes = 512_000): Parsed
       });
     }
     if (line.kind === "directive" && !line.isStandard && line.fieldType !== "crawl-delay") {
+      const extension = RECOGNISED_EXTENSION_FIELDS[line.fieldName.toLowerCase()];
       issues.push({
         code: "NON_STANDARD_FIELD",
         severity: "info",
         lineNumber: line.lineNumber,
-        message: `Line ${line.lineNumber} uses a non-standard field ("${line.fieldName}") and is preserved but not evaluated.`,
+        message: extension
+          ? `Line ${line.lineNumber} is a ${extension} directive ("${line.fieldName}"). It is outside RFC 9309, does not change Allow/Disallow evaluation, and is reported separately.`
+          : `Line ${line.lineNumber} uses a non-standard field ("${line.fieldName}") and is preserved but not evaluated.`,
       });
     }
   }

@@ -1,4 +1,5 @@
 import { evaluateAlignment } from "./presets";
+import { rulesetCapabilities } from "./ruleset";
 import type { PolicyEvaluationInput, CrawlerEvaluation } from "./types";
 
 export type ConflictCode =
@@ -9,6 +10,9 @@ export type ConflictCode =
   | "REPLACEMENT_TOKEN_MISSING"
   | "PAGE_DIRECTIVE_UNREACHABLE"
   | "RSL_CONTENT_SIGNALS_DISAGREEMENT"
+  | "CONTENT_SIGNALS_AMBIGUOUS"
+  | "RSL_DECLARATION_INVALID"
+  | "RSL_DECLARATION_UNREACHABLE"
   | "HEADER_SITE_DISAGREEMENT"
   | "DUPLICATE_GROUP_UNEXPECTED_MATCH"
   | "UNKNOWN_PURPOSE_REQUIRES_REVIEW";
@@ -169,7 +173,10 @@ export function detectConflicts(input: PolicyEvaluationInput): Conflict[] {
     });
   }
 
-  if (signals.rsl?.discovered && signals.contentSignals) {
+  const capabilities = rulesetCapabilities(input.rulesetVersion);
+  if (capabilities.rsl10 || capabilities.robotsContentSignals) {
+    conflicts.push(...detectDeclarationConflicts(input));
+  } else if (signals.rsl?.discovered && signals.contentSignals) {
     const rslProhibitsTraining = signals.rsl.prohibits.some((p) => /train/i.test(p));
     const contentSignalsAllowTraining = signals.contentSignals.recognised["ai-train"] === "yes";
     if (rslProhibitsTraining && contentSignalsAllowTraining) {
@@ -204,6 +211,117 @@ export function detectConflicts(input: PolicyEvaluationInput): Conflict[] {
     }
   }
 
+  return conflicts;
+}
+
+/**
+ * Ruleset 2026.10.1+: conflicts between declared content-use preferences.
+ *
+ * Content Signals and RSL describe *use* of content; robots.txt Allow and
+ * Disallow describe *crawling*. They answer different questions, so a
+ * crawl permission is never treated as consent to a use (or vice versa) —
+ * only two use declarations are compared with each other. The general
+ * (`User-agent: *`) Content Signals group is compared with the RSL licence
+ * selected for crawlers in general; the legacy response header is used
+ * only when robots.txt declares no Content Signals.
+ */
+function detectDeclarationConflicts(input: PolicyEvaluationInput): Conflict[] {
+  const conflicts: Conflict[] = [];
+  const { signals } = input;
+  const robotsSignals = signals.robotsContentSignals ?? null;
+
+  if (robotsSignals) {
+    const ambiguous = robotsSignals.issues.filter(
+      (issue) =>
+        issue.code === "CONFLICTING_VALUES" ||
+        issue.code === "OUTSIDE_GROUP" ||
+        issue.code === "DETACHED_FROM_GROUP",
+    );
+    if (ambiguous.length > 0) {
+      conflicts.push({
+        code: "CONTENT_SIGNALS_AMBIGUOUS",
+        signalsInvolved: ["robots.txt", "content_signals"],
+        evidence: ambiguous.map((issue) => issue.message).join(" "),
+        likelyBusinessEffect:
+          "A reader of Content Signals cannot tell which preference applies, so the declaration may not express what you intend.",
+        recommendedAction: "Declare each signal once, inside the User-agent group it is meant for.",
+        confidence: "medium",
+        affectedCrawlerId: null,
+      });
+    }
+  }
+
+  const rsl10 = signals.rsl10 ?? null;
+  const selected = rsl10?.discovery.selected ?? null;
+  if (rsl10 && selected && selected.method !== "legacy_well_known") {
+    const where =
+      selected.method === "robots_license"
+        ? `robots.txt line ${selected.lineNumber}`
+        : selected.method === "http_link"
+          ? "the homepage HTTP Link header"
+          : selected.method === "html_link"
+            ? 'a homepage <link rel="license">'
+            : 'an inline homepage <script type="application/rsl+xml">';
+    if (!rsl10.retrieved && selected.method !== "html_inline") {
+      conflicts.push({
+        code: "RSL_DECLARATION_UNREACHABLE",
+        signalsInvolved: ["rsl"],
+        evidence: `${where} points to ${selected.url}, which could not be retrieved.`,
+        likelyBusinessEffect:
+          "Under RSL 1.0, a client that cannot obtain a valid licence document treats the content as unlicensed, so the declared terms have no effect.",
+        recommendedAction:
+          "Serve the licence document at that URL with a 200 response, or correct the URL.",
+        confidence: "high",
+        affectedCrawlerId: null,
+      });
+    } else if (rsl10.validation && !rsl10.validation.conformant) {
+      const firstError = rsl10.validation.diagnostics.find((d) => d.severity === "error");
+      conflicts.push({
+        code: "RSL_DECLARATION_INVALID",
+        signalsInvolved: ["rsl"],
+        evidence: `The RSL document found via ${where} is not conformant: ${firstError?.message ?? "see the RSL section."}`,
+        likelyBusinessEffect:
+          "RSL clients identify and evaluate licences strictly; a non-conformant document may be ignored or read more restrictively than intended.",
+        recommendedAction:
+          "Correct the listed RSL 1.0 errors (see the RSL section of this report).",
+        confidence: "high",
+        affectedCrawlerId: null,
+      });
+    }
+  }
+
+  const contentSignalTrain =
+    robotsSignals?.wildcard?.signals["ai-train"] ??
+    (robotsSignals && robotsSignals.declarations.length > 0
+      ? undefined
+      : signals.contentSignals?.recognised["ai-train"]);
+  const generalLicenses =
+    rsl10?.validation?.conformant && rsl10.validation.contents.length > 0
+      ? rsl10.validation.contents.flatMap((content) => content.licenses)
+      : [];
+  if (generalLicenses.length > 0 && (contentSignalTrain === "yes" || contentSignalTrain === "no")) {
+    const rslTrain = generalLicenses.map((license) => license.usage["ai-train"]);
+    const rslRestricts = rslTrain.some((s) => s === "prohibited" || s === "not_permitted");
+    const rslPermits = rslTrain.every((s) => s === "permitted");
+    if (
+      (rslRestricts && contentSignalTrain === "yes") ||
+      (rslPermits && contentSignalTrain === "no")
+    ) {
+      conflicts.push({
+        code: "RSL_CONTENT_SIGNALS_DISAGREEMENT",
+        signalsInvolved: ["rsl", "content_signals"],
+        evidence: rslRestricts
+          ? 'The RSL licence does not permit AI training, but Content Signals declares "ai-train=yes".'
+          : 'The RSL licence permits AI training, but Content Signals declares "ai-train=no".',
+        likelyBusinessEffect:
+          "Crawlers reading only one of these two signals may reach opposite conclusions about permitted use.",
+        recommendedAction:
+          "Align the RSL declaration and Content Signals value for AI training use.",
+        confidence: "medium",
+        affectedCrawlerId: null,
+      });
+    }
+  }
   return conflicts;
 }
 

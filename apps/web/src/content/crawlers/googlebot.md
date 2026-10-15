@@ -7,6 +7,16 @@ lifecycleStatus: "active"
 officialSourceUrl: "https://developers.google.com/search/docs/crawling-indexing/googlebot"
 lastVerified: "2026-07-24"
 summary: "Google's primary web crawler for Search indexing — not an AI-training-specific crawler."
+detailsVerified: "2026-10-15"
+metaDescription: "Googlebot crawls for Google Search, including its AI features. Google verifies its crawlers by reverse DNS on googlebot.com or published IP ranges."
+verification:
+  summary: "Google says the user agent can be spoofed. Its common crawlers use IP ranges published in common-crawlers.json, and their reverse DNS hostnames end in googlebot.com (crawl-…googlebot.com or geo-crawl-…geo.googlebot.com)."
+  sourceUrl: "https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers"
+faqs:
+  - question: "What is Googlebot?"
+    answer: "Googlebot is Google's crawler for building its search indexes. Google says its robots.txt rules affect Google Search and other products such as Images, Video, News and Discover."
+  - question: "Does blocking Googlebot keep my pages out of AI Overviews?"
+    answer: "Google's AI features are part of Google Search, and Google names robots.txt rules for Googlebot as the crawl control for them. Blocking Googlebot therefore affects ordinary search results too; Google's snippet controls (nosnippet, max-snippet) limit what is shown instead."
 ---
 
 Google's Search Central documentation describes `Googlebot` as "the generic name for two types of

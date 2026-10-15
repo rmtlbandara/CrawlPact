@@ -151,24 +151,75 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
     return scanId;
   }
 
+  it("renders a scan recorded under ruleset 2026.07.2 exactly as before (no re-interpretation)", async () => {
+    const { cookie } = await signUpUser("Legacy Ruleset User");
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/robots.txt")) {
+        return makeResponse(200, "User-agent: *\nContent-Signal: ai-train=no\nAllow: /\n");
+      }
+      if (url.endsWith("/.well-known/rsl.xml")) {
+        return makeResponse(200, "<license><permits>search</permits></license>");
+      }
+      if (url.endsWith("/sitemap.xml") || url.includes("/llms")) return makeResponse(404, "");
+      return makeResponse(200, "<html><head></head></html>");
+    }) as unknown as typeof fetch;
+
+    const scanId = await runAndPersistScan(cookie, "legacy-ruleset.example");
+    await db
+      .insert(schema.rulesetVersions)
+      .values({
+        id: "rules_2026_07_2",
+        versionLabel: "2026.07.2",
+        description: "First published ruleset.",
+        isActive: false,
+        createdAt: new Date().toISOString(),
+      })
+      .onConflictDoNothing();
+    await db
+      .update(schema.scans)
+      .set({ rulesetVersionId: "rules_2026_07_2" })
+      .where(eq(schema.scans.id, scanId));
+
+    const report = await getScanReport(db, scanId);
+    if (!report) throw new Error("report not found");
+    expect(report.rulesetVersion).toBe("2026.07.2");
+    // Old regex reading of the legacy location, as originally shown.
+    expect(report.rsl.discovered).toBe(true);
+    expect(report.rsl.permits).toEqual(["search"]);
+    expect(report.rsl.rsl10?.evaluated).toBe(false);
+    expect(report.rsl.rsl10?.notEvaluatedReason).toMatch(/2026\.07\.2/);
+    // The robots.txt Content-Signal line is not re-read for an old scan.
+    expect(report.contentSignals.robotsTxt?.evaluated).toBe(false);
+  });
+
   it("persists and re-derives llms.txt, llms-full.txt, RSL, Content Signals, and robots meta when they are present", async () => {
     const { cookie } = await signUpUser("Signal User");
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith("/robots.txt")) {
-        return makeResponse(200, "User-agent: *\nAllow: /\n");
+        return makeResponse(
+          200,
+          "License: https://example.com/license.xml\nUser-agent: *\nContent-Signal: search=yes, ai-train=no\nAllow: /\n",
+        );
       }
       if (url.endsWith("/llms-full.txt")) {
         return makeResponse(200, "# Full docs\n[API reference](/api)\n[Guide](/guide)\n");
+      }
+      // RSL 1.0 discovery (ruleset 2026.10.1): the licence named by robots.txt `License:`.
+      if (url.endsWith("/license.xml")) {
+        return makeResponse(
+          200,
+          '<rsl xmlns="https://rslstandard.org/rsl"><content url="/"><license><permits type="usage">search</permits><prohibits type="usage">ai-train</prohibits><payment type="subscription"><custom>https://example.com/licensing</custom></payment></license></content></rsl>',
+        );
       }
       if (url.endsWith("/llms.txt")) {
         return makeResponse(200, "# Example Site\n[Docs](/docs)\n");
       }
       if (url.endsWith("/.well-known/rsl.xml")) {
-        return makeResponse(
-          200,
-          "<license><permits>search</permits><prohibits>train</prohibits><payment>subscription</payment></license>",
+        throw new Error(
+          "the legacy location must not be fetched when robots.txt declares a License",
         );
       }
       if (url.endsWith("/sitemap.xml")) {
@@ -199,13 +250,46 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
 
     expect(report.rsl.checked).toBe(true);
     expect(report.rsl.discovered).toBe(true);
-    expect(report.rsl.permits).toEqual(["search"]);
-    expect(report.rsl.prohibits).toEqual(["train"]);
+    expect(report.rsl.permits).toEqual(["usage: search"]);
+    expect(report.rsl.prohibits).toEqual(["usage: ai-train"]);
     expect(report.rsl.paymentTerms).toEqual(["subscription"]);
+    expect(report.rsl.rsl10).toMatchObject({
+      evaluated: true,
+      discovery: {
+        method: "robots_license",
+        url: "https://example.com/license.xml",
+        lineNumber: 1,
+      },
+      retrieved: true,
+      conformant: true,
+    });
+    expect(report.rsl.rsl10?.contents[0]?.licenses[0]?.usage).toEqual({
+      search: "permitted",
+      "ai-index": "not_permitted",
+      "ai-input": "not_permitted",
+      "ai-train": "prohibited",
+    });
 
     expect(report.contentSignals.checked).toBe(true);
     expect(report.contentSignals.present).toBe(true);
     expect(report.contentSignals.recognised).toEqual({ search: "yes", "ai-train": "no" });
+    expect(report.contentSignals.robotsTxt).toMatchObject({
+      evaluated: true,
+      declarationCount: 1,
+      groups: [
+        expect.objectContaining({
+          userAgents: ["*"],
+          isWildcard: true,
+          signals: { search: "yes", "ai-train": "no" },
+          evidenceLines: { search: [3], "ai-train": [3] },
+        }),
+      ],
+      issues: [],
+    });
+
+    // robots.txt syntax is now surfaced: the Content-Signal and License lines are info notes.
+    expect(report.robotsTxt?.found).toBe(true);
+    expect(report.robotsTxt?.issues.every((issue) => issue.severity === "info")).toBe(true);
 
     expect(report.robotsMeta.checked).toBe(true);
     expect(report.robotsMeta.metaRobots).toBe("noindex");

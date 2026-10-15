@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { parseRobotsTxt } from "@crawlpact/robots";
+import { evaluateRobotsContentSignals } from "@crawlpact/scanner";
+import { RULESET_2026_07_2, RULESET_2026_10_1 } from "./ruleset";
 import { computePolicyHealthScore } from "./scoring";
 import { detectConflicts } from "./conflicts";
 import type { CrawlerEvaluation, PolicyEvaluationInput, SignalBundle } from "./types";
@@ -123,5 +126,49 @@ describe("computePolicyHealthScore", () => {
       monitoring_change_risk: 0.1,
     }).reduce((a, b) => a + b, 0);
     expect(total).toBeCloseTo(1);
+  });
+});
+
+describe("computePolicyHealthScore — optional signals by ruleset", () => {
+  const allowAll = [crawler({ purpose: "search", result: "allowed" })];
+  const breakdown = (rulesetVersion: string, signals = emptySignals()) => {
+    const testInput = input({ rulesetVersion, crawlerEvaluations: allowAll, signals });
+    const result = computePolicyHealthScore(testInput, detectConflicts(testInput), true);
+    if (result.state !== "scored") throw new Error("expected a score");
+    return result.categoryBreakdown;
+  };
+
+  it("2026.07.2 keeps the original presence bonus", () => {
+    expect(breakdown(RULESET_2026_07_2).resource_availability).toBe(70);
+  });
+
+  it("2026.10.1 does not penalise a site for publishing no optional declarations", () => {
+    expect(breakdown(RULESET_2026_10_1).resource_availability).toBe(100);
+  });
+
+  it("2026.10.1 does not reward publishing a Content-Signal line", () => {
+    const robots = parseRobotsTxt("User-agent: *\nContent-Signal: ai-train=no\nAllow: /\n");
+    const signals = {
+      ...emptySignals(),
+      robots: {
+        ...emptySignals().robots,
+        issues: robots.issues,
+        issueCodes: robots.issues.map((i) => i.code),
+      },
+      robotsContentSignals: evaluateRobotsContentSignals(robots),
+    };
+    const result = breakdown(RULESET_2026_10_1, signals);
+    expect(result.resource_availability).toBe(100);
+    // The Content-Signal line's NON_STANDARD_FIELD note is info, not a syntax defect.
+    expect(result.syntax_evaluation).toBe(100);
+  });
+
+  it("2026.10.1 penalises a malformed Content Signals declaration", () => {
+    const robots = parseRobotsTxt("User-agent: *\nContent-Signal: ai-train=maybe\nAllow: /\n");
+    const signals = {
+      ...emptySignals(),
+      robotsContentSignals: evaluateRobotsContentSignals(robots),
+    };
+    expect(breakdown(RULESET_2026_10_1, signals).resource_availability).toBe(85);
   });
 });

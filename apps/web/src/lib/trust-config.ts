@@ -64,10 +64,11 @@ export const TRUST_CONFIG = {
   // above.
   privacyPolicyEffectiveDate: "2026-09-29",
   microsoftPrivacyStatementUrl: "https://privacy.microsoft.com/privacystatement",
-  // Methodology: substantive revision 2026-10-02 — the Content Signals row now states that the
-  // checker reads the homepage response header (not a robots.txt Content-Signal line) and no longer
-  // says no major crawler acts on the signal (Cloudflare documents its /crawl endpoint does).
-  methodologyLastSubstantiveUpdate: "2026-10-02",
+  // Methodology: substantive revision 2026-10-15 (ruleset 2026.10.1) — Content Signals are read
+  // from robots.txt Content-Signal lines per User-agent group (plus any homepage header), and RSL
+  // is validated against RSL 1.0 using robots.txt License / HTTP Link / HTML discovery.
+  // Previous revision 2026-10-02: header-only Content Signals wording.
+  methodologyLastSubstantiveUpdate: "2026-10-15",
   securityPolicyLastReviewed: "2026-08-03",
 
   // Fixed at creation from a substantive security-policy review — see

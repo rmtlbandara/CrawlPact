@@ -161,3 +161,16 @@ the landing page. Production escaped only because `/audit/` is served from asset
   `route-registry.test.ts` (`/compare`, `/compare/methodology`, `/compare/:slug` one-hop 301s and
   aliases), `compare.spec.ts` (sitemap membership and dates, redirects), `seo-rendered-validate.ts`
   (per-page rendered checks), `scripts/lib/compare-validate.mjs` (content gate).
+
+## 2026-10-15 addendum: `/monitoring/`, `/for/`, `/research/`, `/llms.txt`
+
+| Route          | Crawlable | Indexable                        | Sitemap                             | `lastmod`                |
+| -------------- | --------- | -------------------------------- | ----------------------------------- | ------------------------ |
+| `/monitoring/` | Yes       | Yes (SSR, plan limits read live) | Listed                              | none (no editorial date) |
+| `/for/`        | Yes       | Yes (prerendered hub)            | Listed                              | none                     |
+| `/research/`   | Yes       | Yes once a publication exists    | Listed exactly when it is indexable | newest publication date  |
+| `/llms.txt`    | Yes       | n/a (plain text)                 | Not listed                          | —                        |
+
+- `/research` (bare) now 301s to `/research/`: `needsTrailingSlashRedirect` treats the bare path of
+  every SSR prefix like its children. `/for` 301s via `public/_redirects`.
+- Unknown `/audit/<id>/` returns HTTP 404 (still noindex).

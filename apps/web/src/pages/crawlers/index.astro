@@ -40,15 +40,22 @@ const latestVerifiedDate = crawlers.reduce(
   <PageIntro
     eyebrow="Crawler intelligence"
     title="AI crawler directory"
-    lede="Every AI crawler CrawlPact's registry tracks — its user-agent token, operator, purpose, official source and the date it was last verified."
+    lede="Reference pages for AI crawlers in CrawlPact's registry — each crawler's user-agent token, operator, purpose, official source and the date it was last verified."
   >
     <Fragment slot="meta">
-      <span><strong class="font-semibold text-neutral-950">{crawlers.length}</strong> crawlers</span
+      <span
+        ><strong class="font-semibold text-neutral-950">{crawlers.length}</strong> reference pages</span
       >
       <span aria-hidden="true">·</span>
       <span><strong class="font-semibold text-neutral-950">{operatorCount}</strong> operators</span>
       <span aria-hidden="true">·</span>
       <span>Most recently verified {formatDate(latestVerifiedDate)}</span>
+      <span aria-hidden="true">·</span>
+      <span
+        >Full registry counts: <a href="/observatory/registry/" class="underline underline-offset-2"
+          >Registry Observatory</a
+        > · <a href="/research/" class="underline underline-offset-2">Research</a></span
+      >
     </Fragment>
   </PageIntro>
 

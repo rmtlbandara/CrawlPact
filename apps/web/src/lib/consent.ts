@@ -70,6 +70,7 @@ const GA_ALLOWED_EXACT = new Set([
   "/scanner",
   "/sample-report",
   "/audit",
+  "/monitoring",
 ]);
 
 // "/insights/" added 2026-09-30 (Insights Phase 1): article pages get exactly the treatment

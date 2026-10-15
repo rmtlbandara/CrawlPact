@@ -110,6 +110,17 @@ detail (the latter corrected 2026-09-22).
 | `platform_related_guide_clicked`   | A related-guide link clicked                  | Content engagement       |
 | `content_correction_clicked`       | The "report a correction" link clicked        | Content-quality feedback |
 
+## Monitoring page and free tools (2026-10-15)
+
+No audited domain, URL or report content is ever sent as a property.
+
+| Event                          | Trigger                                                    | Purpose         |
+| ------------------------------ | ---------------------------------------------------------- | --------------- |
+| `monitoring_page_viewed`       | `/monitoring/` rendered                                    | Acquisition     |
+| `monitoring_audit_cta_clicked` | An "Audit a domain" link clicked on `/monitoring/`         | Conversion path |
+| `monitoring_pricing_clicked`   | A pricing link clicked on `/monitoring/`                   | Conversion path |
+| `tool_page_viewed`             | A free-tool page rendered (property: `tool`, its own slug) | Acquisition     |
+
 ## Saved-domain experience (Phase 8)
 
 See `docs/analytics/PHASE_08_SAVED_DOMAIN_EVENT_MODEL.md` for full detail.

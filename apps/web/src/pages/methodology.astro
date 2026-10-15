@@ -15,7 +15,7 @@ const lastSubstantiveUpdate = new Date(
 ---
 
 <MarketingLayout
-  title="Methodology | CrawlPact"
+  title="Methodology: How CrawlPact Audits AI Crawler Policy"
   description="How CrawlPact retrieves, parses, and evaluates AI crawler policy signals, and what every finding is traceable to."
   ogImage="/og/policy-signal-map.png"
 >
@@ -149,7 +149,11 @@ const lastSubstantiveUpdate = new Date(
           <tr>
             <td class="py-3 pr-4 font-medium text-neutral-900">RSL</td>
             <td class="py-3 pr-4 text-neutral-700">
-              Declared permitted/prohibited uses and any stated payment terms.
+              The licence document a site associates through RSL 1.0 discovery — a robots.txt
+              <code>License:</code> line, the homepage HTTP <code>Link</code> header, or a homepage
+              <code>&lt;link rel="license"&gt;</code> or inline script — validated against RSL 1.0 (namespace,
+              structure, usage/user/geo terms, payment and reporting). When none is declared, the legacy
+              <code>/.well-known/rsl.xml</code> location is also checked.
             </td>
             <td class="py-3 pr-4 text-neutral-700">
               Enforcement — RSL is a machine-readable declaration, not a technical control, and no
@@ -163,9 +167,11 @@ const lastSubstantiveUpdate = new Date(
           <tr>
             <td class="py-3 pr-4 font-medium text-neutral-900">Content Signals</td>
             <td class="py-3 pr-4 text-neutral-700">
-              Declared <code>search</code>/<code>ai-train</code>/<code>ai-input</code> values in the homepage's
-              <code>Content-Signal</code> response header (not yet a
-              <code>Content-Signal</code> line in <code>robots.txt</code>).
+              Declared <code>search</code>/<code>ai-input</code>/<code>ai-train</code> values in
+              <code>robots.txt</code>
+              <code>Content-Signal</code> lines, per User-agent group (the documented form), plus a homepage
+              <code>Content-Signal</code> response header if one is sent. An omitted signal is reported
+              as unspecified, never as a block or as consent.
             </td>
             <td class="py-3 pr-4 text-neutral-700">
               Real-world effect — Cloudflare documents that its own Browser Run crawler honours

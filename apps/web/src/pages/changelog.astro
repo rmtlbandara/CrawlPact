@@ -6,6 +6,7 @@ import TrustPageShell from "../components/TrustPageShell.astro";
 import { createDb, schema } from "@crawlpact/database";
 import { isNotNull, desc } from "drizzle-orm";
 import { getEnv } from "../lib/env";
+import { publicReleaseNote } from "../lib/public-release-note";
 
 // Phase 11 (docs/performance/PUBLIC_CACHE_POLICY.md): identical content for
 // every visitor (no session/cookie-dependent rendering, confirmed by
@@ -49,8 +50,8 @@ const productEntries = [
 ---
 
 <MarketingLayout
-  title="Changelog | CrawlPact"
-  description="Product changelog and crawler registry release notes for CrawlPact."
+  title="Changelog: Product Updates and Crawler Registry Releases | CrawlPact"
+  description="CrawlPact product changes and crawler registry releases: what changed, when, and which registry release your audits were evaluated against."
 >
   <TrustPageShell eyebrow="Evidence and method" title="Changelog" pageSet="evidence">
     <p class="mt-3 text-body text-neutral-700">
@@ -81,7 +82,7 @@ const productEntries = [
               Registry {release.versionLabel}
               {release.isActive && <span class="ml-2 text-supporting text-success">(active)</span>}
             </h3>
-            <p class="mt-1.5 text-body text-neutral-700">{release.changelog}</p>
+            <p class="mt-1.5 text-body text-neutral-700">{publicReleaseNote(release.changelog)}</p>
           </li>
         ))
       }

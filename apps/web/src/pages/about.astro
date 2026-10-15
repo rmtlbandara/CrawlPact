@@ -6,8 +6,8 @@ import { TRUST_CONFIG } from "../lib/trust-config";
 ---
 
 <MarketingLayout
-  title="About CrawlPact"
-  description="What CrawlPact is, how it evaluates AI crawler policy, and the principles behind it."
+  title="About CrawlPact: Independent AI Crawler Policy Auditing"
+  description="Who operates CrawlPact, what it audits and monitors, the principles behind its evidence-based AI crawler policy reports, and how to report a correction."
 >
   <TrustPageShell eyebrow="Company" title="About CrawlPact">
     <p class="mt-4 text-body-lg text-neutral-700">
@@ -57,10 +57,45 @@ import { TRUST_CONFIG } from "../lib/trust-config";
       </li>
     </ul>
 
-    <h2 class="mt-10 text-h3 text-neutral-950">Operator</h2>
+    <h2 class="mt-10 text-h3 text-neutral-950">Who operates CrawlPact</h2>
     <p class="mt-3 text-body text-neutral-700">
-      {TRUST_CONFIG.legalEntityName} operates the CrawlPact service.
+      The CrawlPact service, this website and its published content are operated by
+      {" "}{TRUST_CONFIG.legalEntityName}, which is responsible for the crawler registry, the
+      guides, Insights and comparisons, and every report the product generates. No crawler operator
+      or compared vendor pays for placement — see the{" "}
+      <a href="/compare/methodology/" class="text-brand-700 underline underline-offset-2"
+        >comparison methodology</a
+      >.
     </p>
+    <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body text-neutral-700">
+      <li>
+        Support: <a
+          href={`mailto:${TRUST_CONFIG.supportContact}`}
+          class="text-brand-700 underline underline-offset-2">{TRUST_CONFIG.supportContact}</a
+        >
+      </li>
+      <li>
+        Privacy and security reports: <a
+          href={`mailto:${TRUST_CONFIG.privacyContact}`}
+          class="text-brand-700 underline underline-offset-2">{TRUST_CONFIG.privacyContact}</a
+        >
+      </li>
+      <li>
+        Corrections to content or the crawler registry:{" "}
+        <a
+          href={`mailto:${TRUST_CONFIG.correctionsContact}`}
+          class="text-brand-700 underline underline-offset-2">{TRUST_CONFIG.correctionsContact}</a
+        >
+        {" "}— see <a
+          href="/methodology/#corrections"
+          class="text-brand-700 underline underline-offset-2">how corrections are handled</a
+        >
+      </li>
+      <li>
+        Payments are processed by {TRUST_CONFIG.billingProvider} as merchant of record; CrawlPact never
+        sees card details.
+      </li>
+    </ul>
 
     <h2 class="mt-10 text-h3 text-neutral-950">Questions</h2>
     <p class="mt-3 text-body text-neutral-700">

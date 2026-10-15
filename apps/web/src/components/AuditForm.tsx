@@ -1,6 +1,10 @@
 import { useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
-import { normalizeTarget } from "@crawlpact/core";
+// Imported from its own module, not the @crawlpact/core barrel: the barrel also exports the zod
+// API contracts, which pulled zod into this island. zod v4 probes eval support with
+// `Function("")` at runtime, which the site's CSP (no 'unsafe-eval') reports as a violation on
+// every page with this form (CP-20, 2026-10-15), and it was most of the island's unused JS.
+import { normalizeTarget } from "@crawlpact/core/src/domain/normalize";
 import { Button, Input } from "@crawlpact/ui";
 
 type SubmitState =

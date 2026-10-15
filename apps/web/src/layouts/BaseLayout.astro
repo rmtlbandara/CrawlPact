@@ -97,6 +97,9 @@ const jsonLdGraph: Record<string, unknown>[] = [
     "@type": "Organization",
     name: BRAND.productName,
     url: siteUrl.toString(),
+    // CP-09 (2026-10-15): the brand mark (155×155, above Google's 112px logo minimum). No
+    // `sameAs` — CrawlPact has no verified, owned external profiles to list yet.
+    logo: new URL("/favicon.png", siteUrl).toString(),
     description: BRAND.descriptions.medium,
     contactPoint: [
       {

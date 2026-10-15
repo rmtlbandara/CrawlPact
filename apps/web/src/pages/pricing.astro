@@ -9,7 +9,7 @@ import { createDb } from "@crawlpact/database";
 import { getEnv } from "../lib/env";
 import { getPageSession } from "../lib/auth/page-session";
 import { getPlanCatalog } from "../lib/billing/plan-catalog";
-import { toPricingPlanEntry } from "../lib/pricing-comparison";
+import { formatHistoryRetention, toPricingPlanEntry } from "../lib/pricing-comparison";
 import { requireAppOrigin, toAppUrl } from "../lib/origin";
 
 const db = createDb(getEnv().DB);
@@ -61,12 +61,75 @@ const webApplicationJsonLd = {
   operatingSystem: "Any (web-based)",
   offers,
 };
+
+// CP-12 (2026-10-15): buyer questions, answered only from verified behaviour — plan limits from
+// the live catalog; plan changes from docs/billing/PLAN_CHANGE_AND_PRORATION_POLICY.md;
+// cancellation, refunds and taxes from the Terms (§11–12); history from lib/data-retention.ts;
+// what counts as a domain from packages/core/src/domain/normalize.ts.
+const freeEntry = plans.find((plan) => plan.id === "free");
+const paidPlans = plans.filter((plan) => plan.id !== "free");
+const maxYearlySavingPercent = Math.max(
+  0,
+  ...paidPlans
+    .filter((plan) => plan.monthlyCents && plan.yearlyCents)
+    .map((plan) => Math.round((1 - plan.yearlyCents! / (plan.monthlyCents! * 12)) * 100)),
+);
+const pricingFaqs = [
+  {
+    question: "What counts as a domain?",
+    answer:
+      "One website origin: its protocol and hostname, such as https://example.com. A subdomain or the www variant is a separate domain, because each serves its own robots.txt.",
+  },
+  {
+    question: "What does the Free plan include?",
+    answer: freeEntry
+      ? `The same complete audit as every paid plan, with no account needed to run it. With a free account you can save ${freeEntry.savedDomainLimit} domain, rescan it manually ${freeEntry.manualRescansPerDomainPerMonth} times a month and keep ${formatHistoryRetention(freeEntry.historyRetentionDays)} of history. Free has no automatic monitoring.`
+      : "The same complete audit as every paid plan.",
+  },
+  {
+    question: "Is billing monthly or yearly?",
+    answer: `Paid plans can be billed monthly or yearly; you choose at checkout.${maxYearlySavingPercent > 0 ? ` Yearly billing costs up to ${maxYearlySavingPercent}% less than twelve monthly payments.` : ""} Prices are in USD.`,
+  },
+  {
+    question: "How are taxes handled?",
+    answer:
+      "Paddle is the merchant of record. It calculates any applicable tax during checkout and issues receipts.",
+  },
+  {
+    question: "What happens if I reach my plan's domain limit?",
+    answer:
+      "You can't save another domain until you remove one or move to a plan with a higher limit. Running free audits of other domains still works.",
+  },
+  {
+    question: "How do upgrades and downgrades work?",
+    answer:
+      "An upgrade, or a switch from monthly to yearly billing, takes effect immediately; Paddle charges a prorated amount, which you see before confirming. A downgrade, or a switch from yearly to monthly, takes effect at the end of the period you have already paid for, and you can cancel it before then.",
+  },
+  {
+    question: "What happens to my domains and history after a plan change?",
+    answer:
+      "Saved domains stay in your account. Monitoring frequency follows the new plan, and automatic monitoring stops on Free. Scan history older than the new plan's retention period is removed by the daily retention job; each domain's latest scan is always kept.",
+  },
+  {
+    question: "How do I cancel, and can I get a refund?",
+    answer:
+      "Cancel through Paddle's customer portal, linked from your account's billing page. When Paddle reports the subscription as cancelled, expired or paused, your account moves to Free. Refunds are decided by Paddle as merchant of record — contact support to ask about one.",
+  },
+];
+const pricingFaqJsonLd = {
+  "@type": "FAQPage",
+  mainEntity: pricingFaqs.map((faq) => ({
+    "@type": "Question",
+    name: faq.question,
+    acceptedAnswer: { "@type": "Answer", text: faq.answer },
+  })),
+};
 ---
 
 <MarketingLayout
-  title="Pricing | CrawlPact"
+  title="Pricing: Free AI Crawler Audit and Monitoring Plans | CrawlPact"
   description="Monthly and yearly plans for CrawlPact AI crawler policy auditing and monitoring, from a free single-domain audit to agency portfolio monitoring."
-  extraJsonLd={[webApplicationJsonLd]}
+  extraJsonLd={[webApplicationJsonLd, pricingFaqJsonLd]}
 >
   <PageIntro
     eyebrow="Plans"
@@ -107,5 +170,26 @@ const webApplicationJsonLd = {
       }
     </p>
   </div>
+  <section aria-labelledby="pricing-faq" class="mx-auto max-w-site px-4 pb-16 sm:px-6">
+    <div class="max-w-reading">
+      <h2 id="pricing-faq" class="text-h2 text-neutral-950">Pricing questions</h2>
+      <dl class="mt-6 flex flex-col gap-6">
+        {
+          pricingFaqs.map((faq) => (
+            <div>
+              <dt class="text-card-heading text-neutral-950">{faq.question}</dt>
+              <dd class="mt-1.5 text-body text-neutral-700">{faq.answer}</dd>
+            </div>
+          ))
+        }
+      </dl>
+      <p class="mt-6 text-supporting text-neutral-600">
+        Full billing terms are in the{" "}
+        <a href="/terms/" class="text-brand-700 underline underline-offset-2">terms of service</a>.
+        For what monitoring checks and how changes are reported, see{" "}
+        <a href="/monitoring/" class="text-brand-700 underline underline-offset-2">monitoring</a>.
+      </p>
+    </div>
+  </section>
   <AnalyticsBeacon client:load eventName="pricing_viewed" />
 </MarketingLayout>
