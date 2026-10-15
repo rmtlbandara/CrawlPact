@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { createDb, schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { createD1TestHarness } from "./d1-harness";
+import { NAMED_RATE_LIMIT_SCOPES } from "../../src/lib/auth/rate-limit";
 import { createFakeR2Bucket } from "./fake-r2-bucket";
 import { ctx, jsonRequest, readJson } from "./test-helpers";
 
@@ -127,6 +128,45 @@ describe("audit abuse prevention (real D1)", () => {
     const body = await readJson(second);
     if (!body.ok) expect(body.error.code).toBe("RATE_LIMITED");
   }, 30_000);
+
+  it("does not count RUM beacons or other scoped rate-limit events toward the audit limit", async () => {
+    await db
+      .update(schema.runtimeConfiguration)
+      .set({ value: "2" })
+      .where(eq(schema.runtimeConfiguration.key, "anonymous_audit_daily_limit"));
+    const ip = "198.51.100.77";
+    const request = () =>
+      auditRoute(
+        ctx(
+          new Request("http://localhost:4321/api/audit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "CF-Connecting-IP": ip },
+            body: JSON.stringify({ target: "scoped-events.example" }),
+          }),
+        ),
+      );
+    // One audit records this IP's hash; reuse it to add 25 events from the other scopes, as a
+    // visitor browsing ~25 pages (RUM) plus other actions would.
+    expect((await request()).status).not.toBe(429);
+    const [own] = await db
+      .select({ ipHash: schema.securityEvents.ipHash })
+      .from(schema.securityEvents)
+      .where(eq(schema.securityEvents.target, "https://scoped-events.example"))
+      .limit(1);
+    const now = new Date().toISOString();
+    for (let i = 0; i < 25; i++) {
+      await db.insert(schema.securityEvents).values({
+        eventType: "rate_limit",
+        ipHash: own!.ipHash,
+        target: NAMED_RATE_LIMIT_SCOPES[i % NAMED_RATE_LIMIT_SCOPES.length],
+        createdAt: now,
+      });
+    }
+    // Second audit: still within the limit of 2 — the 25 scoped events are not audits.
+    expect((await request()).status).not.toBe(429);
+    // Third: the limit applies to audits themselves.
+    expect((await request()).status).toBe(429);
+  }, 60_000);
 
   it("records a target-abuse observation (opaque HMACs only) for an allowed request, not the rejected one", async () => {
     await db

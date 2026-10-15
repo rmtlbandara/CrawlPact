@@ -9,7 +9,11 @@ import { trackEvent } from "../../../lib/analytics";
 import { getBlockedTargetPatterns } from "../../../lib/blocked-targets";
 import { getBoolConfig, getIntConfig } from "../../../lib/runtime-config";
 import { hashIp } from "../../../lib/ip-hash";
-import { isRateLimited, recordSecurityEvent } from "../../../lib/auth/rate-limit";
+import {
+  isRateLimited,
+  recordSecurityEvent,
+  NAMED_RATE_LIMIT_SCOPES,
+} from "../../../lib/auth/rate-limit";
 import { hashTarget, recordTargetAbuseObservation } from "../../../lib/target-abuse";
 
 export const prerender = false;
@@ -123,6 +127,9 @@ export const POST: APIRoute = async ({ request }) => {
       const limited = await isRateLimited(db, "rate_limit", ipHash, {
         max: dailyLimit,
         windowMs: 24 * 60 * 60 * 1000,
+        // Only this endpoint's own events count (their target is the audited origin): RUM
+        // beacons, continuations, admin actions, exports and logo uploads share the event type.
+        excludeScopes: NAMED_RATE_LIMIT_SCOPES,
       });
       if (limited) {
         return jsonResponse(

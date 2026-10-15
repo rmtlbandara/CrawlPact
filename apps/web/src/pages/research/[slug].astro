@@ -12,6 +12,7 @@ import {
   getVisibleResearchPublicationBySlug,
   parsePublicationContent,
 } from "../../lib/admin/research";
+import { researchMetaDescription } from "../../lib/research-meta";
 
 const { slug } = Astro.params;
 const db = createDb(getEnv().DB);
@@ -59,7 +60,9 @@ const STATUS_LABEL: Record<string, string> = {
   ogImage="/og/observatory.png"
   title={row ? `${row.title} | CrawlPact Research` : "Not found | CrawlPact"}
   headline={row?.title}
-  description={content?.summary ?? "This research publication could not be found."}
+  description={content
+    ? researchMetaDescription(content.summary, row!.title)
+    : "This research publication could not be found."}
   canonicalPath={row ? `/research/${row.slug}/` : undefined}
   noindex={!row || row.status === "withdrawn"}
   ogType={row ? "article" : "website"}

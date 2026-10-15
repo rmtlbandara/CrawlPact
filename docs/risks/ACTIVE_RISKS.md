@@ -848,6 +848,21 @@ summary through the research correction process, or record that an immutable pub
   interpretation; rollback via `rollbackRulesetVersion` restores the old behaviour for new scans.
 - **Owner**: Engineering · **Review date**: 2026-11-15 · **Status**: open (monitored)
 
+### RISK-054 — Anonymous audit limit counted RUM beacons and other actions (fixed 2026-10-15)
+
+- **Category**: Conversion / availability · **Severity**: P1
+- **Impact**: `/api/audit` checked its per-IP daily limit (default 20) with `isRateLimited` and no
+  scope, so it counted every `rate_limit` security event for the IP — including one per RUM beacon
+  (`/api/rum`, scope `rum`), audit continuations, admin actions, CSV exports and logo uploads. A
+  visitor who browsed about 20 pages was refused an audit ("daily limit reached") for 24 hours
+  without having run one. Found during production verification on 2026-10-15: production showed
+  no anonymous audits in the preceding two days while `rate_limit` events kept accruing.
+- **Fix**: `NAMED_RATE_LIMIT_SCOPES` + `excludeScopes` (`lib/auth/rate-limit.ts`); the audit limiter
+  now counts only its own events. Regression test in
+  `audit-abuse-prevention.integration.test.ts` (fails without the fix). The limit itself is
+  unchanged.
+- **Owner**: Engineering · **Status**: resolved (pending production deploy)
+
 ---
 
 ## How to update this document
