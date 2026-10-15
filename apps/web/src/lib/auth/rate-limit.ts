@@ -1,4 +1,4 @@
-import { and, eq, gte } from "drizzle-orm";
+import { and, eq, gte, notInArray } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 
@@ -30,11 +30,26 @@ export async function recordSecurityEvent(
  * this endpoint class sees; revisit with a dedicated store if abuse volume
  * ever makes the extra query per request a real cost.
  */
+/**
+ * Every `target` value a scoped caller writes for "rate_limit" events. The anonymous-audit limiter
+ * records the audited origin as its target, so it cannot use a single scope; it excludes these
+ * instead. Before 2026-10-15 it counted all of them — including one RUM beacon per page view — so
+ * a visitor who browsed about 20 pages was refused an audit for 24 hours. Keep this list in sync
+ * with each caller's own constant (asserted in audit-abuse-prevention.integration.test.ts).
+ */
+export const NAMED_RATE_LIMIT_SCOPES = [
+  "rum",
+  "audit_continuation",
+  "admin_action",
+  "domain_csv_export",
+  "agency_logo_upload",
+] as const;
+
 export async function isRateLimited(
   db: Database,
   eventType: SecurityEventType,
   ipHash: string,
-  options: { max: number; windowMs: number; scope?: string },
+  options: { max: number; windowMs: number; scope?: string; excludeScopes?: readonly string[] },
 ): Promise<boolean> {
   const cutoff = new Date(Date.now() - options.windowMs).toISOString();
   const conditions = [
@@ -46,6 +61,9 @@ export async function isRateLimited(
   // audit rate limiting vs. admin-action rate limiting, both "rate_limit")
   // from sharing one counter — see require-admin.ts for the admin usage.
   if (options.scope) conditions.push(eq(schema.securityEvents.target, options.scope));
+  if (options.excludeScopes?.length) {
+    conditions.push(notInArray(schema.securityEvents.target, [...options.excludeScopes]));
+  }
   const rows = await db
     .select({ id: schema.securityEvents.id })
     .from(schema.securityEvents)
