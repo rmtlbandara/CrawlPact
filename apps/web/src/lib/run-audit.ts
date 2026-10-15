@@ -110,9 +110,9 @@ export async function runAudit(
     rsl10: {
       discovery: scanSignals.rslDiscovery,
       validation: scanSignals.rslValidation,
-      retrieved:
-        scanSignals.rsl.fetch?.ok === true ||
-        scanSignals.rslDiscovery.selected?.method === "html_inline",
+      // A licence counts as retrieved only when a 2xx body (or an inline script) was validated —
+      // `fetch.ok` alone also covers a completed 404 (orchestrator.ts).
+      retrieved: scanSignals.rslValidation !== null,
     },
     html: scanSignals.homepage.parsed,
     sitemap: scanSignals.sitemap.parsed,

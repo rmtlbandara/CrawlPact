@@ -48,6 +48,10 @@ Common causes:
 
 - **The line is outside a group.** A `Content-Signal` line before the first `User-agent` line
   applies to no crawler; move it into the `User-agent: *` group (or the group it is meant for).
+- **The line sits at the end of the file.** A `Content-Signal` line placed after the last
+  group's rules — even after a blank line or a comment — belongs to that last group under RFC 9309
+  grouping, so it may apply to one crawler rather than all of them. CrawlPact warns about this;
+  put the line inside the `User-agent: *` group instead.
 - **The values are not `yes` or `no`.** `ai-train=false` or `search=maybe` is reported as a
   warning and treated as unspecified.
 - **Your CDN or platform serves a different `robots.txt`.** Fetch

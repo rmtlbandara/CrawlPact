@@ -232,7 +232,10 @@ function detectDeclarationConflicts(input: PolicyEvaluationInput): Conflict[] {
 
   if (robotsSignals) {
     const ambiguous = robotsSignals.issues.filter(
-      (issue) => issue.code === "CONFLICTING_VALUES" || issue.code === "OUTSIDE_GROUP",
+      (issue) =>
+        issue.code === "CONFLICTING_VALUES" ||
+        issue.code === "OUTSIDE_GROUP" ||
+        issue.code === "DETACHED_FROM_GROUP",
     );
     if (ambiguous.length > 0) {
       conflicts.push({

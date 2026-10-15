@@ -77,6 +77,19 @@ describe("evaluateRobotsContentSignals", () => {
     expect(result.wildcard?.signals).toEqual({ "ai-train": "no" });
   });
 
+  it("warns when a line is detached from its group by blank or comment lines (Cloudflare's own robots.txt shape)", () => {
+    const result = evaluate(
+      "User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nAllow: /\n\n# Content Signals\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\n",
+    );
+    expect(result.groups[0]!.userAgents).toEqual(["GPTBot"]);
+    expect(result.wildcard).toBeNull();
+    expect(result.issues.map((i) => i.code)).toEqual(["DETACHED_FROM_GROUP"]);
+  });
+
+  it("does not warn for a line directly under its group's rules", () => {
+    expect(evaluate("User-agent: *\nAllow: /\nContent-Signal: ai-train=no\n").issues).toEqual([]);
+  });
+
   it("applies one Content-Signal to every user agent of a multi-agent group", () => {
     const result = evaluate(
       "User-agent: BotA\nUser-agent: BotB\nContent-Signal: ai-train=no\nDisallow: /\n",

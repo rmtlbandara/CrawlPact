@@ -94,6 +94,7 @@ export type ContentSignalIssueCode =
   | "CONFLICTING_VALUES"
   | "EMPTY_DIRECTIVE"
   | "OUTSIDE_GROUP"
+  | "DETACHED_FROM_GROUP"
   | "TESTING_EXTENSION";
 
 export type ContentSignalIssue = {
@@ -274,6 +275,21 @@ export function evaluateRobotsContentSignals(parsed: ParsedRobots): RobotsConten
     }
 
     const { groupIndex, userAgents, groupStartLine } = directive.scope;
+    // A line after its group's last rule, separated from it by blank or comment lines, still
+    // belongs to that group under RFC 9309 grouping — but it is often written meaning "all
+    // crawlers" (Cloudflare's own robots.txt does this). Say so instead of silently scoping it.
+    const groupEndLine = parsed.groups[groupIndex]!.endLine;
+    if (directive.lineNumber > groupEndLine + 1) {
+      const between = parsed.lines.slice(groupEndLine, directive.lineNumber - 1);
+      if (between.some((line) => line.kind === "blank" || line.kind === "comment")) {
+        issues.push({
+          code: "DETACHED_FROM_GROUP",
+          severity: "warning",
+          lineNumber: directive.lineNumber,
+          message: `Line ${directive.lineNumber} comes after the rules of the group for ${userAgents.join(", ")}, separated by blank or comment lines. Under RFC 9309 grouping it applies to that group only. If it is meant for every crawler, move it into the User-agent: * group.`,
+        });
+      }
+    }
     let group = byGroup.get(groupIndex);
     if (!group) {
       group = {

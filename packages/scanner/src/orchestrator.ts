@@ -155,7 +155,10 @@ export async function runScan(
       fetch: rslFetch,
       parsed: rslFetch?.ok ? parseRsl(rslFetch.body) : null,
     };
-    rslValidation = rslFetch?.ok ? validateRsl(rslFetch.body) : null;
+    // `ok` means the request completed; only a 2xx body is a licence document. A 404 page is
+    // "not retrieved", never "an invalid licence".
+    const found = rslFetch?.ok === true && rslFetch.statusCode >= 200 && rslFetch.statusCode < 300;
+    rslValidation = found ? validateRsl(rslFetch.body) : null;
   }
 
   return {

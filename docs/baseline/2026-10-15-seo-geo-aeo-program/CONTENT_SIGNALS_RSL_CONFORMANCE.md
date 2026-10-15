@@ -12,19 +12,20 @@
 
 ## Content Signals — what is implemented
 
-| Behaviour                                                     | Implementation                                                                     |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Documented transport: `Content-Signal` lines in robots.txt    | `evaluateRobotsContentSignals` (`packages/scanner/src/signals/content-signals.ts`) |
-| Scope per User-agent group (RFC 9309 group span)              | `directiveScope` (`packages/robots/src/extension-directives.ts`)                   |
-| `search`, `ai-input`, `ai-train` = yes / no                   | resolved per group with evidence line numbers                                      |
-| Omitted signal                                                | reported as _unspecified_ — never as a block or consent                            |
-| Same signal declared yes and no in one group                  | `conflicting` + `CONFLICTING_VALUES` warning                                       |
-| Line before any User-agent line                               | `OUTSIDE_GROUP` warning; applied to no group                                       |
-| Invalid value, malformed pair, empty directive, duplicate key | warnings; value treated as unspecified                                             |
-| Non-lowercase key/value                                       | read case-insensitively; `NON_CANONICAL_CASE` note                                 |
-| Unknown key                                                   | preserved, `UNKNOWN_KEY` note, not interpreted                                     |
-| `use=immediate/reference/full` (Cloudflare: "testing")        | reported as a testing-stage extension, never folded into core signals              |
-| Homepage `Content-Signal` response header                     | still read and shown, labelled as a transport Cloudflare does not document         |
+| Behaviour                                                     | Implementation                                                                                                                   |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Documented transport: `Content-Signal` lines in robots.txt    | `evaluateRobotsContentSignals` (`packages/scanner/src/signals/content-signals.ts`)                                               |
+| Scope per User-agent group (RFC 9309 group span)              | `directiveScope` (`packages/robots/src/extension-directives.ts`)                                                                 |
+| `search`, `ai-input`, `ai-train` = yes / no                   | resolved per group with evidence line numbers                                                                                    |
+| Omitted signal                                                | reported as _unspecified_ — never as a block or consent                                                                          |
+| Same signal declared yes and no in one group                  | `conflicting` + `CONFLICTING_VALUES` warning                                                                                     |
+| Line before any User-agent line                               | `OUTSIDE_GROUP` warning; applied to no group                                                                                     |
+| Line after a group's rules, separated by blank/comment lines  | `DETACHED_FROM_GROUP` warning; still scoped to that group per RFC 9309 (found live on www.cloudflare.com/robots.txt, 2026-10-15) |
+| Invalid value, malformed pair, empty directive, duplicate key | warnings; value treated as unspecified                                                                                           |
+| Non-lowercase key/value                                       | read case-insensitively; `NON_CANONICAL_CASE` note                                                                               |
+| Unknown key                                                   | preserved, `UNKNOWN_KEY` note, not interpreted                                                                                   |
+| `use=immediate/reference/full` (Cloudflare: "testing")        | reported as a testing-stage extension, never folded into core signals                                                            |
+| Homepage `Content-Signal` response header                     | still read and shown, labelled as a transport Cloudflare does not document                                                       |
 
 Crawl permission is never read as use consent: no conflict compares a robots.txt Allow/Disallow
 with a Content Signal. The only cross-signal comparison is RSL `ai-train` vs the `User-agent: *`
