@@ -58,6 +58,11 @@ export const TRUST_CONFIG = {
   // by parsing page content. A review date may only change when the relevant document receives
   // a substantive review — never bumped automatically during an unrelated build.
   policyEffectiveDate: "2026-09-08",
+  // Terms of service only (terms.astro): revision 2026-10-15 — §11 now states that paid plans are
+  // billed monthly or annually as chosen at checkout, matching the owner-approved catalogue
+  // (docs/billing/APPROVED_PRICING_AND_ENTITLEMENT_MATRIX.md; monthly prices live since
+  // 2026-08-04). No other term changed. Acceptable use keeps policyEffectiveDate. RISK-048.
+  termsEffectiveDate: "2026-10-15",
   // Privacy policy only (privacy.astro): substantive revision 2026-09-29 — accurate Microsoft
   // Clarity disclosure (session replay actually live, Consent V2, Microsoft-domain cookies,
   // session storage, masking, revocation reload). Terms/AUP were not revised and keep the date
