@@ -863,6 +863,22 @@ summary through the research correction process, or record that an immutable pub
   unchanged.
 - **Owner**: Engineering · **Status**: resolved (pending production deploy)
 
+### RISK-055 — A 5xx robots.txt produced a "completed", scored audit (fixed 2026-10-15)
+
+- **Category**: Product accuracy · **Severity**: P2
+- **Impact**: `safeFetch` reports `ok` when a request completes, whatever the status. A robots.txt
+  answering 5xx (unreachable under RFC 9309) was parsed as if it were robots.txt — an HTML error
+  page — and the audit was saved as completed with a Policy Health Score. Found in production on
+  2026-10-15: a self-audit of crawlpact.com (every request from the Worker to its own hostname
+  gets Cloudflare 522) was recorded as "completed" and scored.
+- **Fix**: a 5xx robots.txt is not parsed; the audit is `incomplete`, unscored, and every crawler
+  shows `resource_unavailable` (`orchestrator.ts`, `run-audit.ts`). 4xx behaviour is unchanged.
+  Regression test in `audit-report-signals.integration.test.ts` (fails without the fix).
+- **Known limitation**: the production Worker cannot audit crawlpact.com itself (same-zone
+  fetch → 522). Fetching its own assets another way would add a fetch path outside the scanner
+  chokepoint (ADR-0005), so self-audits are run with the scanner outside the Worker.
+- **Owner**: Engineering · **Status**: resolved (pending production deploy)
+
 ---
 
 ## How to update this document
