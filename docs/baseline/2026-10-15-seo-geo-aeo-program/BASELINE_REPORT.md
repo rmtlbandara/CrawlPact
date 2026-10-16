@@ -41,11 +41,10 @@ Source audit: full SEO/GEO/AEO audit of 2026-10-13 (`seo-audit-crawlpact-com-202
 
 ## Measurement
 
-- Search Console (production D1 `gsc_daily_metrics`, 2026-09-13 → 2026-10-09): 317 impressions,
-  6 clicks; no commercial query better than ~position 76.
-- Real product events, 30 days to 2026-10-13: 165 `landing_viewed`, 7 `audit_started`,
-  6 `audit_completed`, 6 `checkout_opened` (4 actors), 1 `subscription_activated` (event counts,
-  not people; no verified external paying customer).
+- Search Console and first-party funnel baselines were taken read-only from production D1
+  (`gsc_daily_metrics`, `product_events` with `sample_source = 'real'`) on 2026-10-13. The figures
+  are commercially sensitive and are kept in the owner's audit report, not in this repository;
+  re-query the same tables for the same windows when measuring the 30/60/120-day checkpoints.
 - Lighthouse (repo gate, production, 2026-10-13, mobile, median of 3): performance 95–99,
   accessibility 100, SEO 100, LCP 1.7–2.3 s, CLS 0. CrUX: no field data (HTTP 404).
 - Repository: PUBLIC on GitHub; no open secret-scanning alerts; `pnpm secrets:scan` clean.
