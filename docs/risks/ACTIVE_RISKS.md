@@ -846,6 +846,9 @@ summary through the research correction process, or record that an immutable pub
 - **Mitigation**: behaviour is keyed to each scan's ruleset id
   (`packages/policy/src/ruleset.ts`); scans recorded under 2026.07.2 keep their original
   interpretation; rollback via `rollbackRulesetVersion` restores the old behaviour for new scans.
+- **Verified 2026-10-18**: first post-release sweep rescanned one domain (95 → 99) with no
+  website-change event or notification — attribution behaved as designed. Possible follow-up: a
+  timeline note when a score moves only because the ruleset changed.
 - **Owner**: Engineering · **Review date**: 2026-11-15 · **Status**: open (monitored)
 
 ### RISK-054 — Anonymous audit limit counted RUM beacons and other actions (fixed 2026-10-15)
