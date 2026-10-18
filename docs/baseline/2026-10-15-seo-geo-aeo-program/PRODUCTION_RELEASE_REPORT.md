@@ -87,3 +87,21 @@ in merged history were not rewritten. Public pages expose no internal paths (CP-
 RISK-049 repository visibility · RISK-050 dataset licence · RISK-051 CrawlPact's own AI
 preferences · RISK-052 CSP nonces (deferred hardening) · RISK-053 score changes under 2026.10.1
 (monitor after the 2026-10-16 sweep).
+
+## Post-release checks (2026-10-18)
+
+- **Production unchanged**: Worker `bb01a0e0` still serving; main CI for the docs-only record
+  (`c46c4ed`) first failed only because GitHub's account artifact-storage quota rejected report
+  uploads (gitleaks itself reported "no leaks found") plus the known E2E flake set. Re-run on 2026-10-18 (run 38891267441): all jobs passed.
+- **RISK-053 (score change under 2026.10.1)**: the first scheduled sweep after release
+  (2026-10-16 03:00 UTC) rescanned one monitored domain under `rules_2026_10_1`; its score moved
+  95 → 99 with no website or registry change. Change attribution correctly produced no
+  website-change event and no notification; the report and finding rows name ruleset 2026.10.1,
+  and `/scoring/` explains why optional declarations are now neutral. Residual: the domain
+  timeline does not itself say "ruleset updated" when only the score moves — recorded on
+  RISK-053 as a possible follow-up, not a defect.
+- **Anonymous audit path (RISK-054 follow-up)**: a real audit from the homepage form on
+  2026-10-18 succeeded (HTTP 200, report under ruleset 2026.10.1). No other anonymous audits
+  were recorded 2026-10-16 → 2026-10-18 while homepage views continued; that is visitor
+  behaviour consistent with the pre-release baseline, not a blocked path. Test audits by the
+  release engineer: four on 2026-10-15, one on 2026-10-18 (recorded as ordinary events).
