@@ -78,25 +78,25 @@
     "performance:scan": "vitest run --project integration apps/web/tests/integration/persist-scan-benchmark.integration.test.ts"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.13.0",
+    "@axe-core/playwright": "4.14.0",
     "@eslint/js": "9.39.5",
-    "@playwright/test": "1.62.1",
-    "@types/node": "26.2.0",
-    "@typescript-eslint/eslint-plugin": "8.67.0",
-    "@typescript-eslint/parser": "8.67.0",
+    "@playwright/test": "1.64.1",
+    "@types/node": "26.6.5",
+    "@typescript-eslint/eslint-plugin": "8.72.0",
+    "@typescript-eslint/parser": "8.72.0",
     "@vitest/coverage-v8": "4.1.10",
     "eslint": "9.39.5",
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-astro": "1.7.0",
     "eslint-plugin-jsx-a11y": "6.10.2",
-    "globals": "17.11.0",
+    "globals": "17.13.0",
     "jsonc-parser": "^3.3.1",
-    "lighthouse": "13.4.1",
-    "prettier": "3.9.6",
+    "lighthouse": "13.5.0",
+    "prettier": "3.9.10",
     "prettier-plugin-astro": "0.14.1",
     "typescript": "6.0.3",
     "vitest": "4.1.10",
-    "wrangler": "4.123.0",
-    "yaml": "2.9.0"
+    "wrangler": "4.152.0",
+    "yaml": "2.9.1"
   }
 }
