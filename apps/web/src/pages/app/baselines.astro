@@ -1,12 +1,12 @@
 ---
 export const prerender = false;
-import AppLayout from "../../../layouts/AppLayout.astro";
-import { BaselineReview } from "../../../components/policy/BaselineReview";
+import AppLayout from "../../layouts/AppLayout.astro";
+import { BaselineReview } from "../../components/policy/BaselineReview";
 import { createDb } from "@crawlpact/database";
-import { getEnv } from "../../../lib/env";
-import { getPageSession } from "../../../lib/auth/page-session";
-import { getPlan } from "../../../lib/plan";
-import { listGroups } from "../../../lib/groups";
+import { getEnv } from "../../lib/env";
+import { getPageSession } from "../../lib/auth/page-session";
+import { getPlan } from "../../lib/plan";
+import { listGroups } from "../../lib/groups";
 
 const db = createDb(getEnv().DB);
 const result = await getPageSession(db, Astro.request);
@@ -26,7 +26,6 @@ const groups = plan.domainGroupsEnabled ? await listGroups(db, user.id) : [];
         evidence and actions.
       </p>
     </div>
-    <a href="/app/workspace" class="text-supporting text-brand-700 underline">Back to workspace</a>
   </div>
   <div class="mt-6">
     {

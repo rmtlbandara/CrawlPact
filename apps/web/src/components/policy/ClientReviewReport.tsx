@@ -9,7 +9,6 @@ import {
 } from "./baseline-review-format";
 
 export type ClientReportRow = {
-  domainId: string;
   displayName: string;
   canonicalOrigin: string;
   monitoringFrequency: "none" | "monthly" | "weekly";
@@ -128,7 +127,7 @@ export function ClientReviewReport(props: ClientReportProps) {
         </h2>
         {props.rows.map((row) => (
           <div
-            key={row.domainId}
+            key={row.canonicalOrigin}
             className="break-inside-avoid rounded-card border border-neutral-200 bg-white p-4 print:border-neutral-400"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">

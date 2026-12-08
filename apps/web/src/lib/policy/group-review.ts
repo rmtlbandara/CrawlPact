@@ -336,11 +336,14 @@ export function paginateBaselineReview(
 // Agency client-scoped group review shares.
 // ---------------------------------------------------------------------------
 
-export type ClientReviewRow = Omit<BaselineReviewRow, "groupId" | "groupName" | "actionPath">;
+export type ClientReviewRow = Omit<
+  BaselineReviewRow,
+  "domainId" | "groupId" | "groupName" | "actionPath"
+>;
 
-/** Strips everything internal: group identity, links into the app, scan ids. */
+/** Strips everything internal: domain and group ids, group names, links into the app. */
 export function toClientRow(row: BaselineReviewRow): ClientReviewRow {
-  const { groupId: _g, groupName: _n, actionPath: _a, ...rest } = row;
+  const { domainId: _d, groupId: _g, groupName: _n, actionPath: _a, ...rest } = row;
   return rest;
 }
 

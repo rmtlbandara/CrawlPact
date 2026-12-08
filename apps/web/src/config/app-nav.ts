@@ -35,6 +35,7 @@ export const APP_NAV: AppNavGroup[] = [
     items: [
       { label: "Agency workspace", href: "/app/workspace" },
       { label: "Groups", href: "/app/groups" },
+      { label: "Baseline review", href: "/app/baselines" },
       { label: "Agency branding", href: "/app/agency-branding" },
     ],
   },
