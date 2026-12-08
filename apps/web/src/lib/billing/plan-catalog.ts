@@ -76,6 +76,11 @@ export type PlanCatalogEntry = {
   privateAtomFeedEnabled: boolean;
   batchImportLimit: number;
   agencyBrandingEnabled: boolean;
+  /** December 2026 policy workflows — straight from the plan catalog (D1 `plans`). */
+  scenarioEvaluationsPerMonth: number;
+  scenarioPathsPerRun: number;
+  savedScenariosLimit: number;
+  baselineRevisionsRetained: number;
   /** null for Free — Free has no Paddle price at all, by design. */
   pricing: { month: PlanPriceOption; year: PlanPriceOption } | null;
 };
@@ -140,6 +145,10 @@ export async function getPlanCatalogEntry(
     privateAtomFeedEnabled: plan.privateAtomFeedEnabled,
     batchImportLimit: plan.batchImportLimit,
     agencyBrandingEnabled: plan.agencyBrandingEnabled,
+    scenarioEvaluationsPerMonth: plan.scenarioEvaluationsPerMonth,
+    scenarioPathsPerRun: plan.scenarioPathsPerRun,
+    savedScenariosLimit: plan.savedScenariosLimit,
+    baselineRevisionsRetained: plan.baselineRevisionsRetained,
     pricing,
   };
 }

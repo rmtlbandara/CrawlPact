@@ -59,6 +59,8 @@ export const SSR_INDEXABLE_ROUTES = [
   // Monitoring landing page (2026-10-15) — SSR because plan limits are read live from the
   // plan catalogue, like /pricing/.
   "/monitoring",
+  // AI Policy Scenario Lab (2026-12-08) — SSR: anonymous allowance and Free limits read live.
+  "/tools/policy-scenario-lab",
   "/status",
   "/changelog",
   "/scanner",

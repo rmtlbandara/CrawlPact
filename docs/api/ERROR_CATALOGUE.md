@@ -88,3 +88,15 @@ Every error response has the shape:
 | ------------------------ | ----------: | ------------------------------------------------------------------------------------- |
 | `ADMIN_REASON_REQUIRED`  |         400 | A sensitive admin action was attempted without a recorded reason.                     |
 | `ADMIN_ACTION_FORBIDDEN` |         403 | The caller is authenticated but not assigned the admin role required for this action. |
+
+## Policy workflows (December 2026 — Scenario Lab, Fix Packs, Baselines)
+
+| Code                        | HTTP status | Meaning                                                                                                                                                                          |
+| --------------------------- | ----------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FEATURE_DISABLED`          |         503 | The capability is switched off by its runtime flag (`feature_scenario_lab_enabled`, `feature_fix_packs_enabled`, `feature_policy_baselines_enabled`). Never a fabricated result. |
+| `SCENARIO_INPUT_INVALID`    |         400 | A policy is too large, a path is not a same-origin path, too many paths were supplied, or the candidate is empty or an HTML page.                                                |
+| `SCENARIO_QUOTA_EXCEEDED`   |         429 | The anonymous UTC-daily limit or the account's UTC-calendar-month scenario evaluation allowance is used up. Reopening/exporting saved results never counts.                      |
+| `SCENARIO_LIMIT_REACHED`    |         403 | Saving would exceed the plan's saved-scenario limit. Existing scenarios stay readable and exportable; delete one to save another.                                                |
+| `IDEMPOTENCY_CONFLICT`      |         409 | The same `Idempotency-Key` was reused with a different request payload.                                                                                                          |
+| `BASELINE_APPROVAL_INVALID` |         400 | The approval was missing the explicit confirmation statement, or its reference (fix pack, scenario or scan) is not usable.                                                       |
+| `BASELINE_CONFLICT`         |         409 | The active baseline changed while this approval was in flight; reload and approve again.                                                                                         |

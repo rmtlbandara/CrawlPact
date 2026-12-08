@@ -186,6 +186,8 @@ const API_OWNERSHIP_RULES: ApiRule[] = [
 
   // --- General prefix rules ---
   { test: (p) => matchesBoundary(p, "/api/audit"), ownership: "PUBLIC_ONLY" },
+  // Anonymous Scenario Lab (offline evaluation, no session) — the public tool page's API.
+  { test: (p) => matchesBoundary(p, "/api/scenario-lab"), ownership: "PUBLIC_ONLY" },
   { test: (p) => matchesBoundary(p, "/api/agency-branding"), ownership: "APP_ONLY" },
   { test: (p) => matchesBoundary(p, "/api/auth"), ownership: "APP_ONLY" },
   { test: (p) => matchesBoundary(p, "/api/account"), ownership: "APP_ONLY" },

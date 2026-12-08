@@ -7,7 +7,7 @@ import {
 } from "./baseline";
 import type { BaselineForComparison, BaselineObservation } from "./baseline";
 import { RULESET_2026_10_1, RULESET_2026_12_1 } from "./ruleset";
-import { TEST_CRAWLERS } from "./scenario.test";
+import { TEST_CRAWLERS } from "./test-fixtures";
 
 const INTENT = "User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n";
 

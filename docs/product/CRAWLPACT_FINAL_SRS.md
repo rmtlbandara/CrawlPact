@@ -4623,3 +4623,76 @@ The final product promise shall remain:
 > **CrawlPact helps website owners understand, manage and monitor their publicly declared AI crawler policy.**
 
 This document is the complete final approved SRS baseline for CrawlPact development.
+
+---
+
+# 41. December 2026 Amendment — Policy Workflows
+
+_Approved by the product owner on 2026-12-08 (execution order "CrawlPact FINAL Master Execution
+Prompt"). Architecture: ADR-0011. This amendment adds capability; it does not relax any earlier
+requirement, and §40's exclusions (no active crawler blocking, no server-log analytics) still
+apply — every workflow below simulates, advises or verifies; none changes a customer's site._
+
+## 41.1 Content Signals v2
+
+- Content-signal lines in robots.txt are attributed to their User-agent group with line
+  provenance; a token resolves to its own group, the `*` group, or **ambiguous** (own group has no
+  signals while `*` declares some). The HTTP header transport is labelled undocumented.
+- `search`, `ai-input`, `ai-train` take yes/no; absence means **not declared** (never "no");
+  `use=` is shown as an experimental extension, never folded into the three signals.
+- An error response (5xx/429/network/HTML) is never treated as an empty policy. Parsing is
+  RFC 9309 byte-bounded (512,000 bytes). No new fetches.
+- Content signals never change Robots Exclusion Protocol access. Acceptance:
+  `User-agent: *` / `Content-signal: search=yes, ai-train=no, use=reference` / `Allow: /` is
+  source-labelled while REP access for `/` is unchanged.
+
+## 41.2 AI Policy Scenario Lab
+
+- Public page `/tools/policy-scenario-lab/` and a signed-in workspace (`/app/scenario-lab`,
+  `/app/domains/:id/policy`). Offline, deterministic simulation of a candidate robots.txt against
+  a current one (pasted, none, the labelled illustration, or — signed in — the latest retained
+  scan) for every registry crawler and the selected paths. No fetch, scan or mutation.
+- Anonymous: 3 unsaved runs per UTC day per network (runtime-configurable). Signed in: monthly
+  evaluations, saved scenarios with history, opt-in revocable share links expiring in ≤ 30 days
+  (noindex, no-store, token hash stored).
+- Every value is labelled **Live observed / User supplied / Unchanged (assumed) / Simulated /
+  Missing / Unknown**. Copy never says "deployed", "crawler stopped", "ranking improved" or
+  "live verified". Acceptance: a broad `Allow: /` cannot override `Disallow: /private/`.
+
+## 41.3 Smart Policy Fix Packs
+
+- Same engine. States: **Draft / Validated in simulation / Needs manual review / Rejected as
+  unsafe**; only a live scan may say **Verified live**. Minimal-change planner (edit in place or a
+  dedicated group), collateral-change detection over rule-boundary coverage paths, provider-
+  managed (Cloudflare) blocks left untouched, source-dated recipes (generic, Cloudflare, WordPress,
+  Vercel, Astro). Copy/download on every plan with warnings. A pack is **stale** when the observed
+  source hash differs. Legacy append-only report suggestions are qualified, stored evidence is not
+  altered.
+
+## 41.4 Policy Baseline & Verify
+
+- One active baseline per saved domain, created only by explicit signed-in, CSRF-protected
+  approval of the statement: _"This records my intended policy. CrawlPact has not changed or
+  verified my site's configuration."_
+- **Verify live** runs the existing manual rescan (same quota, same scanner). A failed fetch is
+  **Inconclusive**. Outcomes: Match, Not yet matching, Website regression, User-approved
+  replacement, Registry-only change, Ruleset-only change, Mixed change, Inconclusive.
+- Scheduled monitoring (paid plans) compares each scan and notifies on a website regression or
+  mixed change through existing notifications/timeline semantics; Free has no automatic
+  monitoring. Retention follows plan history retention; deletion leaves no orphans.
+
+## 41.5 Entitlements (plan catalog)
+
+| Entitlement                    | Free | Solo    | Pro    | Agency |
+| ------------------------------ | ---- | ------- | ------ | ------ |
+| Scenario evaluations / month   | 15   | 75      | 300    | 1,200  |
+| Paths per scenario (incl. `/`) | 3    | 10      | 25     | 50     |
+| Saved scenarios                | 1    | 15      | 100    | 500    |
+| Prior baseline versions kept   | 0    | 3       | 5      | 10     |
+| Active baseline per domain     | 1    | 1       | 1      | 1      |
+| Automatic baseline monitoring  | None | Monthly | Weekly | Weekly |
+
+Prices, saved domains (1/5/25/100), manual rescans (2/5/10/20) and history retention
+(30 d/12 m/24 m/36 m) are unchanged. Quota periods are UTC calendar months; evaluations are
+reserved before processing, finalized on success and released on failure; retries with the same
+idempotency key are not charged; opening, exporting and sharing are free.

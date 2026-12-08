@@ -882,6 +882,53 @@ summary through the research correction process, or record that an immutable pub
   chokepoint (ADR-0005), so self-audits are run with the scanner outside the Worker.
 - **Owner**: Engineering · **Status**: resolved — live in production 2026-10-15 (Worker bb01a0e0), confirmed by a real audit
 
+### RISK-056 — Retained robots.txt snapshots are capped at 100,000 characters (found 2026-12-08)
+
+- **Category**: Product accuracy · **Severity**: P3
+- **Impact**: `persist-scan.ts` keeps at most 100,000 characters of a robots.txt body, while the
+  parser accepts up to 512,000 bytes. A Scenario Lab run or Fix Pack started from a saved scan of a
+  larger file cannot see the whole file.
+- **Mitigation (shipped)**: `loadRetainedRobots` treats a snapshot at the cap, or marked truncated,
+  as **unknown** — never as the policy — and asks the user to paste the full file. Fix Packs then
+  cannot reach "Validated in simulation". Baseline verification uses the scan's full in-memory
+  body, never the snapshot. Test: `policy-workflows.integration.test.ts` ("possibly truncated").
+- **Owner**: Engineering · **Status**: open (mitigated). Raising the cap is a storage decision
+  (D1 2 MB row limit) deferred until a real customer file needs it.
+
+### RISK-057 — Anonymous Scenario Lab limit is per network and check-then-record (found 2026-12-08)
+
+- **Category**: Abuse / capacity · **Severity**: P3
+- **Impact**: the anonymous 3-runs-per-UTC-day limit counts `security_events` by hashed
+  `CF-Connecting-IP`; concurrent requests from one network can each pass the check before any is
+  recorded, and visitors sharing a NAT share one allowance. A request without the header is not
+  limited (same as the anonymous audit limiter).
+- **Mitigation**: the evaluation is offline, bounded (512,000-byte inputs, ≤ 50 tokens × 3 paths
+  for anonymous runs, memoised evaluation ≈ 0.1 s worst case) and never fetches; only completed
+  runs are recorded; the limit is runtime-configurable and the feature has a kill switch
+  (`feature_scenario_lab_enabled`). Signed-in usage uses the atomic D1 ledger instead.
+- **Owner**: Engineering · **Status**: open (accepted for launch).
+
+### RISK-058 — Platform recipes rely on vendor documentation that does not state file precedence (found 2026-12-08)
+
+- **Category**: Product accuracy · **Severity**: P3
+- **Impact**: WordPress documents the `robots_txt` filter on its virtual robots.txt but not whether a
+  physical file takes precedence; no Vercel page states how a static `robots.txt` is served
+  relative to framework routes. A recipe could point a user at the wrong file.
+- **Mitigation**: each recipe lists only what its cited source says (source title, URL, checked
+  2026-12-08) and states the gap as a limitation; every recipe ends with "open /robots.txt and run
+  Verify live". Re-check sources by 2027-03-31.
+- **Owner**: Product · **Status**: open.
+
+### RISK-059 — No self-service export of saved scenarios and baselines (found 2026-12-08)
+
+- **Category**: Privacy / portability · **Severity**: P4
+- **Impact**: CrawlPact has no account-wide data export today; saved scenarios, Fix Packs and
+  baselines are viewable and individually copyable/downloadable but not exportable in bulk.
+- **Mitigation**: deletion is complete (cascade, tested); each Fix Pack and candidate file can be
+  downloaded as text. A bulk export belongs with a general account-export feature, not this
+  amendment.
+- **Owner**: Product · **Status**: open.
+
 ---
 
 ## How to update this document

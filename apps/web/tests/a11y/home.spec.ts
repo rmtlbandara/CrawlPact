@@ -32,6 +32,7 @@ const ROUTES = [
   "/crawlers/amazonbot",
   "/tools",
   "/tools/ai-crawler-checker",
+  "/tools/policy-scenario-lab",
   "/observatory",
   // Its release-history table is always wider than its container, so it scrolls
   // — the scroll region must be keyboard-focusable (axe scrollable-region-focusable).
@@ -166,6 +167,20 @@ test.describe("authenticated routes", () => {
     const displayName = `A11y Continue ${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
     await registerNewAccount(page, displayName);
     await page.goto("/app/continue");
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+      .analyze();
+    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
+
+  test("the app Scenario Lab (December 2026 policy workflows) has no automatically detectable WCAG 2.2 AA violations", async ({
+    page,
+  }) => {
+    await addVirtualAuthenticator(page);
+    const displayName = `A11y Scenario ${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+    await registerNewAccount(page, displayName);
+    await page.goto("/app/scenario-lab");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
       .analyze();

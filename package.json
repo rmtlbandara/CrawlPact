@@ -98,5 +98,10 @@
     "vitest": "4.1.10",
     "wrangler": "4.123.0",
     "yaml": "2.9.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@>=7.0.0 <7.1.0": "7.1.2"
+    }
   }
 }

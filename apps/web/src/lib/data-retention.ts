@@ -1,4 +1,6 @@
-import { and, count, eq, inArray, isNotNull, isNull, lt, notInArray } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull, lt, notInArray, or } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { ACCOUNT_DELETION_GRACE_PERIOD_DAYS } from "./account";
@@ -593,6 +595,109 @@ async function purgeExpiredOAuthIntents(
   return { ...emptyCategoryResult(), affected, backlogRemaining };
 }
 
+/**
+ * Shared chunked delete for the December 2026 policy-workflow categories
+ * below — the same bounded shape as every other category in this file.
+ */
+async function chunkedDelete(
+  db: Database,
+  table: SQLiteTable & { id: unknown },
+  where: SQL | undefined,
+  dryRun: boolean,
+  chunkSize: number,
+  maxChunks: number,
+): Promise<CategoryResult> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- drizzle's table generics
+  const t = table as any;
+  if (dryRun) {
+    const [row] = await db.select({ n: count() }).from(t).where(where);
+    return { ...emptyCategoryResult(), wouldAffect: Number(row?.n ?? 0) };
+  }
+  let affected = 0;
+  let lastChunkFull = false;
+  for (let i = 0; i < maxChunks; i++) {
+    const result = await db.delete(t).where(where).limit(chunkSize).returning({ id: t.id });
+    affected += result.length;
+    lastChunkFull = result.length === chunkSize;
+    if (!lastChunkFull) break;
+  }
+  const backlogRemaining = lastChunkFull
+    ? await hasRowsMatching(
+        db.select({ n: count() }).from(t).where(where) as Promise<{ n: number }[]>,
+      )
+    : false;
+  return { ...emptyCategoryResult(), affected, backlogRemaining };
+}
+
+/** Scenario share links: deleted 7 days after they expire or are revoked (they already stop
+ * resolving at that instant — this only removes the dead token hash). */
+async function purgeExpiredScenarioShares(
+  db: Database,
+  now: Date,
+  dryRun: boolean,
+  chunkSize: number,
+  maxChunks: number,
+): Promise<CategoryResult> {
+  const cutoff = daysAgo(7, now);
+  const where = or(
+    lt(schema.scenarioShares.expiresAt, cutoff),
+    lt(schema.scenarioShares.revokedAt, cutoff),
+  );
+  return chunkedDelete(db, schema.scenarioShares, where, dryRun, chunkSize, maxChunks);
+}
+
+/** Scenario usage ledger: only the current UTC month is ever counted; ~13 months are kept for
+ * admin capacity views and dispute questions, then deleted. */
+async function purgeExpiredScenarioUsage(
+  db: Database,
+  now: Date,
+  dryRun: boolean,
+  chunkSize: number,
+  maxChunks: number,
+): Promise<CategoryResult> {
+  const where = lt(schema.scenarioUsage.createdAt, daysAgo(400, now));
+  return chunkedDelete(db, schema.scenarioUsage, where, dryRun, chunkSize, maxChunks);
+}
+
+/** Baseline verification history follows the domain owner's current plan history retention
+ * (Free 30 days … Agency 36 months), exactly like owned-domain scan history. */
+async function purgeExpiredBaselineVerifications(
+  db: Database,
+  now: Date,
+  dryRun: boolean,
+  chunkSize: number,
+  maxChunks: number,
+): Promise<CategoryResult> {
+  const plans = await db
+    .select({ id: schema.plans.id, retentionDays: schema.plans.historyRetentionDays })
+    .from(schema.plans);
+  const total = emptyCategoryResult();
+  if (dryRun) total.wouldAffect = 0;
+  for (const plan of plans) {
+    const domainIdsOnPlan = db
+      .select({ id: schema.domains.id })
+      .from(schema.domains)
+      .innerJoin(schema.users, eq(schema.domains.ownerUserId, schema.users.id))
+      .where(eq(schema.users.planId, plan.id));
+    const where = and(
+      inArray(schema.baselineVerifications.domainId, domainIdsOnPlan),
+      lt(schema.baselineVerifications.createdAt, daysAgo(plan.retentionDays, now)),
+    );
+    const result = await chunkedDelete(
+      db,
+      schema.baselineVerifications,
+      where,
+      dryRun,
+      chunkSize,
+      maxChunks,
+    );
+    total.affected += result.affected;
+    if (dryRun) total.wouldAffect = (total.wouldAffect ?? 0) + (result.wouldAffect ?? 0);
+    total.backlogRemaining = total.backlogRemaining || result.backlogRemaining;
+  }
+  return total;
+}
+
 const CATEGORIES = [
   "expired_audit_continuations",
   "expired_oauth_intents",
@@ -605,6 +710,9 @@ const CATEGORIES = [
   "expired_pilot_feedback_comments",
   "expired_security_events",
   "expired_read_notifications",
+  "expired_scenario_shares",
+  "expired_scenario_usage",
+  "expired_baseline_verifications",
 ] as const;
 type Category = (typeof CATEGORIES)[number];
 
@@ -672,6 +780,11 @@ export async function runDataRetentionPurge(
       purgeExpiredSecurityEvents(db, now, dryRun, chunkSize, maxChunks),
     expired_read_notifications: () =>
       purgeExpiredReadNotifications(db, now, dryRun, chunkSize, maxChunks),
+    expired_scenario_shares: () =>
+      purgeExpiredScenarioShares(db, now, dryRun, chunkSize, maxChunks),
+    expired_scenario_usage: () => purgeExpiredScenarioUsage(db, now, dryRun, chunkSize, maxChunks),
+    expired_baseline_verifications: () =>
+      purgeExpiredBaselineVerifications(db, now, dryRun, chunkSize, maxChunks),
   };
 
   const categories = {} as Record<Category, CategoryResult>;

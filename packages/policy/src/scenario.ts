@@ -1,4 +1,9 @@
-import { evaluateRobots, parseRobotsTxt, utf8ByteLength } from "@crawlpact/robots";
+import {
+  evaluateRobots,
+  findApplicableGroups,
+  parseRobotsTxt,
+  utf8ByteLength,
+} from "@crawlpact/robots";
 import type { ParsedRobots, RobotsIssue, RobotsSemantics } from "@crawlpact/robots";
 import { contentSignalsForToken, evaluateRobotsContentSignals } from "@crawlpact/scanner";
 import type { ContentSignalIssue, TokenContentSignals } from "@crawlpact/scanner";
@@ -181,6 +186,7 @@ export class ScenarioInputError extends Error {
 // Input validation
 // ---------------------------------------------------------------------------
 
+// eslint-disable-next-line no-control-regex -- rejecting control characters is the point.
 const CONTROL_OR_SPACE = /[\u0000- \u007f]/;
 
 /**
@@ -332,6 +338,36 @@ const UNKNOWN_CELL: OutcomeCell = {
     "No usable current policy is available, so the current outcome is unknown — it is never assumed to be allowed.",
 };
 
+/**
+ * Per-policy memo. A cell's outcome depends only on the set of groups that
+ * apply to the token and the path (RFC 9309 §2.2.1 group selection, then
+ * longest match), so every token that falls through to the same group —
+ * typically `User-agent: *` — shares one evaluation per path. The only
+ * token-specific explanation is the "no applicable group" case, which is
+ * cheap and never cached. Weakly keyed, so nothing outlives the request.
+ */
+const cellMemo = new WeakMap<
+  ParsedRobots,
+  { groupKeyByToken: Map<string, string>; cells: Map<string, OutcomeCell> }
+>();
+
+function groupKeyFor(parsed: ParsedRobots, token: string): string {
+  let memo = cellMemo.get(parsed);
+  if (!memo) {
+    memo = { groupKeyByToken: new Map(), cells: new Map() };
+    cellMemo.set(parsed, memo);
+  }
+  const lower = token.toLowerCase();
+  let key = memo.groupKeyByToken.get(lower);
+  if (key === undefined) {
+    key = findApplicableGroups(parsed.groups, token)
+      .map((group) => parsed.groups.indexOf(group))
+      .join(",");
+    memo.groupKeyByToken.set(lower, key);
+  }
+  return key;
+}
+
 export function evaluateCell(
   parsed: ParsedRobots | null,
   token: string,
@@ -339,6 +375,23 @@ export function evaluateCell(
   semantics: RobotsSemantics,
 ): OutcomeCell {
   if (!parsed) return UNKNOWN_CELL;
+  const groupKey = groupKeyFor(parsed, token);
+  if (groupKey === "") return computeCell(parsed, token, path, semantics);
+  const memo = cellMemo.get(parsed)!;
+  const cacheKey = `${semantics}\u0000${groupKey}\u0000${path}`;
+  const cached = memo.cells.get(cacheKey);
+  if (cached) return cached;
+  const cell = computeCell(parsed, token, path, semantics);
+  memo.cells.set(cacheKey, cell);
+  return cell;
+}
+
+function computeCell(
+  parsed: ParsedRobots,
+  token: string,
+  path: string,
+  semantics: RobotsSemantics,
+): OutcomeCell {
   const trace = evaluateRobots(parsed, token, path, { semantics });
   const result = trace.result === "mixed" ? "unknown" : trace.result;
   return {

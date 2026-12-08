@@ -1,0 +1,103 @@
+---
+// Domain policy workspace (December 2026 policy-workflows amendment): Scenario Lab seeded from the
+// latest retained scan, Smart Policy Fix Packs and the Approved baseline with Verify live.
+export const prerender = false;
+import AppLayout from "../../../../layouts/AppLayout.astro";
+import { PolicyWorkspace } from "../../../../components/policy/PolicyWorkspace";
+import { ErrorState } from "@crawlpact/ui";
+import { createDb } from "@crawlpact/database";
+import { getEnv } from "../../../../lib/env";
+import { getPageSession } from "../../../../lib/auth/page-session";
+import { getOwnedDomain } from "../../../../lib/domains";
+import { getPlan } from "../../../../lib/plan";
+import { getBoolConfig } from "../../../../lib/runtime-config";
+import { countUsage, nextUtcPeriodStart } from "../../../../lib/policy/quota";
+import { countSavedScenarios } from "../../../../lib/policy/scenarios";
+import { listFixPacks } from "../../../../lib/policy/fix-packs";
+import { BASELINE_APPROVAL_STATEMENT, listBaselineHistory } from "../../../../lib/policy/baselines";
+import {
+  ILLUSTRATION_CANDIDATE,
+  ILLUSTRATION_CURRENT,
+  ILLUSTRATION_LABEL,
+  ILLUSTRATION_PATHS,
+} from "../../../../lib/policy/illustration";
+
+const db = createDb(getEnv().DB);
+const session = await getPageSession(db, Astro.request);
+if (!session) return Astro.redirect("/sign-in");
+const { user } = session;
+
+const { domainId } = Astro.params;
+const domain = domainId ? await getOwnedDomain(db, user.id, domainId) : null;
+const plan = domain ? await getPlan(db, user.planId) : null;
+
+const data =
+  domain && plan
+    ? {
+        used: await countUsage(db, user.id),
+        saved: await countSavedScenarios(db, user.id),
+        packs: await listFixPacks(db, user.id, domain),
+        baseline: await listBaselineHistory(db, domain.id, user.planId),
+        fixPacksEnabled: await getBoolConfig(db, "feature_fix_packs_enabled", true),
+        baselinesEnabled: await getBoolConfig(db, "feature_policy_baselines_enabled", true),
+      }
+    : null;
+---
+
+<AppLayout
+  title={domain ? `${domain.displayName} — Policy` : "Policy"}
+  displayName={user.displayName}
+>
+  {
+    !domain || !plan || !data ? (
+      <ErrorState
+        title="Domain not found"
+        description="This domain doesn't exist or isn't saved to your account."
+      />
+    ) : (
+      <>
+        <a href={`/app/domains/${domain.id}`} class="text-supporting font-medium text-brand-700">
+          ← {domain.displayName}
+        </a>
+        <h1 class="mt-3 text-h1 text-neutral-950">Policy workspace</h1>
+        <p class="mt-1 max-w-3xl text-body text-neutral-700">
+          Simulate a change, get the smallest validated fix, and record the policy you intend this
+          site to serve. CrawlPact never edits your site: every change is yours to deploy, and only
+          a fresh scan shows what is live.
+        </p>
+        <div class="mt-6">
+          <PolicyWorkspace
+            client:load
+            domain={{
+              id: domain.id,
+              name: domain.displayName,
+              scanId: domain.lastScanId,
+              preset: domain.preset,
+            }}
+            lab={{
+              pathsLimit: plan.scenarioPathsPerRun,
+              illustration: {
+                current: ILLUSTRATION_CURRENT,
+                candidate: ILLUSTRATION_CANDIDATE,
+                paths: ILLUSTRATION_PATHS,
+                label: ILLUSTRATION_LABEL,
+              },
+              usage: {
+                used: data.used,
+                limit: plan.scenarioEvaluationsPerMonth,
+                resetsAt: nextUtcPeriodStart(),
+                saved: data.saved,
+                savedLimit: plan.savedScenariosLimit,
+              },
+            }}
+            fixPacks={data.packs}
+            baseline={{ ...data.baseline, approvalStatement: BASELINE_APPROVAL_STATEMENT }}
+            monitoringIncluded={plan.monitoringFrequency !== "none"}
+            fixPacksEnabled={data.fixPacksEnabled}
+            baselinesEnabled={data.baselinesEnabled}
+          />
+        </div>
+      </>
+    )
+  }
+</AppLayout>

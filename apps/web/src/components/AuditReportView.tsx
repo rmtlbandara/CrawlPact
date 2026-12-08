@@ -333,6 +333,12 @@ export function AuditReportView({
         <p className="mt-2 text-body text-neutral-700">
           Copyable additions to your robots.txt. CrawlPact never modifies your website directly.
         </p>
+        <p className="mt-1 text-supporting text-neutral-600">
+          These additions are appended for each misaligned crawler and are not simulated against the
+          rest of your file: a broader rule elsewhere, a platform-managed block or a CDN setting can
+          still change the result. Test the full file before deploying — signed-in users can
+          generate a minimal, simulation-validated Fix Pack from a saved domain's Policy workspace.
+        </p>
         <div className="mt-4">
           <DiffViewer lines={diffLines} />
         </div>

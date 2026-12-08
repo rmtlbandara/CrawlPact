@@ -18,6 +18,18 @@ gated behind `AUDIT_ENGINE_ENABLED` the way scanning is). Tested against a real 
 | Billing reconciliation records | As legally and operationally required | ✅ Kept indefinitely and now **provably survives account deletion** (see below) — `transactions`/`webhook_events` were never purged, but see the Part 3 Step 21 fix note for why "never purged" alone wasn't actually true before this pass |
 | Deleted account private data   | Purge within 30 days where permitted  | ✅ Hard-deleted after the 30-day cancellable grace period, cascading through every owned table via `ON DELETE CASCADE`                                                                                                                      |
 
+### Policy workflows (SRS §41, migration 0046)
+
+| Data                                 | Retention                                                                            | Enforcement                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Saved scenarios (`policy_scenarios`) | Until the user deletes them or the account is purged                                 | Bounded by plan `saved_scenarios_limit`; `ON DELETE CASCADE` from users/domains |
+| Scenario share links                 | ≤ 30 days; row deleted 7 days after expiry/revocation (only a hash is kept)          | ✅ `expired_scenario_shares` category                                           |
+| Scenario usage ledger                | ~13 months (400 days)                                                                | ✅ `expired_scenario_usage` category                                            |
+| Fix Packs                            | Latest 20 versions per domain                                                        | ✅ pruned on each generation (`pruneFixPacks`); cascade on user/domain deletion |
+| Approved baselines                   | Active + plan's prior versions in full (0/3/5/10); older keep approval metadata only | ✅ `pruneBaselineRevisions` on each approval                                    |
+| Baseline verifications               | The owner's plan history retention (30 d / 12 m / 24 m / 36 m)                       | ✅ `expired_baseline_verifications` category                                    |
+| Anonymous Scenario Lab input         | Not stored                                                                           | Evaluated in memory; only a hashed-IP `rate_limit` security event is recorded   |
+
 A domain's _current_ scan (`domains.last_scan_id`) is always kept regardless of age, even past
 the retention cutoff — deleting it would leave the domain's displayed score/report pointing at a
 row that no longer exists. Only older, superseded scans for that domain are purged.

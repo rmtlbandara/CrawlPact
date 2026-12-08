@@ -26,6 +26,7 @@ export const APP_NAV: AppNavGroup[] = [
     items: [
       { label: "Overview", href: "/app", exact: true },
       { label: "Domains", href: "/app/domains" },
+      { label: "Scenario Lab", href: "/app/scenario-lab" },
       { label: "Notifications", href: "/app/notifications", badge: "notifications" },
     ],
   },

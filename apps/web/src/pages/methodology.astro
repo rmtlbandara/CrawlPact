@@ -59,6 +59,12 @@ const lastSubstantiveUpdate = new Date(
       <code>Allow</code>/<code>Disallow</code> directives. Original text, line numbers, and group boundaries
       are preserved so every result can cite its exact evidence.
     </p>
+    <p class="mt-3 text-body text-neutral-700">
+      Since ruleset 2026.12.1 (8 December 2026), new scans also follow three RFC 9309 details: an
+      empty <code>Disallow:</code> or <code>Allow:</code> rule matches nothing, and paths are compared
+      after percent-encoding normalisation. Scans evaluated under an earlier ruleset keep the result they
+      were evaluated with.
+    </p>
 
     <h2 class="mt-8 text-h2 text-neutral-950">
       Declared policy vs. observed response vs. actual behaviour
@@ -69,6 +75,17 @@ const lastSubstantiveUpdate = new Date(
       and <strong>actual crawler behaviour</strong> (what an external crawler truly does — which a public
       configuration audit cannot prove). See{" "}
       <a href="/limitations/" class="text-brand-700 underline underline-offset-2">limitations</a>.
+    </p>
+
+    <h2 class="mt-8 text-h2 text-neutral-950">Simulations, Fix Packs and baselines</h2>
+    <p class="mt-3 text-body text-neutral-700">
+      The <a href="/tools/policy-scenario-lab/" class="text-brand-700 underline underline-offset-2"
+        >Scenario Lab</a
+      > and Fix Packs evaluate robots.txt text offline with the same engine and ruleset as a scan; they
+      never fetch a site or change one. A Fix Pack can be "Validated in simulation", never "verified live".
+      An approved baseline records the owner's intended policy; only a later scan of the live site — Verify
+      live or scheduled monitoring — can show whether the site serves it, and a failed fetch is reported
+      as inconclusive.
     </p>
 
     <h2 class="mt-8 text-h2 text-neutral-950">Determinism</h2>

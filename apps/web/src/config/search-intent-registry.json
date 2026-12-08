@@ -22,6 +22,10 @@
       "owner": "/tools/content-signals-checker/"
     },
     {
+      "intent": "robots.txt change simulator",
+      "owner": "/tools/policy-scenario-lab/"
+    },
+    {
       "intent": "robots.txt syntax",
       "owner": "/guides/robots-txt-syntax-basics/"
     },

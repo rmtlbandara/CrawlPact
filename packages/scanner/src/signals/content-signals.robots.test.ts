@@ -193,3 +193,58 @@ describe("parseContentSignals (legacy header transport, unchanged)", () => {
     });
   });
 });
+
+describe("contentSignalsForToken (Content Signals v2, SRS §41.1)", () => {
+  // Re-imported locally so this block stays self-contained.
+  const resolve = async (text: string, token: string) => {
+    const { contentSignalsForToken } = await import("./content-signals");
+    const parsed = parseRobotsTxt(text);
+    return contentSignalsForToken(parsed, evaluateRobotsContentSignals(parsed), token);
+  };
+
+  it("uses the token's own group, with line provenance", async () => {
+    const r = await resolve(
+      "User-agent: *\nContent-signal: search=yes\nAllow: /\n\nUser-agent: GPTBot\nContent-signal: ai-train=no\nDisallow: /\n",
+      "gptbot",
+    );
+    expect(r.scope).toBe("exact_group");
+    expect(r.signals).toEqual({ "ai-train": "no" });
+    expect(r.evidenceLines).toEqual([6]);
+  });
+
+  it("falls back to the wildcard group for a token without a group of its own", async () => {
+    const r = await resolve(
+      "User-agent: *\nContent-signal: search=yes, ai-train=no, use=reference\nAllow: /",
+      "AnyBot",
+    );
+    expect(r.scope).toBe("wildcard_group");
+    expect(r.signals).toEqual({ search: "yes", "ai-train": "no" });
+    expect(r.signals["ai-input"]).toBeUndefined(); // absence = not declared, never "no"
+    expect(r.useExtension?.value).toBe("reference");
+  });
+
+  it("is ambiguous when the token's own group declares nothing but the wildcard group does", async () => {
+    const r = await resolve(
+      "User-agent: *\nContent-signal: ai-train=no\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /private/\n",
+      "GPTBot",
+    );
+    expect(r.scope).toBe("ambiguous");
+    expect(r.signals).toEqual({});
+    expect(r.wildcardSignals).toEqual({ "ai-train": "no" });
+  });
+
+  it("treats consecutive User-agent lines with no rule between them as one group (RFC 9309 §2.1)", async () => {
+    const r = await resolve(
+      "User-agent: *\nContent-signal: search=yes\nUser-agent: GPTBot\nDisallow: /\n",
+      "GPTBot",
+    );
+    expect(r.scope).toBe("exact_group");
+    expect(r.signals).toEqual({ search: "yes" });
+  });
+
+  it("is not declared when no group carries signals", async () => {
+    const r = await resolve("User-agent: *\nDisallow: /x\n", "GPTBot");
+    expect(r.scope).toBe("not_declared");
+    expect(r.signals).toEqual({});
+  });
+});

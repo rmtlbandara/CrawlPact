@@ -97,6 +97,12 @@ const monitoringDisplayState = !domain
                 label={monitoringDisplayState}
               />
             )}
+            <a
+              href={`/app/domains/${domain.id}/policy/`}
+              class="inline-block rounded-control border border-neutral-300 bg-white px-4 py-2 text-body font-medium text-neutral-800 hover:bg-neutral-50"
+            >
+              Policy workspace
+            </a>
             {domain.lastScanId && (
               <a
                 href={`/audit/${domain.lastScanId}`}

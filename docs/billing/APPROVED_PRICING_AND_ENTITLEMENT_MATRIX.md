@@ -70,6 +70,27 @@ values**: every one of these already matches the live `plans` table exactly
 representation changes (single annual price → monthly + yearly, with real Paddle price IDs
 stored instead of env-var-only mapping).
 
+## Policy-workflow entitlements (added 2026-12-08 — SRS §41, ADR-0011)
+
+Owner-approved additions; **prices and every entitlement above are unchanged**. Stored as `plans`
+columns (migration `0046_policy_workflows.sql`, mirrored in `packages/database/seed/reference-data.sql`)
+and read through `getPlan()` / `getPlanCatalog()` — never hard-coded in UI copy.
+
+| Feature                                | Free                                                                                        | Solo    | Pro    | Agency | `plans` column                   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------- | ------- | ------ | ------ | -------------------------------- |
+| Scenario evaluations / UTC month       | 15                                                                                          | 75      | 300    | 1,200  | `scenario_evaluations_per_month` |
+| Paths per scenario (root `/` included) | 3                                                                                           | 10      | 25     | 50     | `scenario_paths_per_run`         |
+| Saved scenarios                        | 1                                                                                           | 15      | 100    | 500    | `saved_scenarios_limit`          |
+| Prior baseline versions kept (full)    | 0                                                                                           | 3       | 5      | 10     | `baseline_revisions_retained`    |
+| Active baseline per saved domain       | 1                                                                                           | 1       | 1      | 1      | product invariant (unique index) |
+| Automatic baseline monitoring          | None                                                                                        | Monthly | Weekly | Weekly | existing `monitoring_frequency`  |
+| Fix Pack copy / download               | Yes                                                                                         | Yes     | Yes    | Yes    | product invariant                |
+| Verify live (uses one manual rescan)   | Yes                                                                                         | Yes     | Yes    | Yes    | existing manual-rescan allowance |
+| Anonymous Scenario Lab (no account)    | 3 unsaved runs / UTC day / network — `runtime_configuration.scenario_anonymous_daily_limit` |
+
+A Fix Pack generation counts as one scenario evaluation. Opening, exporting, sharing and replaying
+a saved scenario are never counted.
+
 ## CTA labels
 
 | Plan   | CTA              |

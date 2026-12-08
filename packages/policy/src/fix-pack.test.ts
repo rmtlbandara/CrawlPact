@@ -5,7 +5,7 @@ import type { FixPackInput } from "./fix-pack";
 import { generateRecommendations } from "./recommendations";
 import { fullProposedText } from "./diff";
 import { RULESET_2026_12_1 } from "./ruleset";
-import { TEST_CRAWLERS } from "./scenario.test";
+import { TEST_CRAWLERS } from "./test-fixtures";
 
 const rfc = { semantics: "rfc9309_2026_12" } as const;
 

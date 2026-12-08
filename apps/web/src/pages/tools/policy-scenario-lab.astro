@@ -1,0 +1,218 @@
+---
+// AI Policy Scenario Lab (December 2026 policy-workflows amendment). SSR so the anonymous daily
+// allowance and the Free path limit are read live from runtime_configuration / the plan catalog —
+// never typed into copy. The evaluation is offline (pasted text only): this page never fetches a
+// visitor's site, and nothing pasted here is stored.
+export const prerender = false;
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
+import { ScenarioLab } from "../../components/policy/ScenarioLab";
+import { createDb } from "@crawlpact/database";
+import { getEnv } from "../../lib/env";
+import { getIntConfig } from "../../lib/runtime-config";
+import { getPlanCatalog } from "../../lib/billing/plan-catalog";
+import { toAppUrl } from "../../lib/origin";
+import {
+  ILLUSTRATION_CANDIDATE,
+  ILLUSTRATION_CURRENT,
+  ILLUSTRATION_LABEL,
+  ILLUSTRATION_PATHS,
+} from "../../lib/policy/illustration";
+
+Astro.response.headers.set("Cache-Control", "public, max-age=300");
+
+const env = getEnv();
+const db = createDb(env.DB);
+const anonymousDaily = await getIntConfig(db, "scenario_anonymous_daily_limit", 3);
+const plans = await getPlanCatalog(db, env.PADDLE_ENVIRONMENT);
+const free = plans.find((p) => p.id === "free")!;
+const signInUrl = toAppUrl("/sign-in", "?next=%2Fapp%2Fscenario-lab");
+const path = "/tools/policy-scenario-lab/";
+
+const faqs = [
+  {
+    question: "Does the Scenario Lab change my robots.txt?",
+    answer:
+      "No. It compares two texts offline and shows what would change for each documented AI crawler. CrawlPact never writes to your website, CDN, DNS or robots.txt — you copy the candidate and deploy it yourself.",
+  },
+  {
+    question: "Does it fetch my website?",
+    answer:
+      "No. The public lab evaluates only the text you paste. Signed-in users can start from the robots.txt retained by their latest saved scan, and can verify a deployed change with a normal manual rescan.",
+  },
+  {
+    question: "Why can a broad Allow: / not override Disallow: /private/?",
+    answer:
+      "Under RFC 9309 the most specific (longest) matching rule wins, so Disallow: /private/ beats Allow: / for any path under /private/. The lab shows the matching rule and line for every crawler and path.",
+  },
+  {
+    question: "Do Content Signals block crawlers?",
+    answer:
+      "No. Content-signal lines (search, ai-input, ai-train) declare preferences about how content is used. They never change what robots.txt allows, and a missing signal means not declared, not no.",
+  },
+  {
+    question: "How many runs do I get?",
+    answer: `Without an account: ${anonymousDaily} unsaved runs per day (UTC). Signed in, every plan includes monthly scenario evaluations — Free includes ${free.scenarioEvaluationsPerMonth}, with ${free.scenarioPathsPerRun} paths per scenario and ${free.savedScenariosLimit} saved scenario.`,
+  },
+];
+
+const jsonLd = [
+  {
+    "@type": "WebApplication",
+    name: "CrawlPact AI Policy Scenario Lab",
+    url: `https://crawlpact.com${path}`,
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "Any (web-based)",
+    isAccessibleForFree: true,
+    description:
+      "Simulate a robots.txt change offline and see which AI crawlers and paths would be newly allowed or blocked, with the rule and line behind each result.",
+    publisher: { "@type": "Organization", name: "CrawlPact", url: "https://crawlpact.com/" },
+  },
+  {
+    "@type": "FAQPage",
+    mainEntity: faqs.map((faq) => ({
+      "@type": "Question",
+      name: faq.question,
+      acceptedAnswer: { "@type": "Answer", text: faq.answer },
+    })),
+  },
+];
+---
+
+<MarketingLayout
+  title="AI Policy Scenario Lab: Simulate a robots.txt Change | CrawlPact"
+  headline="AI Policy Scenario Lab"
+  description="Simulate a robots.txt change offline: see which AI crawlers and paths become allowed or blocked, with the rule and line behind each result. Nothing is deployed."
+  canonicalPath={path}
+  ogImage="/og/tools.png"
+  breadcrumbs={[
+    { name: "Free tools", url: "/tools/" },
+    { name: "AI Policy Scenario Lab", url: path },
+  ]}
+  extraJsonLd={jsonLd}
+>
+  <AnalyticsBeacon client:load eventName="scenario_opened" properties={{ surface: "public" }} />
+  <section class="cp-grid-bg border-b border-paper-line">
+    <div class="mx-auto max-w-reading px-4 pt-12 pb-10 text-center sm:px-6 xl:pt-14">
+      <p class="cp-eyebrow"><a href="/tools/" class="hover:underline">Free tools</a></p>
+      <h1 class="mt-3 text-h1 tracking-tight text-neutral-950 xl:text-h1-lg">
+        AI Policy Scenario Lab
+      </h1>
+      <p class="mt-4 text-body-lg text-neutral-700">
+        Paste your current robots.txt and the version you are considering. The lab shows, for every
+        documented AI crawler and the paths you choose, what would become allowed or blocked — and
+        the exact rule and line responsible. It is a simulation: nothing is deployed and no crawler
+        is contacted.
+      </p>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-site px-4 py-10 sm:px-6">
+    <div class="rounded-panel border border-neutral-200 bg-white p-4 shadow-elevated sm:p-6">
+      <ScenarioLab
+        client:load
+        mode="public"
+        pathsLimit={free.scenarioPathsPerRun}
+        illustration={{
+          current: ILLUSTRATION_CURRENT,
+          candidate: ILLUSTRATION_CANDIDATE,
+          paths: ILLUSTRATION_PATHS,
+          label: ILLUSTRATION_LABEL,
+        }}
+        signInUrl={signInUrl}
+      />
+    </div>
+    <p class="mt-3 text-supporting text-neutral-600">
+      Without an account: {anonymousDaily} unsaved runs per day (UTC), {free.scenarioPathsPerRun} paths
+      per scenario including “/”. Pasted text is evaluated in memory and not stored.
+    </p>
+  </div>
+
+  <div class="mx-auto max-w-reading px-4 pb-14 sm:px-6">
+    <section aria-labelledby="labels">
+      <h2 id="labels" class="text-h3 text-neutral-950">What the labels mean</h2>
+      <dl class="mt-3 flex flex-col gap-3 text-body">
+        <div>
+          <dt class="font-medium text-neutral-950">Live observed</dt><dd class="text-neutral-700">
+            Retained from a real scan of a saved domain, with its scan time (signed-in workspace
+            only).
+          </dd>
+        </div>
+        <div>
+          <dt class="font-medium text-neutral-950">User supplied</dt><dd class="text-neutral-700">
+            Text you pasted. CrawlPact has not checked that it matches your live site.
+          </dd>
+        </div>
+        <div>
+          <dt class="font-medium text-neutral-950">Simulated</dt><dd class="text-neutral-700">
+            The candidate and every outcome computed from it.
+          </dd>
+        </div>
+        <div>
+          <dt class="font-medium text-neutral-950">Unchanged (assumed)</dt><dd
+            class="text-neutral-700"
+          >
+            Everything the lab did not evaluate — other files, headers, CDN or firewall rules — is
+            assumed not to change.
+          </dd>
+        </div>
+        <div>
+          <dt class="font-medium text-neutral-950">Missing / Unknown</dt><dd
+            class="text-neutral-700"
+          >
+            No current file, or an observation that was an error, an HTML page or possibly
+            truncated. An error is never treated as an empty policy.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section
+      aria-labelledby="limits"
+      class="mt-10 rounded-card border border-neutral-200 bg-neutral-50 p-5"
+    >
+      <h2 id="limits" class="text-h3 text-neutral-950">What a simulation does not tell you</h2>
+      <ul class="mt-3 list-disc space-y-1.5 pl-5 text-body text-neutral-700">
+        <li>Whether the change is deployed — only a fresh scan of the live site shows that.</li>
+        <li>
+          How any crawler actually behaves. robots.txt is a voluntary protocol; crawlers that ignore
+          it are not stopped by it.
+        </li>
+        <li>Anything about search rankings, AI answers or traffic.</li>
+        <li>
+          Rules outside robots.txt: CDN or firewall bot settings, X-Robots-Tag, meta robots or
+          authentication.
+        </li>
+        <li>
+          Platform-managed files: if Cloudflare, WordPress or your framework generates robots.txt,
+          the served file may differ from what you edit.
+        </li>
+      </ul>
+      <p class="mt-3 text-supporting text-neutral-600">
+        Method: <a class="text-brand-700 underline underline-offset-2" href="/methodology/"
+          >methodology</a
+        > ·
+        <a class="text-brand-700 underline underline-offset-2" href="/limitations/">limitations</a> ·
+        <a
+          class="text-brand-700 underline underline-offset-2"
+          href="https://www.rfc-editor.org/rfc/rfc9309"
+          rel="noopener">RFC 9309</a
+        >
+      </p>
+    </section>
+
+    <section aria-labelledby="faq" class="mt-10">
+      <h2 id="faq" class="text-h3 text-neutral-950">Questions</h2>
+      <dl class="mt-3 flex flex-col gap-4">
+        {
+          faqs.map((faq) => (
+            <div>
+              <dt class="font-medium text-neutral-950">{faq.question}</dt>
+              <dd class="mt-1 text-body text-neutral-700">{faq.answer}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+  </div>
+</MarketingLayout>

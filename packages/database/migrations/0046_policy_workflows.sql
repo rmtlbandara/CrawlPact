@@ -185,6 +185,6 @@ CREATE INDEX idx_baseline_verifications_created ON baseline_verifications (creat
 -- 'false' disables that capability without a redeploy (docs/operations/POLICY_WORKFLOWS_RUNBOOK.md).
 INSERT OR IGNORE INTO runtime_configuration (key, value, value_type, description, min_value, max_value, updated_at) VALUES
   ('feature_scenario_lab_enabled', 'true', 'boolean', 'Scenario Lab simulations (public and in-app). false = endpoints return FEATURE_DISABLED.', NULL, NULL, '2026-12-08T00:00:00.000Z'),
-  ('feature_fix_packs_enabled', 'true', 'boolean', 'Smart Policy Fix Pack generation. false = endpoints return FEATURE_DISABLED; saved packs stay readable.', NULL, NULL, '2026-12-08T00:00:00.000Z'),
-  ('feature_policy_baselines_enabled', 'true', 'boolean', 'Policy Baseline approval, Verify live and baseline-aware monitoring. false = new approvals/verifications are refused; existing baselines stay readable.', NULL, NULL, '2026-12-08T00:00:00.000Z'),
+  ('feature_fix_packs_enabled', 'true', 'boolean', 'Smart Policy Fix Pack generation. false = endpoints return FEATURE_DISABLED, saved packs stay readable.', NULL, NULL, '2026-12-08T00:00:00.000Z'),
+  ('feature_policy_baselines_enabled', 'true', 'boolean', 'Policy Baseline approval, Verify live and baseline-aware monitoring. false = new approvals/verifications are refused, existing baselines stay readable.', NULL, NULL, '2026-12-08T00:00:00.000Z'),
   ('scenario_anonymous_daily_limit', '3', 'integer', 'Unsaved anonymous Scenario Lab runs per network per UTC day.', 0, 50, '2026-12-08T00:00:00.000Z');

@@ -1,0 +1,63 @@
+---
+// Read-only shared Scenario Lab result: opt-in, time-limited, revocable; noindex and no-store
+// (middleware sets private, no-store on any response without its own Cache-Control).
+export const prerender = false;
+import MarketingLayout from "../../../layouts/MarketingLayout.astro";
+import { ErrorState } from "@crawlpact/ui";
+import { ScenarioResultView } from "../../../components/policy/ScenarioResultView";
+import { createDb } from "@crawlpact/database";
+import { getEnv } from "../../../lib/env";
+import {
+  presentScenario,
+  replaySavedScenario,
+  resolveScenarioShare,
+} from "../../../lib/policy/scenarios";
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+
+const { token } = Astro.params;
+const db = createDb(getEnv().DB);
+const share = token ? await resolveScenarioShare(db, token) : null;
+const replay = share ? await replaySavedScenario(db, share.scenario).catch(() => null) : null;
+const result = replay ? presentScenario(replay.result, replay.pinned) : null;
+---
+
+<MarketingLayout
+  title="Shared policy scenario | CrawlPact"
+  description="A shared, simulated robots.txt policy scenario."
+  noindex={true}
+>
+  <div class="mx-auto max-w-[1040px] px-4 py-10 sm:px-6">
+    {
+      share && result ? (
+        <>
+          <p class="cp-eyebrow">Shared scenario · simulation only</p>
+          <h1 class="mt-2 text-h1 text-neutral-950">{share.scenario.name}</h1>
+          <p class="mt-2 text-body text-neutral-700">
+            Someone shared this simulated comparison of two robots.txt files. It is not a scan of a
+            live website and does not show that any change was deployed. Link expires{" "}
+            {share.expiresAt.slice(0, 10)}.
+          </p>
+          <div class="mt-6">
+            <ScenarioResultView client:load result={result} />
+          </div>
+          <p class="mt-8 text-body text-neutral-700">
+            <a
+              class="font-medium text-brand-700 underline underline-offset-2"
+              href="/tools/policy-scenario-lab/"
+            >
+              Try the Scenario Lab
+            </a>
+          </p>
+        </>
+      ) : (
+        <ErrorState
+          client:load
+          title="This shared scenario is not available"
+          description="The link may have expired, been revoked, or never existed."
+        />
+      )
+    }
+  </div>
+</MarketingLayout>

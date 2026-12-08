@@ -32,6 +32,10 @@ const FREE: PricingPlanEntry = {
   privateAtomFeedEnabled: false,
   batchImportLimit: 0,
   agencyBrandingEnabled: false,
+  scenarioEvaluationsPerMonth: 15,
+  scenarioPathsPerRun: 3,
+  savedScenariosLimit: 1,
+  baselineRevisionsRetained: 0,
   monthlyCents: null,
   yearlyCents: null,
 };
@@ -286,6 +290,10 @@ describe("toPricingPlanEntry", () => {
     privateAtomFeedEnabled: true,
     batchImportLimit: 10,
     agencyBrandingEnabled: false,
+    scenarioEvaluationsPerMonth: 300,
+    scenarioPathsPerRun: 25,
+    savedScenariosLimit: 100,
+    baselineRevisionsRetained: 5,
   } as const;
 
   it("copies every entitlement and takes prices from the live catalog pricing", () => {
