@@ -10,6 +10,22 @@
  * before launch, not as a confirmed-working integration.
  */
 
+/**
+ * Paddle's documented error envelope is `{ error: { type, code, detail } }`. Returns only the
+ * machine-readable `code` (e.g. `forbidden` when the API key lacks a permission such as
+ * `customer_portal_session.write`, `authentication_malformed` for a bad/revoked key) so a failure
+ * can be logged without the response body, which may echo request details. Never throws.
+ */
+export function paddleErrorCode(message: string): string | null {
+  try {
+    const parsed = JSON.parse(message) as { error?: { code?: unknown } };
+    const code = parsed.error?.code;
+    return typeof code === "string" && /^[a-z0-9_]{1,80}$/.test(code) ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 function apiBaseUrl(environment: "sandbox" | "production"): string {
   return environment === "sandbox" ? "https://sandbox-api.paddle.com" : "https://api.paddle.com";
 }

@@ -570,6 +570,19 @@ signature was new.
 
 ---
 
+**Update — 2026-12-08 (policy-workflows release, PR #265)**: recurred on the first attempt (run
+`48007993931`): 8 failed + 5 flaky of ~206 Chromium e2e tests. The failures were every
+authenticated `responsive-smoke` shell and the `saved-domain-timeline` specs, all "Worker's code had
+hung". The public pages that failed with "H1 not found" passed on retry. The hangs began about 7
+minutes into the step and grew worse toward the end. The same authenticated tests pass locally
+against a fresh `astro dev --force`, with no dependency re-optimization. The release added e2e
+tests, which pushed the suite past the ~200-test point where the 2026-10-05 entry says the
+long-lived server degrades. Mitigation, with no test or assertion changed: the e2e step now runs
+as two Playwright shards with a fresh dev server between them, the same mechanism already used
+before the a11y suite. CI also now writes the dev server's output to `dev-server.log`. The
+previous `astro dev logs` capture step uploaded only "not started with --background", because CI
+runs `astro dev` in the foreground.
+
 ### RISK-039 — Bing "Alt attribute for images is missing" on the decorative BrandMark (accepted scanner mismatch) and Clarity dashboard settings not verifiable from the repo
 
 - **Category**: SEO tooling / privacy configuration · **Severity**: P4
@@ -928,6 +941,31 @@ summary through the research correction process, or record that an immutable pub
   downloaded as text. A bulk export belongs with a general account-export feature, not this
   amendment.
 - **Owner**: Product · **Status**: open.
+
+### RISK-060 — Production customer billing portal returns 503 for a real subscriber (found 2026-12-08)
+
+- **Category**: Billing · **Severity**: P1
+- **Impact**: "Manage billing" on `/app/billing` fails for the one real active subscriber
+  ("The billing portal is temporarily unavailable"). Workers Logs show every
+  `POST /api/billing/portal-session` on 2026-12-08 returning 503, i.e. Paddle rejected
+  `POST /customers/{id}/portal-sessions`. The billing records are sound: a real `ctm_` customer and
+  an active `sub_` subscription whose renewal webhook arrived on 2026-11-11, so webhooks and the
+  local cache work. The portal was never exercised live (see
+  `docs/deployment/PADDLE_LIVE_CONFIGURATION.md` "Portal sessions").
+- **Most likely cause (not yet confirmed)**: Paddle API keys created after 2025-05-06 are
+  permission-scoped. Creating a portal session needs `customer_portal_session.write`, and a key
+  without it gets 403 `forbidden`. A live key in the operator's local tooling returns exactly
+  `forbidden` today. The production Worker secret cannot be read back, so this is inferred, not
+  proven.
+- **Mitigation shipped**: the route now logs Paddle's HTTP status and error code (never the body
+  or customer ID) as "Paddle customer portal session failed", so the next click confirms the cause
+  in Workers Logs.
+- **Owner action**: Paddle dashboard → Developer tools → Authentication → the key stored as the
+  Worker's `PADDLE_API_KEY` → add `customer_portal_session.write`. Also confirm `subscription.read`
+  and `subscription.write`, which plan-change preview/confirm and the admin resync need. Changing
+  a key's permissions does not change its value, so no Worker secret update or deploy is needed.
+  Then retry "Manage billing" and close this risk with the log line as evidence.
+- **Owner**: Owner (Paddle account access) · **Status**: open.
 
 ---
 

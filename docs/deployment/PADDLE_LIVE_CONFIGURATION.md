@@ -130,6 +130,22 @@ the actual `subscription.canceled` event later downgrades `status`.
 Not part of this pass's verification scope beyond confirming the route exists
 (`apps/web/src/pages/api/billing/portal-session.ts`) and is behind `requireSession`.
 
+**2026-12-08: failing in production (RISK-060).** Paddle rejects the portal-session call for the
+real active subscriber. Required API key permissions for the server-to-server calls in
+`apps/web/src/lib/billing/paddle-api.ts`:
+
+| Call                    | Endpoint                               | Permission                      |
+| ----------------------- | -------------------------------------- | ------------------------------- |
+| Customer portal session | `POST /customers/{id}/portal-sessions` | `customer_portal_session.write` |
+| Plan-change preview     | `PATCH /subscriptions/{id}/preview`    | `subscription.read`             |
+| Plan change             | `PATCH /subscriptions/{id}`            | `subscription.write`            |
+| Admin resync            | `GET /subscriptions/{id}`              | `subscription.read`             |
+
+Keys created before 2025-05-06 are unrestricted. Newer keys return 403 `forbidden` for any
+permission they lack, and Paddle does not add new permissions to existing keys automatically.
+Failures are logged as "Paddle customer portal session failed" with `paddleStatus` and
+`paddleErrorCode` only.
+
 ## Cloudflare handoff
 
 See `docs/deployment/CLOUDFLARE_CONFIGURATION.md`'s Secrets section — corrected in this pass to
