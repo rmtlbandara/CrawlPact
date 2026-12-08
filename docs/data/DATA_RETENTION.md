@@ -18,6 +18,13 @@ gated behind `AUDIT_ENGINE_ENABLED` the way scanning is). Tested against a real 
 | Billing reconciliation records | As legally and operationally required | ✅ Kept indefinitely and now **provably survives account deletion** (see below) — `transactions`/`webhook_events` were never purged, but see the Part 3 Step 21 fix note for why "never purged" alone wasn't actually true before this pass |
 | Deleted account private data   | Purge within 30 days where permitted  | ✅ Hard-deleted after the 30-day cancellable grace period, cascading through every owned table via `ON DELETE CASCADE`                                                                                                                      |
 
+### Paddle API key checks (migration 0047)
+
+`paddle_api_key_checks` holds one row per daily self-check of the Worker's Paddle API key:
+whether it was accepted, the public `apikey_` id, status, expiry, exposure date and missing
+permissions. It never holds the key. Rows older than 90 days are deleted by the check job itself
+(`recordPaddleKeyCheck`). No user data is stored, so account deletion is unaffected.
+
 ### Policy workflows (SRS §41, migration 0046)
 
 | Data                                 | Retention                                                                            | Enforcement                                                                     |

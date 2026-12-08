@@ -33,6 +33,7 @@ const REQUIRED_JOB_NAMES = [
   "notification_reconciliation",
   "scheduled_plan_changes",
   "data_retention_purge",
+  "paddle_api_key_check",
 ];
 const opsDocsDir = "docs/operations";
 const opsDocFiles = readdirSync(path.join(REPO_ROOT, opsDocsDir)).filter((f) => f.endsWith(".md"));

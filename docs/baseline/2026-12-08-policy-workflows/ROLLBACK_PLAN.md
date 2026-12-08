@@ -17,6 +17,12 @@ rollback) — the rollback target is recorded in `PRODUCTION_RELEASE_EVIDENCE.md
 The previous code ignores the new tables and plan columns entirely, so it runs correctly against
 the migrated database.
 
+**Rollback target is Worker version `55bb9271-57d4-4f49-a7f7-9cff84bdcb44`, not `bb01a0e0`.**
+Cloudflare binds secrets per version. `55bb9271` is the 2026-12-08 08:42Z version created by
+`wrangler secret put PADDLE_API_KEY` (RISK-060); it runs the same code as `bb01a0e0` but carries
+the new, active Paddle key. Rolling back to `bb01a0e0` would bring back the expired key and break
+billing again.
+
 ## Database
 
 Migration `0046_policy_workflows.sql` is additive (new tables, new nullable-default plan columns,

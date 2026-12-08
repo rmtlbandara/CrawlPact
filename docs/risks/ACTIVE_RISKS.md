@@ -975,7 +975,34 @@ summary through the research correction process, or record that an immutable pub
 - **Follow-up**: no monitoring warns before the key expires. Record the new key's expiry date in
   `PADDLE_LIVE_CONFIGURATION.md`, and consider an operations check that calls the Paddle API root
   and alerts on 401/403.
-- **Owner**: Owner (Paddle + Cloudflare account access) · **Status**: open.
+- **Update — 2026-12-08, key replaced**: the owner created `CRAWLPACT_LIVE_PRODUCTION`
+  (`apikey_01m9actny0srfh3akfjyhhn5fy`, active, no expiry, all required permissions; verified with
+  the Paddle API) and set it with `wrangler secret put` (Worker version `55bb9271`). Monitoring
+  shipped in PR #265: the daily `paddle_api_key_check` job, the `paddle_api_key_checks` table
+  (migration 0047) and `billing.paddle_api_key_*` operational alerts for an unusable key, missing
+  permissions, expiry within 14 days and secret-scanning exposure.
+- **Closure evidence still needed**: a production "Manage billing" request returning 200, and the
+  first `paddle_api_key_check` row with `ok=1`. Both are recorded in
+  `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md`.
+- **Owner**: Owner (Paddle + Cloudflare account access) · **Status**: mitigated, pending
+  production verification.
+
+### RISK-061 — Replacement Paddle API key is broader than the Worker needs (found 2026-12-08)
+
+- **Category**: Security / least privilege · **Severity**: P3
+- **Impact**: `CRAWLPACT_LIVE_PRODUCTION` carries 50 permissions, including catalog, discount,
+  notification-setting and payment-method writes. The Worker uses two of them:
+  `customer_portal_session.write` and `subscription.write`. A leaked key, or a compromised Worker,
+  could change prices, discounts or webhook destinations. Its `expires_at` is null, so it never
+  expires.
+- **Mitigation in place**: the key lives only as a Worker `secret_text` and is never logged; the
+  check stores only the public `apikey_` id. The daily check alerts on Paddle secret-scanning
+  exposure (`billing.paddle_api_key_exposed`) and on revocation.
+- **Owner action (optional, recommended)**: in Paddle → Developer tools → Authentication, edit the
+  key's permissions down to `customer_portal_session.write`, `subscription.write`, `product.read`
+  and `price.read`. Editing permissions does not change the secret, so no redeploy is needed.
+  Consider a 12-month expiry; the 14-day expiry alert now gives notice.
+- **Owner**: Owner (Paddle account access) · **Status**: open.
 
 ---
 

@@ -55,6 +55,26 @@ overwritten by whichever environment was last built.
 Set via `wrangler secret put <NAME> --config apps/web/wrangler.jsonc`. Never in `wrangler.jsonc`
 itself (that file is committed) — only non-secret `vars` belong there.
 
+### Paddle server API key (`PADDLE_API_KEY`)
+
+Paddle API keys can expire. The first live key expired on 2026-10-24 and broke the billing
+portal, plan changes and admin resync for six weeks (RISK-060). To replace the key:
+
+1. In Paddle, go to Developer tools → Authentication and create a key with
+   `customer_portal_session.write` and `subscription.write`, plus `product.read` and `price.read`
+   for `scripts/paddle-catalog-verify.ts`. Grant nothing else. If you set an expiry, add a
+   reminder for two weeks before it.
+2. From your own terminal, in `apps/web`, run
+   `npx wrangler secret put PADDLE_API_KEY --name crawlpact-web` and paste the key at the hidden
+   prompt. Never put the key in chat, a doc or a commit.
+3. Revoke the old key in Paddle.
+4. Record the new key id and expiry in `docs/deployment/PADDLE_LIVE_CONFIGURATION.md`.
+5. The next daily `paddle_api_key_check` run, at 03:00 UTC, records the new key. Any
+   `billing.paddle_api_key_*` alert resolves on its own once a healthy check is recorded.
+
+A secret change creates a new Worker version. Any later rollback must target a version that
+carries the current secret.
+
 ## Maintenance mode (SRS §28.17)
 
 Implemented since Part 3 Step 11. Toggled via the runtime-configuration key `maintenance_mode`

@@ -47,18 +47,29 @@ Runs once per day, from the same `scheduled()` invocation as the other daily job
 
 ## Current alert conditions
 
-| `alert_key`                              | Severity | Trigger                                                |
-| ---------------------------------------- | -------- | ------------------------------------------------------ |
-| `scheduler.missed.<job>`                 | critical | No run recorded in > 2× the expected interval          |
-| `scheduler.stuck.<job>`                  | critical | A `running` row older than 15 minutes                  |
-| `scheduler.overlapping.<job>`            | warning  | >1 concurrent `running` row                            |
-| `scheduler.long_execution.<job>`         | warning  | A run took longer than 5 minutes                       |
-| `scheduler.excessive_failure_rate.<job>` | warning  | >30% of the last 20 runs failed                        |
-| `billing.webhook_processing_failures`    | warning  | ≥3 webhook failures in the last hour                   |
-| `auth.failure_spike`                     | critical | >50 authentication failures in the last hour           |
-| `retention.job_degraded`                 | warning  | Last retention run `failed` or `completed_with_errors` |
-| `monitoring.backlog_critical`            | critical | ≥1 active domain significantly overdue for monitoring  |
-| `monitoring.platform_failure_spike`      | warning  | ≥5 platform-side scan failures in the last 24 hours    |
+| `alert_key`                              | Severity           | Trigger                                                                                              |
+| ---------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `scheduler.missed.<job>`                 | critical           | No run recorded in > 2× the expected interval                                                        |
+| `scheduler.stuck.<job>`                  | critical           | A `running` row older than 15 minutes                                                                |
+| `scheduler.overlapping.<job>`            | warning            | >1 concurrent `running` row                                                                          |
+| `scheduler.long_execution.<job>`         | warning            | A run took longer than 5 minutes                                                                     |
+| `scheduler.excessive_failure_rate.<job>` | warning            | >30% of the last 20 runs failed                                                                      |
+| `billing.webhook_processing_failures`    | warning            | ≥3 webhook failures in the last hour                                                                 |
+| `auth.failure_spike`                     | critical           | >50 authentication failures in the last hour                                                         |
+| `retention.job_degraded`                 | warning            | Last retention run `failed` or `completed_with_errors`                                               |
+| `monitoring.backlog_critical`            | critical           | ≥1 active domain significantly overdue for monitoring                                                |
+| `monitoring.platform_failure_spike`      | warning            | ≥5 platform-side scan failures in the last 24 hours                                                  |
+| `billing.paddle_api_key_unusable`        | critical           | Latest daily key check: Paddle rejected the Worker's `PADDLE_API_KEY`, or reports it as not `active` |
+| `billing.paddle_api_key_permissions`     | critical           | Latest key check: the key lacks `customer_portal_session.write` or `subscription.write`              |
+| `billing.paddle_api_key_expiring`        | warning → critical | Key `expires_at` within 14 days (critical within 3 days, or already expired)                         |
+| `billing.paddle_api_key_exposed`         | critical           | Paddle secret scanning set `exposed_at` on the key                                                   |
+
+The four `billing.paddle_api_key_*` alerts come from the `paddle_api_key_check` job (RISK-060
+follow-up, 2026-12-08). Once a day, and only when `BILLING_ENABLED=true`, the Worker calls the
+Paddle API root and its own key record with its own key. The result goes into
+`paddle_api_key_checks`: metadata only, never the key, kept 90 days. Alerts read only checks from
+the last 3 days. If the job stops running, `scheduler.missed.paddle_api_key_check` covers it. The
+alert evaluation in the same cron waits for the check, so a bad key alerts on the same day.
 
 ## Deduplication and flapping
 

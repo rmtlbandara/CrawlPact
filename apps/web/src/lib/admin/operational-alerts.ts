@@ -9,6 +9,7 @@ import {
 } from "./health";
 import { getOperationalCapacitySnapshot } from "./capacity";
 import { findProblematicBillingAccounts } from "../billing/subscription-state";
+import { latestPaddleKeyCheck, paddleKeyAlertCandidates } from "../billing/paddle-key-health";
 
 /**
  * First-party, deduplicated internal operational alerting (Phase 14 §26/
@@ -53,6 +54,7 @@ export async function computeAlertCandidates(
     webhookFailureCount,
     authFailureCount,
     problematicBillingAccounts,
+    paddleKeyCheck,
   ] = await Promise.all([
     detectSchedulerAnomalies(db),
     getComponentHealth(db),
@@ -60,7 +62,12 @@ export async function computeAlertCandidates(
     getRecentWebhookFailureCount(db),
     getRecentAuthFailureCount(db),
     findProblematicBillingAccounts(db),
+    latestPaddleKeyCheck(db).catch(() => null),
   ]);
+
+  // RISK-060 follow-up: the Worker's own Paddle API key (expiry, revocation, missing
+  // permissions, secret-scanning exposure), from the daily paddle_api_key_check job.
+  candidates.push(...paddleKeyAlertCandidates(paddleKeyCheck));
 
   for (const anomaly of anomalies) {
     const severity: AlertSeverity =

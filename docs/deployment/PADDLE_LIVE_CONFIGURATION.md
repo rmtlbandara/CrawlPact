@@ -146,6 +146,13 @@ Permissions the replacement key needs, one row per server-to-server call in
 | Admin resync                                  | `GET /subscriptions/{id}`              | `subscription.read`             |
 | `scripts/paddle-catalog-verify.ts` (operator) | `GET /products`, `GET /prices`         | `product.read`, `price.read`    |
 
+**Replacement key (2026-12-08):** `CRAWLPACT_LIVE_PRODUCTION` (`apikey_01m9actny0srfh3akfjyhhn5fy`),
+created 2026-12-08T08:37:53Z. Paddle's API reports it **active, with no expiry** (`expires_at: null`)
+and 50 permissions, including every one in the table above. The owner set it with
+`wrangler secret put` at 08:42Z, which created Worker version
+`55bb9271-57d4-4f49-a7f7-9cff84bdcb44`. The old keys stay revoked or expired. The key has more
+permissions than the table requires (RISK-061).
+
 Paddle API keys expire, and the default is 90 days. When you replace the key, record its expiry
 date here and set a reminder before it. Failures are logged as "Paddle customer portal session
 failed" with `paddleStatus` and `paddleErrorCode` only.
