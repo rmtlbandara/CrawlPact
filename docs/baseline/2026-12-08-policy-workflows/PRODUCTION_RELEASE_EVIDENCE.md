@@ -104,6 +104,13 @@ Pending:
   - Also confirm `job_runs` has a `paddle_api_key_check` row with status `completed`.
   - This closes RISK-060.
 
+## IndexNow
+
+`node scripts/indexnow-submit.mjs --submit` verified the key file and submitted 5 URLs:
+`/tools/policy-scenario-lab/`, `/tools/`, `/methodology/`, `/limitations/` and `/pricing/`.
+Result: `POST https://api.indexnow.org/indexnow` returned HTTP 200 at 2026-12-08T10:05:55Z.
+`/changelog/` will be submitted after the follow-up deploy that adds its entry.
+
 ## Follow-ups
 
 - **RISK-061 (owner):** narrow the key to `customer_portal_session.write`, `subscription.write`,
