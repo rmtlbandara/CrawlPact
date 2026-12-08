@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, max } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, max, type SQL } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import type { AgencyBranding, BaselineReviewState } from "@crawlpact/core";
@@ -51,6 +51,19 @@ export const EVIDENCE_FRESHNESS_DAYS: Record<"none" | "monthly" | "weekly", numb
 };
 
 const MAX_REVIEW_DOMAINS = 500;
+
+/**
+ * Cloudflare D1 rejects a statement with more than 100 bound parameters (local Miniflare/SQLite
+ * allows far more, which is why only the Preview fixture of 100 domains caught it). Every id-list
+ * query below runs in chunks small enough to leave room for the query's other parameters.
+ */
+export const D1_ID_CHUNK = 40;
+
+export function chunkIds<T>(items: readonly T[], size: number = D1_ID_CHUNK): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
 
 export type BaselineReviewRow = {
   domainId: string;
@@ -111,59 +124,74 @@ export async function buildBaselineReviewRows(
   ];
   if (scope.groupId === "ungrouped") conditions.push(isNull(schema.domains.groupId));
   else if (scope.groupId) conditions.push(eq(schema.domains.groupId, scope.groupId));
-  if (scope.domainIds) {
-    if (scope.domainIds.length === 0) return [];
-    conditions.push(inArray(schema.domains.id, scope.domainIds));
-  }
+  if (scope.domainIds && scope.domainIds.length === 0) return [];
 
-  const domainRows = await db
-    .select({
-      id: schema.domains.id,
-      displayName: schema.domains.displayName,
-      canonicalOrigin: schema.domains.canonicalOrigin,
-      groupId: schema.domains.groupId,
-      monitoringFrequency: schema.domains.monitoringFrequency,
-      groupName: schema.domainGroups.name,
-      groupDeletedAt: schema.domainGroups.deletedAt,
-    })
-    .from(schema.domains)
-    .leftJoin(
-      schema.domainGroups,
-      and(
-        eq(schema.domains.groupId, schema.domainGroups.id),
-        eq(schema.domainGroups.ownerUserId, ownerUserId),
-      ),
-    )
-    .where(and(...conditions))
-    .limit(MAX_REVIEW_DOMAINS);
+  const selectDomains = (extra: SQL[]) =>
+    db
+      .select({
+        id: schema.domains.id,
+        displayName: schema.domains.displayName,
+        canonicalOrigin: schema.domains.canonicalOrigin,
+        groupId: schema.domains.groupId,
+        monitoringFrequency: schema.domains.monitoringFrequency,
+        groupName: schema.domainGroups.name,
+        groupDeletedAt: schema.domainGroups.deletedAt,
+      })
+      .from(schema.domains)
+      .leftJoin(
+        schema.domainGroups,
+        and(
+          eq(schema.domains.groupId, schema.domainGroups.id),
+          eq(schema.domainGroups.ownerUserId, ownerUserId),
+        ),
+      )
+      .where(and(...conditions, ...extra))
+      .limit(MAX_REVIEW_DOMAINS);
+  const domainRows = scope.domainIds
+    ? (
+        await Promise.all(
+          chunkIds([...new Set(scope.domainIds)]).map((ids) =>
+            selectDomains([inArray(schema.domains.id, ids)]),
+          ),
+        )
+      )
+        .flat()
+        .slice(0, MAX_REVIEW_DOMAINS)
+    : await selectDomains([]);
   if (domainRows.length === 0) return [];
 
   const domainIds = domainRows.map((d) => d.id);
-  const baselines = await db
-    .select({
-      id: schema.policyBaselines.id,
-      domainId: schema.policyBaselines.domainId,
-      version: schema.policyBaselines.version,
-      approvedAt: schema.policyBaselines.approvedAt,
-      preset: schema.policyBaselines.preset,
-      expectationsJson: schema.policyBaselines.expectationsJson,
-    })
-    .from(schema.policyBaselines)
-    .where(
-      and(
-        inArray(schema.policyBaselines.domainId, domainIds),
-        eq(schema.policyBaselines.userId, ownerUserId),
-        eq(schema.policyBaselines.status, "active"),
+  const baselines = (
+    await Promise.all(
+      chunkIds(domainIds).map((ids) =>
+        db
+          .select({
+            id: schema.policyBaselines.id,
+            domainId: schema.policyBaselines.domainId,
+            version: schema.policyBaselines.version,
+            approvedAt: schema.policyBaselines.approvedAt,
+            preset: schema.policyBaselines.preset,
+            expectationsJson: schema.policyBaselines.expectationsJson,
+          })
+          .from(schema.policyBaselines)
+          .where(
+            and(
+              inArray(schema.policyBaselines.domainId, ids),
+              eq(schema.policyBaselines.userId, ownerUserId),
+              eq(schema.policyBaselines.status, "active"),
+            ),
+          ),
       ),
-    );
+    )
+  ).flat();
   const baselineByDomain = new Map(baselines.map((b) => [b.domainId, b]));
 
-  // Latest comparable verification per active baseline, in two bounded queries:
-  // the max timestamp per baseline, then the matching rows.
+  // Latest comparable verification per active baseline.
   const latestByBaseline = new Map<string, typeof schema.baselineVerifications.$inferSelect>();
-  if (baselines.length > 0) {
-    const baselineIds = baselines.map((b) => b.id);
-    const comparable = inArray(schema.baselineVerifications.trigger, ["manual", "scheduled"]);
+  const comparable = inArray(schema.baselineVerifications.trigger, ["manual", "scheduled"]);
+  // Per chunk of baselines: the max timestamp per baseline, then the matching rows. A chunk of 40
+  // baselines binds at most 40 ids + 40 timestamps + 2 triggers.
+  for (const baselineIds of chunkIds(baselines.map((b) => b.id))) {
     const maxima = await db
       .select({
         baselineId: schema.baselineVerifications.baselineId,
@@ -173,24 +201,23 @@ export async function buildBaselineReviewRows(
       .where(and(inArray(schema.baselineVerifications.baselineId, baselineIds), comparable))
       .groupBy(schema.baselineVerifications.baselineId);
     const wanted = new Map(maxima.filter((m) => m.latest).map((m) => [m.baselineId, m.latest]));
-    if (wanted.size > 0) {
-      const rows = await db
-        .select()
-        .from(schema.baselineVerifications)
-        .where(
-          and(
-            inArray(schema.baselineVerifications.baselineId, [...wanted.keys()]),
-            inArray(schema.baselineVerifications.createdAt, [
-              ...new Set(wanted.values()),
-            ] as string[]),
-            comparable,
-          ),
-        )
-        .orderBy(desc(schema.baselineVerifications.createdAt));
-      for (const row of rows) {
-        if (wanted.get(row.baselineId) === row.createdAt && !latestByBaseline.has(row.baselineId)) {
-          latestByBaseline.set(row.baselineId, row);
-        }
+    if (wanted.size === 0) continue;
+    const rows = await db
+      .select()
+      .from(schema.baselineVerifications)
+      .where(
+        and(
+          inArray(schema.baselineVerifications.baselineId, [...wanted.keys()]),
+          inArray(schema.baselineVerifications.createdAt, [
+            ...new Set(wanted.values()),
+          ] as string[]),
+          comparable,
+        ),
+      )
+      .orderBy(desc(schema.baselineVerifications.createdAt));
+    for (const row of rows) {
+      if (wanted.get(row.baselineId) === row.createdAt && !latestByBaseline.has(row.baselineId)) {
+        latestByBaseline.set(row.baselineId, row);
       }
     }
   }
@@ -201,8 +228,7 @@ export async function buildBaselineReviewRows(
     if (v.rulesetVersionId) versionIds.add(v.rulesetVersionId);
   }
   const labels = new Map<string, string>();
-  if (versionIds.size > 0) {
-    const ids = [...versionIds];
+  for (const ids of chunkIds([...versionIds])) {
     const [registry, rulesets] = await Promise.all([
       db
         .select({ id: schema.registryVersions.id, label: schema.registryVersions.versionLabel })
@@ -383,17 +409,23 @@ export async function createGroupReviewShare(
 ): Promise<{ ok: true; id: string; token: string; expiresAt: string } | { ok: false }> {
   const unique = [...new Set(params.domainIds)];
   // Every selected domain must be the caller's own, live, and in this group right now.
-  const owned = await db
-    .select({ id: schema.domains.id })
-    .from(schema.domains)
-    .where(
-      and(
-        inArray(schema.domains.id, unique),
-        eq(schema.domains.ownerUserId, params.ownerUserId),
-        eq(schema.domains.groupId, params.groupId),
-        isNull(schema.domains.deletedAt),
+  const owned = (
+    await Promise.all(
+      chunkIds(unique).map((ids) =>
+        db
+          .select({ id: schema.domains.id })
+          .from(schema.domains)
+          .where(
+            and(
+              inArray(schema.domains.id, ids),
+              eq(schema.domains.ownerUserId, params.ownerUserId),
+              eq(schema.domains.groupId, params.groupId),
+              isNull(schema.domains.deletedAt),
+            ),
+          ),
       ),
-    );
+    )
+  ).flat();
   if (owned.length !== unique.length) return { ok: false };
 
   const token = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
