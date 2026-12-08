@@ -72,12 +72,14 @@ export async function createD1TestHarness(): Promise<D1TestHarness> {
         id, name, annual_price_usd_cents, saved_domain_limit, monitoring_frequency,
         history_retention_days, manual_rescans_per_domain_per_month,
         domain_groups_enabled, csv_export_enabled, print_ready_report_tier,
-        private_atom_feed_enabled, batch_import_limit, agency_branding_enabled
+        private_atom_feed_enabled, batch_import_limit, agency_branding_enabled,
+        scenario_evaluations_per_month, scenario_paths_per_run, saved_scenarios_limit,
+        baseline_revisions_retained
       ) VALUES
-        ('free', 'Free', 0, 1, 'none', 30, 2, 0, 0, 'basic', 0, 0, 0),
-        ('solo', 'Solo', 7900, 5, 'monthly', 365, 5, 0, 0, 'full', 1, 0, 0),
-        ('pro', 'Pro', 17900, 25, 'weekly', 730, 10, 1, 1, 'full', 1, 10, 0),
-        ('agency', 'Agency', 39900, 100, 'weekly', 1095, 20, 1, 1, 'full', 1, 100, 1)`,
+        ('free', 'Free', 0, 1, 'none', 30, 2, 0, 0, 'basic', 0, 0, 0, 15, 3, 1, 0),
+        ('solo', 'Solo', 7900, 5, 'monthly', 365, 5, 0, 0, 'full', 1, 0, 0, 75, 10, 15, 3),
+        ('pro', 'Pro', 17900, 25, 'weekly', 730, 10, 1, 1, 'full', 1, 10, 0, 300, 25, 100, 5),
+        ('agency', 'Agency', 39900, 100, 'weekly', 1095, 20, 1, 1, 'full', 1, 100, 1, 1200, 50, 500, 10)`,
     )
     .run();
 

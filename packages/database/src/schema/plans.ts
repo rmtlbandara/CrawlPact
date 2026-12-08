@@ -24,6 +24,11 @@ export const plans = sqliteTable("plans", {
   agencyBrandingEnabled: integer("agency_branding_enabled", { mode: "boolean" })
     .notNull()
     .default(false),
+  // Migration 0046 (December 2026 policy-workflows amendment).
+  scenarioEvaluationsPerMonth: integer("scenario_evaluations_per_month").notNull().default(0),
+  scenarioPathsPerRun: integer("scenario_paths_per_run").notNull().default(1),
+  savedScenariosLimit: integer("saved_scenarios_limit").notNull().default(0),
+  baselineRevisionsRetained: integer("baseline_revisions_retained").notNull().default(0),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
