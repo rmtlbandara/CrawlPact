@@ -984,8 +984,15 @@ summary through the research correction process, or record that an immutable pub
 - **Closure evidence still needed**: a production "Manage billing" request returning 200, and the
   first `paddle_api_key_check` row with `ok=1`. Both are recorded in
   `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md`.
-- **Owner**: Owner (Paddle + Cloudflare account access) · **Status**: mitigated, pending
-  production verification.
+- **Update — 2026-12-08, Manage billing verified**: Workers observability shows
+  `POST /api/billing/portal-session` → 200 at 08:50:18.785Z (Worker `55bb9271`). That matches the
+  key's Paddle `last_used_at`. The owner's portal use that followed produced three webhooks
+  (`transaction.updated`, `subscription.updated` ×2), all processed. The subscription is still
+  `active`, with no `sync_error`. PR #265 deployed afterwards (Worker `638287c5`, 0 errors and
+  0 5xx since).
+- **Owner**: Owner (Paddle + Cloudflare account access) · **Status**: mitigated. Manage billing
+  is verified live. The risk closes on the first `paddle_api_key_checks` row with `ok=1`, due at
+  2026-12-09 03:00 UTC.
 
 ### RISK-061 — Replacement Paddle API key is broader than the Worker needs (found 2026-12-08)
 

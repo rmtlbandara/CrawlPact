@@ -1,14 +1,14 @@
 ---
 Document owner: Engineering owner
 Status: current-authoritative
-Last verified: 2026-10-15 (SEO/GEO/AEO product-accuracy program deployed in three guarded releases and verified live — Worker version, deployment, D1 migration and ruleset read via the Cloudflare API and production D1; see docs/baseline/2026-10-15-seo-geo-aeo-program/PRODUCTION_RELEASE_REPORT.md)
-Repository commit: 27d4f9f9282127b811e95b59bc38a942bc490420 (main; PRs #256–#259 — ruleset 2026.10.1, Content Signals from robots.txt, RSL 1.0, /monitoring/, /for/, rebuilt tools, Terms §11, audit rate-limit scope, 5xx robots.txt handling; production Worker runs this exact commit)
-Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains) — Worker version bb01a0e0-bf28-4a0e-a63c-bf57f410d458, deployment f28a20a4-e06f-462a-ba3c-9a719bc0947d (2026-10-15T10:54:20Z via deploy-production.yml run 38722545902); rollback target 35252c69 (7b20096), pre-program 139c4401 (03b96c8)
-Database migration version: 0045_ruleset_2026_10_1.sql (45/45 applied to production at 2026-10-15T08:52:40Z); active ruleset rules_2026_10_1 (2026.10.1), rules_2026_07_2 retained inactive
+Last verified: 2026-12-08 (policy workflows release deployed and verified live through the guarded workflow. Worker version, D1 migrations, ruleset, the anonymous Scenario Lab acceptance case and Manage billing checked against production. See docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md)
+Repository commit: 4eec0863538ba7ad7df1edb66f1c9ca5b1eddaae (main; PR #265: Scenario Lab, Smart Fix Packs, Policy Baseline & Verify, Content Signals v2, ruleset 2026.12.1, daily Paddle API key health check. The production Worker runs this exact commit)
+Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains). Worker version 638287c5-4b04-43fa-b395-58f29ec3c3b1, deployment d57ed1ea-41c7-48e6-a95d-cf1a3a6734a2 (2026-12-08T09:49:20Z via deploy-production.yml run 48031121280). Rollback target 55bb9271 (carries the current PADDLE_API_KEY); pre-release bb01a0e0 (27d4f9f) carries the expired key
+Database migration version: 0047_paddle_api_key_checks.sql (47/47 applied to production; 0047 at 2026-12-08T09:49:09Z). Active ruleset rules_2026_12_1 (2026.12.1); rules_2026_10_1 retained inactive
 Crawler registry version: 2026.09.1 (active release, published 2026-09-20 via /admin/registry/releases — 24 crawlers across 9 operators, Applebot included; confirmed live 2026-09-21 by a real audit reporting `registryVersion: 2026.09.1` with 24 crawler rows and independently by a D1 count of `registry_version_entries`). First research publication live: `/research/ai-crawler-registry-landscape-september-2026/`.
 Phase 0 baseline reference: docs/baseline/2026-08-03/ (superseded on billing/migration facts by Phases 5–6; superseded on production-parity/search-foundation facts by docs/baseline/2026-09-07-phase20/)
 Review frequency: Every release, or monthly
-Next review date: 2026-11-15 (or sooner, at the next release)
+Next review date: 2027-01-08 (or sooner, at the next release)
 ---
 
 # Current State
@@ -33,6 +33,15 @@ production 2026-08-04, Worker version `630258b4-c020-4105-9ca3-550897f7c0e3`; al
 independently confirmed live (see the Phase 7 completion report).
 **Production and the default branch (`main`) are aligned** — no known drift as of the last
 deployed commit (`16fb160`).
+
+**Policy workflows release, deployed 2026-12-08 (`4eec086`, Worker `638287c5`):** SRS §41 Scenario
+Lab (public `/tools/policy-scenario-lab/` and `/app/scenario-lab`, with opt-in shared links), Smart
+Fix Packs, Policy Baseline & Verify, per-crawler Content Signals and ruleset 2026.12.1. Plan
+entitlements come from migration 0046. The release also includes a daily `paddle_api_key_check` job
+with `billing.paddle_api_key_*` operational alerts (migration 0047). Billing: the live Paddle API
+key had expired on 2026-10-24 (RISK-060). The owner replaced it and Manage billing returned 200 in
+production on 2026-12-08. RISK-060 closes on the first `ok=1` key-check row; RISK-061 tracks the new
+key's broad permissions. Evidence: `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md`.
 
 **Audience pages redesigned, deployed 2026-10-04 (`876c062`, Worker `8237fb15`):** `/for/*` as
 landing pages — audience switcher, live plan card, risk cards, workflow, proof boundary, live
