@@ -43,9 +43,9 @@ export const POST: APIRoute = async ({ request }) => {
     );
 
     if (!result.ok) {
-      // Status + Paddle's error code only — never the body or the customer ID. A 403 `forbidden`
-      // means the production API key lacks `customer_portal_session.write` (Paddle keys created
-      // after 2025-05-06 are permission-scoped); see docs/deployment/PADDLE_LIVE_CONFIGURATION.md.
+      // Status + Paddle's error code only — never the body or the customer ID. 401s usually mean
+      // an expired/revoked API key (RISK-060: the live key expired 2026-10-24), 403 `forbidden` a
+      // key without `customer_portal_session.write`; see docs/deployment/PADDLE_LIVE_CONFIGURATION.md.
       console.error("Paddle customer portal session failed", {
         requestId,
         paddleStatus: result.status,

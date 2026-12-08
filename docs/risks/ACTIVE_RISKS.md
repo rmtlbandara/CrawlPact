@@ -942,30 +942,40 @@ summary through the research correction process, or record that an immutable pub
   amendment.
 - **Owner**: Product · **Status**: open.
 
-### RISK-060 — Production customer billing portal returns 503 for a real subscriber (found 2026-12-08)
+### RISK-060 — Production Paddle API key expired; server-to-server billing calls fail (found 2026-12-08)
 
 - **Category**: Billing · **Severity**: P1
-- **Impact**: "Manage billing" on `/app/billing` fails for the one real active subscriber
-  ("The billing portal is temporarily unavailable"). Workers Logs show every
-  `POST /api/billing/portal-session` on 2026-12-08 returning 503, i.e. Paddle rejected
-  `POST /customers/{id}/portal-sessions`. The billing records are sound: a real `ctm_` customer and
-  an active `sub_` subscription whose renewal webhook arrived on 2026-11-11, so webhooks and the
-  local cache work. The portal was never exercised live (see
-  `docs/deployment/PADDLE_LIVE_CONFIGURATION.md` "Portal sessions").
-- **Most likely cause (not yet confirmed)**: Paddle API keys created after 2025-05-06 are
-  permission-scoped. Creating a portal session needs `customer_portal_session.write`, and a key
-  without it gets 403 `forbidden`. A live key in the operator's local tooling returns exactly
-  `forbidden` today. The production Worker secret cannot be read back, so this is inferred, not
-  proven.
-- **Mitigation shipped**: the route now logs Paddle's HTTP status and error code (never the body
-  or customer ID) as "Paddle customer portal session failed", so the next click confirms the cause
-  in Workers Logs.
-- **Owner action**: Paddle dashboard → Developer tools → Authentication → the key stored as the
-  Worker's `PADDLE_API_KEY` → add `customer_portal_session.write`. Also confirm `subscription.read`
-  and `subscription.write`, which plan-change preview/confirm and the admin resync need. Changing
-  a key's permissions does not change its value, so no Worker secret update or deploy is needed.
-  Then retry "Manage billing" and close this risk with the log line as evidence.
-- **Owner**: Owner (Paddle account access) · **Status**: open.
+- **Impact**: "Manage billing" on `/app/billing` fails for the one real active subscriber ("The
+  billing portal is temporarily unavailable"). Workers Logs show every
+  `POST /api/billing/portal-session` on 2026-12-08 returning 503. Every other server-to-server
+  Paddle call in `apps/web/src/lib/billing/paddle-api.ts` fails the same way: plan-change preview
+  and confirm (upgrades), the scheduled-downgrade cron and the admin resync. Not affected: new
+  checkouts, which use the active client-side tokens; webhooks, which use a separate secret, and
+  the subscriber's 2026-11-11 renewal webhook did arrive; and the local billing cache.
+- **Root cause (confirmed 2026-12-08 via the Paddle API, `api_keys.list` on account
+  `slr_01ky57mne8yysmrbbjvq65rf43`)**: the account has no active API key. The production key
+  `CRAWLPACT_Live` (`apikey_01kyfhps0cv38h1f5tqxkj7kq6`, created 2026-07-26, last used
+  2026-09-22) shows status **expired**. Its `expires_at` was 2026-10-24, the 90-day default. The
+  three older keys are revoked. All four carried `customer_portal_session.write` and
+  `subscription.write`, so this is not a permissions problem. The portal was never exercised live
+  before this (see `docs/deployment/PADDLE_LIVE_CONFIGURATION.md` "Portal sessions"), so nothing
+  caught the expiry.
+- **Checked**: no subscription has a pending scheduled downgrade or a `sync_error`. No downgrade
+  was silently dropped while the key was expired.
+- **Mitigation shipped**: the portal route now logs Paddle's HTTP status and error code (never the
+  body or customer ID) as "Paddle customer portal session failed".
+- **Owner action**: Paddle dashboard → Developer tools → Authentication → **New API key**, with at
+  least `customer_portal_session.write` and `subscription.write` (write includes read). Add
+  `product.read` and `price.read` if `scripts/paddle-catalog-verify.ts` should keep working. Pick
+  the longest expiry offered and add a calendar reminder about two weeks before it. Then set it as
+  the production Worker secret `PADDLE_API_KEY`, for example
+  `pnpm --filter @crawlpact/web exec wrangler secret put PADDLE_API_KEY` from your own terminal,
+  never pasted into chat or docs. Retry "Manage billing" and close this risk with the result as
+  evidence.
+- **Follow-up**: no monitoring warns before the key expires. Record the new key's expiry date in
+  `PADDLE_LIVE_CONFIGURATION.md`, and consider an operations check that calls the Paddle API root
+  and alerts on 401/403.
+- **Owner**: Owner (Paddle + Cloudflare account access) · **Status**: open.
 
 ---
 
