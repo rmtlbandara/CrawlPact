@@ -16,6 +16,12 @@ import { retryUntilSettled } from "./helpers/hydration";
 
 const UNKNOWN_TOKEN = "A".repeat(43);
 
+async function scrollWidthOverflow(page: Page): Promise<number> {
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+}
+
 function origin(page: Page): string {
   return page.url() ? new URL(page.url()).origin : "http://localhost:4321";
 }
@@ -157,9 +163,23 @@ test.describe("grouped baseline review and Agency client views", () => {
     await expect(anon.getByText("agency-client-e2e.com").first()).toBeVisible();
     await expect(anon.getByText("Internal group name do not leak")).toHaveCount(0);
     await expect(anon.getByText("What this shows, and what it does not")).toBeVisible();
-
-    await page.reload();
+    for (const width of [360, 768, 1280]) {
+      await anon.setViewportSize({ width, height: 900 });
+      expect(
+        await scrollWidthOverflow(anon),
+        `client view overflows at ${width}px`,
+      ).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/app/baselines");
+      await expect(page.getByTestId("baseline-review-row")).toHaveCount(1, { timeout: 10_000 });
+      expect(
+        await scrollWidthOverflow(page),
+        `baseline review overflows at ${width}px`,
+      ).toBeLessThanOrEqual(1);
+    }
+    await page.goto(`/app/groups/${groupId}`);
     await ensureRealPage(page);
+
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.request().method() === "DELETE" && res.ok()),

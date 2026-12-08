@@ -5,6 +5,7 @@ import { registerNewAccount, signInWithPasskey } from "../e2e/helpers/auth";
 import {
   clearAnonymousAuditRateLimit,
   grantSuperAdminToCurrentUser,
+  setPlan,
 } from "../e2e/helpers/admin-db";
 import { retryUntilSettled } from "../e2e/helpers/hydration";
 import { ensureRealPage } from "../e2e/helpers/navigation";
@@ -185,6 +186,67 @@ test.describe("authenticated routes", () => {
       .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
       .analyze();
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
+
+  test("closure release: Agency baseline review, group client view and client link have no automatically detectable WCAG 2.2 AA violations", async ({
+    page,
+    browser,
+  }) => {
+    await addVirtualAuthenticator(page);
+    const displayName = `A11y Baselines ${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+    await registerNewAccount(page, displayName);
+    await setPlan(page, "agency");
+    const origin = new URL(page.url()).origin;
+    const group = await page.request.post("/api/groups", {
+      headers: { Origin: origin },
+      data: { name: "A11y client group" },
+    });
+    const groupId = ((await group.json()) as { data: { groupId: string } }).data.groupId;
+    const domain = await page.request.post("/api/domains", {
+      headers: { Origin: origin },
+      data: { target: "a11y-baselines.example.com" },
+    });
+    const domainId = ((await domain.json()) as { data: { domainId: string } }).data.domainId;
+    await page.request.patch(`/api/domains/${domainId}`, {
+      headers: { Origin: origin },
+      data: { groupId },
+    });
+
+    const scan = async () => {
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+        .analyze();
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    };
+
+    await page.goto("/app/baselines");
+    await expect(page.getByTestId("baseline-review-row")).toHaveCount(1, { timeout: 10_000 });
+    await scan();
+
+    await page.goto(`/app/groups/${groupId}`);
+    await expect(page.getByRole("button", { name: "Create client link" })).toBeVisible({
+      timeout: 10_000,
+    });
+    await scan();
+
+    await page.goto(`/app/groups/${groupId}/client-report?title=Preview&d=${domainId}`);
+    await expect(page.getByTestId("client-review-report")).toBeVisible();
+    await scan();
+
+    const created = await page.request.post(`/api/groups/${groupId}/client-shares`, {
+      headers: { Origin: origin },
+      data: { title: "A11y client view", domainIds: [domainId], days: 7 },
+    });
+    const url = ((await created.json()) as { data: { url: string } }).data.url;
+    const stranger = await browser.newContext();
+    const anon = await stranger.newPage();
+    await anon.goto(new URL(url).pathname);
+    await expect(anon.getByTestId("client-review-report")).toBeVisible();
+    const results = await new AxeBuilder({ page: anon })
+      .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+      .analyze();
+    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    await stranger.close();
   });
 
   test("the empty saved-domain list (Phase 8) has no automatically detectable WCAG 2.2 AA violations", async ({
