@@ -66,3 +66,9 @@ export const baselineApproveRequestSchema = z.object({
   reason: z.string().trim().max(500).nullable().optional(),
 });
 export type BaselineApproveRequest = z.infer<typeof baselineApproveRequestSchema>;
+
+/** GET /api/account/policy-export — owner self-service export (RISK-059). */
+export const policyExportQuerySchema = z.object({
+  format: z.enum(["json", "csv"]).default("json"),
+});
+export type PolicyExportQuery = z.infer<typeof policyExportQuerySchema>;
