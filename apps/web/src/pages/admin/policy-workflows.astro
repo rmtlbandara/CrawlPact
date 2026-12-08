@@ -1,0 +1,118 @@
+---
+export const prerender = false;
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import AdminPageHeader from "../../components/admin/AdminPageHeader.astro";
+import { MetricCard, StatusChip } from "@crawlpact/ui";
+import { createDb } from "@crawlpact/database";
+import { BASELINE_OUTCOME_LABELS, FIX_PACK_STATE_LABELS } from "@crawlpact/policy";
+import type { BaselineOutcome, FixPackState } from "@crawlpact/policy";
+import { getEnv } from "../../lib/env";
+import { getAdminPageSession } from "../../lib/auth/require-admin";
+import { getPolicyWorkflowsDashboard } from "../../lib/admin/policy-workflows";
+
+const db = createDb(getEnv().DB);
+const admin = await getAdminPageSession(Astro.request, db);
+if (!admin) return Astro.redirect("/sign-in");
+
+const d = await getPolicyWorkflowsDashboard(db);
+const sum = (status: string) =>
+  d.usage.filter((u) => u.status === status).reduce((acc, u) => acc + u.count, 0);
+---
+
+<AdminLayout title="Policy workflows" displayName={admin.user.displayName}>
+  <AdminPageHeader
+    title="Policy workflows"
+    description="Aggregate Scenario Lab, Fix Pack and Policy Baseline activity. Counts only — no policy text, paths, origins or share tokens are shown here."
+    metadata={`Usage period: ${d.period} (UTC calendar month)`}
+  />
+
+  <section class="mt-6">
+    <h2 class="text-h2 text-neutral-950">Feature switches</h2>
+    <div class="mt-4 flex flex-wrap gap-3">
+      <StatusChip
+        tone={d.flags.scenarioLab ? "success" : "warning"}
+        label={`Scenario Lab: ${d.flags.scenarioLab ? "on" : "off"}`}
+      />
+      <StatusChip
+        tone={d.flags.fixPacks ? "success" : "warning"}
+        label={`Fix Packs: ${d.flags.fixPacks ? "on" : "off"}`}
+      />
+      <StatusChip
+        tone={d.flags.baselines ? "success" : "warning"}
+        label={`Baselines: ${d.flags.baselines ? "on" : "off"}`}
+      />
+      <StatusChip tone="info" label={`Anonymous limit: ${d.flags.anonymousDailyLimit}/day`} />
+    </div>
+    <p class="mt-2 text-supporting text-neutral-500">
+      Change these in <a class="text-brand-700 underline underline-offset-2" href="/admin/settings"
+        >Runtime settings</a
+      >
+      (feature_scenario_lab_enabled, feature_fix_packs_enabled, feature_policy_baselines_enabled, scenario_anonymous_daily_limit).
+      Switching a feature off keeps saved results readable.
+    </p>
+  </section>
+
+  <section class="mt-8">
+    <h2 class="text-h2 text-neutral-950">Evaluations this month</h2>
+    <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <MetricCard label="Finalized (charged)" value={sum("finalized").toLocaleString("en-US")} />
+      <MetricCard
+        label="Released (failed, not charged)"
+        value={sum("released").toLocaleString("en-US")}
+      />
+      <MetricCard label="Stale reservations" value={d.staleReservations.toLocaleString("en-US")} />
+      <MetricCard
+        label="Accounts with usage"
+        value={d.activeAccountsThisMonth.toLocaleString("en-US")}
+      />
+      <MetricCard
+        label="Anonymous runs today"
+        value={d.anonymousRunsToday.toLocaleString("en-US")}
+      />
+      <MetricCard label="Saved scenarios" value={d.savedScenarios.toLocaleString("en-US")} />
+      <MetricCard label="Active share links" value={d.activeShares.toLocaleString("en-US")} />
+      <MetricCard label="Active baselines" value={d.activeBaselines.toLocaleString("en-US")} />
+    </div>
+    <p class="mt-2 text-supporting text-neutral-500">
+      A stale reservation is one older than 10 minutes that never finalized; it no longer counts
+      against the customer's allowance.
+    </p>
+  </section>
+
+  <section class="mt-8 grid gap-6 lg:grid-cols-2">
+    <div>
+      <h2 class="text-h2 text-neutral-950">Fix Pack states (30 days)</h2>
+      <ul class="mt-3 space-y-1 text-body text-neutral-700">
+        {
+          d.fixPackStates30d.length === 0 ? (
+            <li>None yet.</li>
+          ) : (
+            d.fixPackStates30d.map((row) => (
+              <li>
+                {FIX_PACK_STATE_LABELS[row.state as FixPackState] ?? row.state}:{" "}
+                {row.count.toLocaleString("en-US")}
+              </li>
+            ))
+          )
+        }
+      </ul>
+    </div>
+    <div>
+      <h2 class="text-h2 text-neutral-950">Baseline verification outcomes (30 days)</h2>
+      <ul class="mt-3 space-y-1 text-body text-neutral-700">
+        {
+          d.verificationOutcomes30d.length === 0 ? (
+            <li>None yet.</li>
+          ) : (
+            d.verificationOutcomes30d.map((row) => (
+              <li>
+                {BASELINE_OUTCOME_LABELS[row.outcome as BaselineOutcome] ?? row.outcome}:{" "}
+                {row.count.toLocaleString("en-US")}
+              </li>
+            ))
+          )
+        }
+      </ul>
+    </div>
+  </section>
+</AdminLayout>

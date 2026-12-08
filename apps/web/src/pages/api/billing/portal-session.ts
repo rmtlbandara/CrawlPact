@@ -4,7 +4,7 @@ import { ApiError, ok } from "@crawlpact/core";
 import { createDb, schema } from "@crawlpact/database";
 import { getEnv } from "../../../lib/env";
 import { requireSession } from "../../../lib/auth/require-session";
-import { createCustomerPortalSession } from "../../../lib/billing/paddle-api";
+import { createCustomerPortalSession, paddleErrorCode } from "../../../lib/billing/paddle-api";
 import { jsonErrorResponse, jsonResponse } from "../../../lib/json-response";
 import { isPaddleBillingConfigured } from "../../../lib/admin/environment";
 
@@ -43,6 +43,15 @@ export const POST: APIRoute = async ({ request }) => {
     );
 
     if (!result.ok) {
+      // Status + Paddle's error code only — never the body or the customer ID. 401s usually mean
+      // an expired/revoked API key (RISK-060: the live key expired 2026-10-24), 403 `forbidden` a
+      // key without `customer_portal_session.write`; see docs/deployment/PADDLE_LIVE_CONFIGURATION.md.
+      console.error("Paddle customer portal session failed", {
+        requestId,
+        paddleStatus: result.status,
+        paddleErrorCode: paddleErrorCode(result.message),
+        paddleEnvironment: env.PADDLE_ENVIRONMENT,
+      });
       throw new ApiError(
         "SERVICE_UNAVAILABLE",
         "The billing portal is temporarily unavailable. Please try again shortly.",

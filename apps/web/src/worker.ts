@@ -3,6 +3,11 @@ import { createDb } from "@crawlpact/database";
 import { runMonitoringSweep } from "./lib/monitoring";
 import { runDataRetentionPurge } from "./lib/data-retention";
 import { applyDueScheduledDowngrades } from "./lib/billing/scheduled-downgrades";
+import {
+  checkPaddleApiKey,
+  recordPaddleKeyCheck,
+  summarizePaddleKeyCheck,
+} from "./lib/billing/paddle-key-health";
 import { reconcileMissingPolicyChangeNotifications } from "./lib/notification-reconciliation";
 import { evaluateOperationalAlerts } from "./lib/admin/operational-alerts";
 import { collectGrowthSnapshots } from "./lib/growth/collect";
@@ -41,6 +46,13 @@ export default {
     const db = createDb(env.DB);
 
     ctx.waitUntil(runRetentionJob(env, controller.cron, db));
+
+    // RISK-060 follow-up: verify the Worker's own Paddle API key daily (accepted, permissions,
+    // expiry, exposure). Awaited by the alert evaluation below, so a bad key alerts the same day.
+    const paddleKeyCheck =
+      env.BILLING_ENABLED === "true"
+        ? runPaddleApiKeyCheckJob(env, controller.cron, db)
+        : Promise.resolve();
 
     if (env.BILLING_ENABLED === "true") {
       ctx.waitUntil(runScheduledDowngradesJob(env, controller.cron, db));
@@ -91,9 +103,12 @@ export default {
     // to give it a dedicated schedule. A failure here is logged, never
     // fatal to the Worker or to any other job.
     ctx.waitUntil(
-      evaluateOperationalAlerts(db, env.DB, env.AGENCY_LOGOS).catch((error) => {
-        console.error("evaluateOperationalAlerts failed:", error);
-      }),
+      paddleKeyCheck
+        .catch(() => undefined)
+        .then(() => evaluateOperationalAlerts(db, env.DB, env.AGENCY_LOGOS))
+        .catch((error) => {
+          console.error("evaluateOperationalAlerts failed:", error);
+        }),
     );
 
     // Phase 1 (Growth Control Plane): daily persistence of Search
@@ -222,6 +237,33 @@ async function runNotificationReconciliationJob(
     });
   } catch (error) {
     await finishJobRun(env, runId, "notification_reconciliation", cronExpression, startedAt, {
+      status: "failed",
+      errorSummary: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+async function runPaddleApiKeyCheckJob(
+  env: Env,
+  cronExpression: string,
+  db: ReturnType<typeof createDb>,
+): Promise<void> {
+  const startedAt = new Date().toISOString();
+  const runId = await startJobRun(env, "paddle_api_key_check", cronExpression, startedAt);
+  try {
+    const result = await checkPaddleApiKey({
+      PADDLE_API_KEY: env.PADDLE_API_KEY,
+      PADDLE_ENVIRONMENT: env.PADDLE_ENVIRONMENT,
+    });
+    await recordPaddleKeyCheck(db, env.PADDLE_ENVIRONMENT, result);
+    // "completed" means the check ran and its outcome is recorded; a bad key is reported through
+    // operational alerts (billing.paddle_api_key_*), not as a failed job.
+    await finishJobRun(env, runId, "paddle_api_key_check", cronExpression, startedAt, {
+      status: "completed",
+      errorSummary: summarizePaddleKeyCheck(result),
+    });
+  } catch (error) {
+    await finishJobRun(env, runId, "paddle_api_key_check", cronExpression, startedAt, {
       status: "failed",
       errorSummary: error instanceof Error ? error.message : String(error),
     });

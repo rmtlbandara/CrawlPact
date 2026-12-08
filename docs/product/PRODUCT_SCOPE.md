@@ -66,6 +66,11 @@ requirement statuses):
   (`code-present-not-production-verified` to `verified-live` depending on route — see
   `docs/baseline/2026-08-03/ROUTE_INVENTORY.md`)
 
+- Policy workflows (SRS §41, 2026-12-08): AI Policy Scenario Lab (public + signed-in), Smart Policy
+  Fix Packs, Policy Baseline & Verify live, Content Signals v2 — offline simulation and advice
+  only; CrawlPact never changes a customer's site (`code-present-not-production-verified` until
+  `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md` records otherwise)
+
 ## Current product boundaries
 
 What CrawlPact intentionally does not do:

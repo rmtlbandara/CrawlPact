@@ -570,6 +570,19 @@ signature was new.
 
 ---
 
+**Update — 2026-12-08 (policy-workflows release, PR #265)**: recurred on the first attempt (run
+`48007993931`): 8 failed + 5 flaky of ~206 Chromium e2e tests. The failures were every
+authenticated `responsive-smoke` shell and the `saved-domain-timeline` specs, all "Worker's code had
+hung". The public pages that failed with "H1 not found" passed on retry. The hangs began about 7
+minutes into the step and grew worse toward the end. The same authenticated tests pass locally
+against a fresh `astro dev --force`, with no dependency re-optimization. The release added e2e
+tests, which pushed the suite past the ~200-test point where the 2026-10-05 entry says the
+long-lived server degrades. Mitigation, with no test or assertion changed: the e2e step now runs
+as two Playwright shards with a fresh dev server between them, the same mechanism already used
+before the a11y suite. CI also now writes the dev server's output to `dev-server.log`. The
+previous `astro dev logs` capture step uploaded only "not started with --background", because CI
+runs `astro dev` in the foreground.
+
 ### RISK-039 — Bing "Alt attribute for images is missing" on the decorative BrandMark (accepted scanner mismatch) and Clarity dashboard settings not verifiable from the repo
 
 - **Category**: SEO tooling / privacy configuration · **Severity**: P4
@@ -881,6 +894,115 @@ summary through the research correction process, or record that an immutable pub
   fetch → 522). Fetching its own assets another way would add a fetch path outside the scanner
   chokepoint (ADR-0005), so self-audits are run with the scanner outside the Worker.
 - **Owner**: Engineering · **Status**: resolved — live in production 2026-10-15 (Worker bb01a0e0), confirmed by a real audit
+
+### RISK-056 — Retained robots.txt snapshots are capped at 100,000 characters (found 2026-12-08)
+
+- **Category**: Product accuracy · **Severity**: P3
+- **Impact**: `persist-scan.ts` keeps at most 100,000 characters of a robots.txt body, while the
+  parser accepts up to 512,000 bytes. A Scenario Lab run or Fix Pack started from a saved scan of a
+  larger file cannot see the whole file.
+- **Mitigation (shipped)**: `loadRetainedRobots` treats a snapshot at the cap, or marked truncated,
+  as **unknown** — never as the policy — and asks the user to paste the full file. Fix Packs then
+  cannot reach "Validated in simulation". Baseline verification uses the scan's full in-memory
+  body, never the snapshot. Test: `policy-workflows.integration.test.ts` ("possibly truncated").
+- **Owner**: Engineering · **Status**: open (mitigated). Raising the cap is a storage decision
+  (D1 2 MB row limit) deferred until a real customer file needs it.
+
+### RISK-057 — Anonymous Scenario Lab limit is per network and check-then-record (found 2026-12-08)
+
+- **Category**: Abuse / capacity · **Severity**: P3
+- **Impact**: the anonymous 3-runs-per-UTC-day limit counts `security_events` by hashed
+  `CF-Connecting-IP`; concurrent requests from one network can each pass the check before any is
+  recorded, and visitors sharing a NAT share one allowance. A request without the header is not
+  limited (same as the anonymous audit limiter).
+- **Mitigation**: the evaluation is offline, bounded (512,000-byte inputs, ≤ 50 tokens × 3 paths
+  for anonymous runs, memoised evaluation ≈ 0.1 s worst case) and never fetches; only completed
+  runs are recorded; the limit is runtime-configurable and the feature has a kill switch
+  (`feature_scenario_lab_enabled`). Signed-in usage uses the atomic D1 ledger instead.
+- **Owner**: Engineering · **Status**: open (accepted for launch).
+
+### RISK-058 — Platform recipes rely on vendor documentation that does not state file precedence (found 2026-12-08)
+
+- **Category**: Product accuracy · **Severity**: P3
+- **Impact**: WordPress documents the `robots_txt` filter on its virtual robots.txt but not whether a
+  physical file takes precedence; no Vercel page states how a static `robots.txt` is served
+  relative to framework routes. A recipe could point a user at the wrong file.
+- **Mitigation**: each recipe lists only what its cited source says (source title, URL, checked
+  2026-12-08) and states the gap as a limitation; every recipe ends with "open /robots.txt and run
+  Verify live". Re-check sources by 2027-03-31.
+- **Owner**: Product · **Status**: open.
+
+### RISK-059 — No self-service export of saved scenarios and baselines (found 2026-12-08)
+
+- **Category**: Privacy / portability · **Severity**: P4
+- **Impact**: CrawlPact has no account-wide data export today; saved scenarios, Fix Packs and
+  baselines are viewable and individually copyable/downloadable but not exportable in bulk.
+- **Mitigation**: deletion is complete (cascade, tested); each Fix Pack and candidate file can be
+  downloaded as text. A bulk export belongs with a general account-export feature, not this
+  amendment.
+- **Owner**: Product · **Status**: open.
+
+### RISK-060 — Production Paddle API key expired; server-to-server billing calls fail (found 2026-12-08)
+
+- **Category**: Billing · **Severity**: P1
+- **Impact**: "Manage billing" on `/app/billing` fails for the one real active subscriber ("The
+  billing portal is temporarily unavailable"). Workers Logs show every
+  `POST /api/billing/portal-session` on 2026-12-08 returning 503. Every other server-to-server
+  Paddle call in `apps/web/src/lib/billing/paddle-api.ts` fails the same way: plan-change preview
+  and confirm (upgrades), the scheduled-downgrade cron and the admin resync. Not affected: new
+  checkouts, which use the active client-side tokens; webhooks, which use a separate secret, and
+  the subscriber's 2026-11-11 renewal webhook did arrive; and the local billing cache.
+- **Root cause (confirmed 2026-12-08 via the Paddle API, `api_keys.list` on account
+  `slr_01ky57mne8yysmrbbjvq65rf43`)**: the account has no active API key. The production key
+  `CRAWLPACT_Live` (`apikey_01kyfhps0cv38h1f5tqxkj7kq6`, created 2026-07-26, last used
+  2026-09-22) shows status **expired**. Its `expires_at` was 2026-10-24, the 90-day default. The
+  three older keys are revoked. All four carried `customer_portal_session.write` and
+  `subscription.write`, so this is not a permissions problem. The portal was never exercised live
+  before this (see `docs/deployment/PADDLE_LIVE_CONFIGURATION.md` "Portal sessions"), so nothing
+  caught the expiry.
+- **Checked**: no subscription has a pending scheduled downgrade or a `sync_error`. No downgrade
+  was silently dropped while the key was expired.
+- **Mitigation shipped**: the portal route now logs Paddle's HTTP status and error code (never the
+  body or customer ID) as "Paddle customer portal session failed".
+- **Owner action**: Paddle dashboard → Developer tools → Authentication → **New API key**, with at
+  least `customer_portal_session.write` and `subscription.write` (write includes read). Add
+  `product.read` and `price.read` if `scripts/paddle-catalog-verify.ts` should keep working. Pick
+  the longest expiry offered and add a calendar reminder about two weeks before it. Then set it as
+  the production Worker secret `PADDLE_API_KEY`, for example
+  `pnpm --filter @crawlpact/web exec wrangler secret put PADDLE_API_KEY` from your own terminal,
+  never pasted into chat or docs. Retry "Manage billing" and close this risk with the result as
+  evidence.
+- **Follow-up**: no monitoring warns before the key expires. Record the new key's expiry date in
+  `PADDLE_LIVE_CONFIGURATION.md`, and consider an operations check that calls the Paddle API root
+  and alerts on 401/403.
+- **Update — 2026-12-08, key replaced**: the owner created `CRAWLPACT_LIVE_PRODUCTION`
+  (`apikey_01m9actny0srfh3akfjyhhn5fy`, active, no expiry, all required permissions; verified with
+  the Paddle API) and set it with `wrangler secret put` (Worker version `55bb9271`). Monitoring
+  shipped in PR #265: the daily `paddle_api_key_check` job, the `paddle_api_key_checks` table
+  (migration 0047) and `billing.paddle_api_key_*` operational alerts for an unusable key, missing
+  permissions, expiry within 14 days and secret-scanning exposure.
+- **Closure evidence still needed**: a production "Manage billing" request returning 200, and the
+  first `paddle_api_key_check` row with `ok=1`. Both are recorded in
+  `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md`.
+- **Owner**: Owner (Paddle + Cloudflare account access) · **Status**: mitigated, pending
+  production verification.
+
+### RISK-061 — Replacement Paddle API key is broader than the Worker needs (found 2026-12-08)
+
+- **Category**: Security / least privilege · **Severity**: P3
+- **Impact**: `CRAWLPACT_LIVE_PRODUCTION` carries 50 permissions, including catalog, discount,
+  notification-setting and payment-method writes. The Worker uses two of them:
+  `customer_portal_session.write` and `subscription.write`. A leaked key, or a compromised Worker,
+  could change prices, discounts or webhook destinations. Its `expires_at` is null, so it never
+  expires.
+- **Mitigation in place**: the key lives only as a Worker `secret_text` and is never logged; the
+  check stores only the public `apikey_` id. The daily check alerts on Paddle secret-scanning
+  exposure (`billing.paddle_api_key_exposed`) and on revocation.
+- **Owner action (optional, recommended)**: in Paddle → Developer tools → Authentication, edit the
+  key's permissions down to `customer_portal_session.write`, `subscription.write`, `product.read`
+  and `price.read`. Editing permissions does not change the secret, so no redeploy is needed.
+  Consider a 12-month expiry; the 14-day expiry alert now gives notice.
+- **Owner**: Owner (Paddle account access) · **Status**: open.
 
 ---
 

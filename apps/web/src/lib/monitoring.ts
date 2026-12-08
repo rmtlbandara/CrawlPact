@@ -5,6 +5,7 @@ import type { PolicyPreset } from "@crawlpact/policy";
 import { recordScheduledScanOutcome } from "./domains";
 import { createNotificationOnce, upsertGroupedNotification } from "./notifications";
 import { buildPolicyChangeNotificationIntent } from "./notification-intents";
+import { verifyActiveBaselineAfterScan } from "./policy/baselines";
 import { getActiveRegistry } from "./registry-data";
 import { runAudit } from "./run-audit";
 import { persistScan } from "./persist-scan";
@@ -460,6 +461,23 @@ export async function runMonitoringSweep(
         // ScanFailureClassification's doc comment.
         await handleScanFailure(db, domain, scanId, now, "target", failureThreshold);
         scansFailed++;
+      }
+      // December 2026: baseline-relative monitoring. Runs after the scan's
+      // own success/failure handling and can never fail the sweep or its
+      // existing notifications (success-first isolation).
+      try {
+        await verifyActiveBaselineAfterScan(db, {
+          domainId: domain.id,
+          userId: domain.ownerUserId,
+          planId: null,
+          trigger: "scheduled",
+          outcome: { scanId, status: auditResult.status, auditResult, registry },
+        });
+      } catch (error) {
+        console.error("Baseline comparison after scheduled scan failed", {
+          domainId: domain.id,
+          error,
+        });
       }
     } catch {
       // runAudit/persistScan threw before a `scans` row existed at all — the

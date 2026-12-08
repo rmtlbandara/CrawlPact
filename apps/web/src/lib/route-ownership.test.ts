@@ -186,6 +186,16 @@ describe("classifyApiOwnership — Phase 4 executable /api/* ownership contract"
     expect(classifyApiOwnership("/api/audit/abc123/share")).toBe("APP_ONLY");
   });
 
+  it("classifies the anonymous Scenario Lab as PUBLIC_ONLY and the signed-in policy workflows as APP_ONLY", () => {
+    expect(classifyApiOwnership("/api/scenario-lab/evaluate")).toBe("PUBLIC_ONLY");
+    expect(classifyApiOwnership("/api/app/scenarios")).toBe("APP_ONLY");
+    expect(classifyApiOwnership("/api/app/scenarios/abc/shares")).toBe("APP_ONLY");
+    expect(classifyApiOwnership("/api/app/scenario-shares/abc")).toBe("APP_ONLY");
+    expect(classifyApiOwnership("/api/domains/abc/fix-packs")).toBe("APP_ONLY");
+    expect(classifyApiOwnership("/api/domains/abc/baseline")).toBe("APP_ONLY");
+    expect(classifyApiOwnership("/api/domains/abc/baseline/verify")).toBe("APP_ONLY");
+  });
+
   it("classifies continuation consumption (a distinct top-level path from the audit-scoped creation endpoint) as APP_ONLY", () => {
     expect(classifyApiOwnership("/api/audit/continuation/xyz789")).toBe("APP_ONLY");
   });

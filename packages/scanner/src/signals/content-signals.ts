@@ -352,3 +352,117 @@ export function describeSignalValue(value: ResolvedSignalValue | undefined): str
   if (value === "conflicting") return "Ambiguous — both yes and no declared";
   return "Unspecified — neither granted nor restricted by Content Signals";
 }
+
+// ---------------------------------------------------------------------------
+// Per-crawler declared intent (ruleset 2026.12.1, Scenario Lab / Fix Packs /
+// Baselines). Pure: reads an already-evaluated RobotsContentSignals.
+// ---------------------------------------------------------------------------
+
+/**
+ * How a crawler token's Content Signals were resolved:
+ *
+ * - `exact_group`      — one or more groups naming this token declare signals.
+ * - `wildcard_group`   — the token has no group of its own; the `*` group's
+ *                        signals are what it reads under RFC 9309 grouping.
+ * - `ambiguous`        — the token has its own group *without* signals while
+ *                        the `*` group declares some. RFC 9309 says the
+ *                        crawler reads only its own group; neither Cloudflare
+ *                        nor contentsignals.org says whether wildcard
+ *                        Content-Signal lines are meant to carry over. We do
+ *                        not pick a side.
+ * - `not_declared`     — nothing applies. Never a grant, never a restriction.
+ */
+export type TokenContentSignalScope =
+  "exact_group" | "wildcard_group" | "ambiguous" | "not_declared";
+
+export type TokenContentSignals = {
+  token: string;
+  scope: TokenContentSignalScope;
+  signals: Partial<Record<ContentSignalKey, ResolvedSignalValue>>;
+  /** Experimental, vendor-proposed `use=` ceiling (never folded into the three signals). */
+  useExtension: ContentUseExtension | null;
+  evidenceLines: number[];
+  /** Present when scope is `ambiguous`: what the wildcard group declares. */
+  wildcardSignals: Partial<Record<ContentSignalKey, ResolvedSignalValue>> | null;
+};
+
+export function contentSignalsForToken(
+  parsed: ParsedRobots,
+  evaluated: RobotsContentSignals,
+  token: string,
+): TokenContentSignals {
+  const lower = token.toLowerCase();
+  const tokenHasGroup = parsed.groups.some((group) =>
+    group.userAgents.some((agent) => agent.toLowerCase() === lower),
+  );
+  const exactGroups = evaluated.groups.filter((group) =>
+    group.userAgents.some((agent) => agent.toLowerCase() === lower),
+  );
+
+  const combine = (groups: ContentSignalGroupResult[]) => {
+    const signals: Partial<Record<ContentSignalKey, ResolvedSignalValue>> = {};
+    const lines = new Set<number>();
+    let useExtension: ContentUseExtension | null = null;
+    for (const group of groups) {
+      for (const key of CONTENT_SIGNAL_KEYS) {
+        const value = group.signals[key];
+        if (value === undefined) continue;
+        const existing = signals[key];
+        signals[key] = existing === undefined || existing === value ? value : "conflicting";
+        for (const line of group.evidenceLines[key] ?? []) lines.add(line);
+      }
+      if (group.useExtension) useExtension = group.useExtension;
+    }
+    return { signals, lines: [...lines].sort((a, b) => a - b), useExtension };
+  };
+
+  if (exactGroups.length > 0) {
+    const { signals, lines, useExtension } = combine(exactGroups);
+    return {
+      token,
+      scope: "exact_group",
+      signals,
+      useExtension,
+      evidenceLines: lines,
+      wildcardSignals: null,
+    };
+  }
+
+  const wildcard = evaluated.groups.filter((group) => group.isWildcard);
+  if (tokenHasGroup) {
+    if (wildcard.length > 0) {
+      return {
+        token,
+        scope: "ambiguous",
+        signals: {},
+        useExtension: null,
+        evidenceLines: combine(wildcard).lines,
+        wildcardSignals: combine(wildcard).signals,
+      };
+    }
+    return emptyTokenSignals(token);
+  }
+  if (wildcard.length > 0) {
+    const { signals, lines, useExtension } = combine(wildcard);
+    return {
+      token,
+      scope: "wildcard_group",
+      signals,
+      useExtension,
+      evidenceLines: lines,
+      wildcardSignals: null,
+    };
+  }
+  return emptyTokenSignals(token);
+}
+
+function emptyTokenSignals(token: string): TokenContentSignals {
+  return {
+    token,
+    scope: "not_declared",
+    signals: {},
+    useExtension: null,
+    evidenceLines: [],
+    wildcardSignals: null,
+  };
+}

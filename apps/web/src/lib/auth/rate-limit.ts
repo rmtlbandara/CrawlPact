@@ -43,7 +43,11 @@ export const NAMED_RATE_LIMIT_SCOPES = [
   "admin_action",
   "domain_csv_export",
   "agency_logo_upload",
+  "scenario_lab_anonymous",
 ] as const;
+
+/** Anonymous Scenario Lab runs (UTC-day window) — see pages/api/scenario-lab/evaluate.ts. */
+export const SCENARIO_LAB_RATE_LIMIT_SCOPE = "scenario_lab_anonymous";
 
 export async function isRateLimited(
   db: Database,

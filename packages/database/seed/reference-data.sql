@@ -41,12 +41,14 @@ INSERT OR IGNORE INTO plans (
   id, name, annual_price_usd_cents, saved_domain_limit, monitoring_frequency,
   history_retention_days, manual_rescans_per_domain_per_month,
   domain_groups_enabled, csv_export_enabled, print_ready_report_tier,
-  private_atom_feed_enabled, batch_import_limit, agency_branding_enabled
+  private_atom_feed_enabled, batch_import_limit, agency_branding_enabled,
+  scenario_evaluations_per_month, scenario_paths_per_run, saved_scenarios_limit,
+  baseline_revisions_retained
 ) VALUES
-  ('free', 'Free', 0, 1, 'none', 30, 2, 0, 0, 'basic', 0, 0, 0),
-  ('solo', 'Solo', 7900, 5, 'monthly', 365, 5, 0, 0, 'full', 1, 0, 0),
-  ('pro', 'Pro', 17900, 25, 'weekly', 730, 10, 1, 1, 'full', 1, 10, 0),
-  ('agency', 'Agency', 39900, 100, 'weekly', 1095, 20, 1, 1, 'full', 1, 100, 1);
+  ('free', 'Free', 0, 1, 'none', 30, 2, 0, 0, 'basic', 0, 0, 0, 15, 3, 1, 0),
+  ('solo', 'Solo', 7900, 5, 'monthly', 365, 5, 0, 0, 'full', 1, 0, 0, 75, 10, 15, 3),
+  ('pro', 'Pro', 17900, 25, 'weekly', 730, 10, 1, 1, 'full', 1, 10, 0, 300, 25, 100, 5),
+  ('agency', 'Agency', 39900, 100, 'weekly', 1095, 20, 1, 1, 'full', 1, 100, 1, 1200, 50, 500, 10);
 
 -- 1a. Plan prices (Phase 6, migration 0021) — see
 -- docs/billing/APPROVED_PRICING_AND_ENTITLEMENT_MATRIX.md and
@@ -239,7 +241,7 @@ VALUES (
   NULL, '2026-07-28T00:00:00.000Z', 1
 );
 
--- rules_2026_07_2 is inserted inactive and rules_2026_10_1 active. Both are
+-- rules_2026_07_2 and rules_2026_10_1 are inserted inactive (2026.12.1 below is active). Both are
 -- INSERT OR IGNORE, so on an existing database (Preview, Production) this
 -- never changes which ruleset is active: there, migration 0045 published
 -- 2026.10.1 exactly once, and an admin rollback must survive later seed
@@ -255,7 +257,16 @@ INSERT OR IGNORE INTO ruleset_versions (id, version_label, description, publishe
 VALUES (
   'rules_2026_10_1', '2026.10.1',
   'Reads Content-Signal lines from robots.txt per User-agent group. Validates RSL against RSL 1.0 with robots.txt License, HTTP Link and HTML discovery. Optional declarations no longer add score when present, and only broken declarations cost points.',
-  NULL, '2026-10-15T00:00:00.000Z', 1
+  NULL, '2026-10-15T00:00:00.000Z', 0
+);
+
+-- rules_2026_12_1 (migration 0046) is the active ruleset on a fresh database. On an existing
+-- database INSERT OR IGNORE never changes which ruleset is active (0046 did that once).
+INSERT OR IGNORE INTO ruleset_versions (id, version_label, description, published_by_user_id, published_at, is_active)
+VALUES (
+  'rules_2026_12_1', '2026.12.1',
+  'RFC 9309 path matching: an empty Allow or Disallow value matches nothing, and paths and patterns are percent-encoding-normalised before comparison. Bounded, non-regex wildcard matching. Content Signals resolved per crawler token with an explicit ambiguous scope. Scoring and findings otherwise unchanged from 2026.10.1.',
+  NULL, '2026-12-08T00:00:00.000Z', 1
 );
 
 -- RISK-018 fix (Phase 0-18 final release, 2026-08-14): membership of an

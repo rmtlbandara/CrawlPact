@@ -141,3 +141,17 @@ describe("parseRobotsTxt", () => {
     expect(result.groups[0]!.rules[0]).toMatchObject({ pattern: "" });
   });
 });
+
+describe("parseRobotsTxt byte bound (RFC 9309 §2.5)", () => {
+  it("bounds by UTF-8 bytes, not characters, and reports the oversize", () => {
+    // 3-byte characters: 200,000 chars = 600,000 bytes > 512,000.
+    const big = `User-agent: *\nDisallow: /${"€".repeat(200_000)}\n`;
+    const result = parseRobotsTxt(big);
+    expect(result.issues.some((issue) => issue.code === "OVERSIZED_FILE")).toBe(true);
+  });
+
+  it("does not flag a file under the bound", () => {
+    const result = parseRobotsTxt(`User-agent: *\nDisallow: /${"a".repeat(1_000)}\n`);
+    expect(result.issues.some((issue) => issue.code === "OVERSIZED_FILE")).toBe(false);
+  });
+});

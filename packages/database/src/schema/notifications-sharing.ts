@@ -51,6 +51,8 @@ export const notifications = sqliteTable("notifications", {
     | "shared_report"
     | "system_notice"
     | "registry_event"
+    // December 2026: baseline-relative monitoring (no CHECK on this column).
+    | "baseline_verification"
   >(),
   sourceId: text("source_id"),
   // Idempotency key: unique per (user_id, dedupe_key) — see migration 0030's

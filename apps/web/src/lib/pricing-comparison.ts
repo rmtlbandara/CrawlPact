@@ -91,6 +91,10 @@ export function toPricingPlanEntry(entry: PlanCatalogEntry): PricingPlanEntry {
     privateAtomFeedEnabled: entry.privateAtomFeedEnabled,
     batchImportLimit: entry.batchImportLimit,
     agencyBrandingEnabled: entry.agencyBrandingEnabled,
+    scenarioEvaluationsPerMonth: entry.scenarioEvaluationsPerMonth,
+    scenarioPathsPerRun: entry.scenarioPathsPerRun,
+    savedScenariosLimit: entry.savedScenariosLimit,
+    baselineRevisionsRetained: entry.baselineRevisionsRetained,
     monthlyCents: entry.pricing?.month.amountUsdCents ?? null,
     yearlyCents: entry.pricing?.year.amountUsdCents ?? null,
   };
@@ -189,6 +193,48 @@ export const COMPARISON_SECTIONS: ComparisonSection[] = [
         key: "batch-import",
         label: "Batch domain import",
         cell: (plan) => formatBatchImport(plan.batchImportLimit),
+      },
+    ],
+  },
+  {
+    id: "policy-workflows",
+    heading: "Policy workflows",
+    caption: "Scenario Lab, Fix Pack and Policy Baseline limits by plan",
+    scrollRegionLabel:
+      "Scenario Lab, Fix Pack and Policy Baseline limits, scrollable table comparing all plans",
+    rows: [
+      {
+        key: "scenario-evaluations",
+        label: "Scenario evaluations / month",
+        description:
+          "Offline simulations of a robots.txt change, and Fix Pack plans, per calendar month (UTC). Opening, exporting or sharing a saved result is not counted.",
+        cell: (plan) => ({
+          kind: "value",
+          text: plan.scenarioEvaluationsPerMonth.toLocaleString("en-US"),
+        }),
+      },
+      {
+        key: "scenario-paths",
+        label: "Paths per scenario",
+        description: "Including the site root.",
+        cell: (plan) => ({ kind: "value", text: String(plan.scenarioPathsPerRun) }),
+      },
+      {
+        key: "saved-scenarios",
+        label: "Saved scenarios",
+        cell: (plan) => ({ kind: "value", text: plan.savedScenariosLimit.toLocaleString("en-US") }),
+      },
+      {
+        key: "baseline",
+        label: "Approved policy baseline",
+        description: "One active baseline per saved domain; Verify live uses a manual rescan.",
+        universal: true,
+        cell: () => ({ kind: "included" }),
+      },
+      {
+        key: "baseline-versions",
+        label: "Prior baseline versions kept",
+        cell: (plan) => ({ kind: "value", text: String(plan.baselineRevisionsRetained) }),
       },
     ],
   },

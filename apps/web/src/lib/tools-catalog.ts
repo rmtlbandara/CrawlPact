@@ -36,4 +36,10 @@ export const FREE_TOOLS: FreeTool[] = [
     body: "Read robots.txt Content-Signal lines (search, ai-input, ai-train) per User-agent group, with conflicts.",
     signal: "Content Signals",
   },
+  {
+    href: "/tools/policy-scenario-lab/",
+    title: "AI Policy Scenario Lab",
+    body: "Simulate a robots.txt change offline: which AI crawlers and paths become allowed or blocked, and the rule behind each.",
+    signal: "Simulation",
+  },
 ];

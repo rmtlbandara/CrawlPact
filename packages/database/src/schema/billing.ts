@@ -103,3 +103,21 @@ export const temporaryEntitlements = sqliteTable("temporary_entitlements", {
   createdAt: text("created_at").notNull(),
   revokedAt: text("revoked_at"),
 });
+
+// RISK-060 follow-up: daily self-check of the Worker's own Paddle API key.
+// Mirrors packages/database/migrations/0047_paddle_api_key_checks.sql. Never
+// holds the key itself -- only Paddle's public `apikey_...` id and metadata.
+export const paddleApiKeyChecks = sqliteTable("paddle_api_key_checks", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  checkedAt: text("checked_at").notNull(),
+  environment: text("environment").notNull(),
+  ok: integer("ok", { mode: "boolean" }).notNull(),
+  httpStatus: integer("http_status"),
+  errorCode: text("error_code"),
+  accountId: text("account_id"),
+  apiKeyId: text("api_key_id"),
+  keyStatus: text("key_status"),
+  expiresAt: text("expires_at"),
+  exposedAt: text("exposed_at"),
+  missingPermissions: text("missing_permissions").notNull().default("[]"),
+});

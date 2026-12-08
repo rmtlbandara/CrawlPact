@@ -8,6 +8,7 @@ import {
   detectConflicts,
   fullProposedText,
   generateRecommendations,
+  robotsSemanticsFor,
 } from "@crawlpact/policy";
 import type {
   CrawlerEvaluation,
@@ -66,6 +67,10 @@ export async function runAudit(
     scanSignals.robotsTxt.fetch?.ok === true && scanSignals.robotsTxt.fetch.statusCode < 500;
   const parsedRobots = scanSignals.robotsTxt.parsed;
 
+  // The ruleset decides the matching semantics, so a scan recorded under an
+  // older ruleset can be replayed exactly (packages/policy/src/ruleset.ts).
+  const semantics = robotsSemanticsFor(rulesetVersion);
+
   const crawlerEvaluations: CrawlerEvaluation[] = registryCrawlers.map((crawler) => {
     if (!parsedRobots) {
       return {
@@ -81,7 +86,7 @@ export async function runAudit(
         matchedLineNumber: null,
       };
     }
-    const trace = evaluateRobots(parsedRobots, crawler.userAgentToken, "/");
+    const trace = evaluateRobots(parsedRobots, crawler.userAgentToken, "/", { semantics });
     return {
       crawlerId: crawler.id,
       crawlerName: crawler.name,

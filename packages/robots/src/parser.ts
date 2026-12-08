@@ -1,3 +1,4 @@
+import { truncateToUtf8Bytes, utf8ByteLength } from "./matcher";
 import type {
   ParsedRobots,
   RobotsFieldType,
@@ -99,7 +100,11 @@ export function parseRobotsTxt(originalText: string, maxBytes = 512_000): Parsed
     return { originalText, lines: [], groups: [], sitemaps: [], issues };
   }
 
-  if (originalText.length > maxBytes) {
+  // Bounded by UTF-8 bytes, not UTF-16 code units (RFC 9309 §2.5: parse at
+  // least the first 500 KiB). Before 2026-12-08 this compared `.length`,
+  // which over-counted the budget for non-ASCII files.
+  const byteLength = utf8ByteLength(originalText);
+  if (byteLength > maxBytes) {
     issues.push({
       code: "OVERSIZED_FILE",
       severity: "warning",
@@ -107,7 +112,8 @@ export function parseRobotsTxt(originalText: string, maxBytes = 512_000): Parsed
     });
   }
 
-  const bounded = originalText.slice(0, maxBytes);
+  const bounded =
+    byteLength > maxBytes ? truncateToUtf8Bytes(originalText, maxBytes) : originalText;
 
   const trimmedStart = bounded.trimStart().toLowerCase();
   if (trimmedStart.startsWith("<!doctype html") || trimmedStart.startsWith("<html")) {

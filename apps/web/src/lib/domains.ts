@@ -425,6 +425,19 @@ export async function softDeleteDomain(
       ),
     )
     .returning({ id: schema.domains.id });
+  if (result.length > 0) {
+    // December 2026: a removed domain's approved baseline is retired, never
+    // left active against a domain no one is monitoring.
+    await db
+      .update(schema.policyBaselines)
+      .set({ status: "retired", supersededAt: new Date().toISOString() })
+      .where(
+        and(
+          eq(schema.policyBaselines.domainId, domainId),
+          eq(schema.policyBaselines.status, "active"),
+        ),
+      );
+  }
   return result.length > 0;
 }
 

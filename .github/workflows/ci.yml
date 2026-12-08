@@ -257,15 +257,37 @@ jobs:
         # own crash output). Reverting to Astro dev mode again until that's
         # actually root-caused — real CI reliability, not local passes, is
         # what decides this gate.
-        run: pnpm --filter @crawlpact/web dev &
+        # Output goes to dev-server.log (uploaded on failure): in CI `astro dev` runs in the
+        # foreground, so `astro dev logs` has nothing to read (RISK-038 diagnosis, 2026-12-08).
+        run: pnpm --filter @crawlpact/web dev > dev-server.log 2>&1 &
         env:
           AUDIT_ENGINE_ENABLED: "true"
 
       - name: Wait for server
         run: npx wait-on http://localhost:4321 --timeout 60000
 
-      - name: E2E tests (required Chromium smoke)
-        run: pnpm test:e2e:chromium
+      # RISK-038 (2026-12-08): the e2e suite itself grew past the ~200-test point where the
+      # long-lived dev server starts cancelling requests as "hung", so the tail of the suite
+      # (authenticated shells, saved-domain timeline) failed on every attempt. Two shards with a
+      # fresh server between them, exactly like the existing restart before the a11y suite —
+      # every test and assertion runs unchanged (each shard also runs the setup projects).
+      - name: E2E tests, shard 1 of 2 (required Chromium smoke)
+        run: pnpm test:e2e:chromium --shard=1/2
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:4321
+
+      - name: Restart preview server between the e2e shards
+        run: |
+          pnpm --filter @crawlpact/web exec astro dev stop || true
+          for pid in $(lsof -ti tcp:4321 2>/dev/null); do kill "$pid" || true; done
+          npx wait-on --reverse tcp:4321 --timeout 30000
+          pnpm --filter @crawlpact/web dev >> dev-server.log 2>&1 &
+          npx wait-on http://localhost:4321 --timeout 60000
+        env:
+          AUDIT_ENGINE_ENABLED: "true"
+
+      - name: E2E tests, shard 2 of 2 (required Chromium smoke)
+        run: pnpm test:e2e:chromium --shard=2/2
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:4321
 
@@ -282,7 +304,7 @@ jobs:
           pnpm --filter @crawlpact/web exec astro dev stop || true
           for pid in $(lsof -ti tcp:4321 2>/dev/null); do kill "$pid" || true; done
           npx wait-on --reverse tcp:4321 --timeout 30000
-          pnpm --filter @crawlpact/web dev &
+          pnpm --filter @crawlpact/web dev >> dev-server.log 2>&1 &
           npx wait-on http://localhost:4321 --timeout 60000
         env:
           AUDIT_ENGINE_ENABLED: "true"
@@ -291,13 +313,6 @@ jobs:
         run: pnpm test:a11y:chromium
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:4321
-
-      - name: Capture the dev server log
-        # Astro 7's `astro dev` runs as a background daemon, so its own output (dependency
-        # re-optimization, "hung" request cancellations) never reaches this job log. Saved only on
-        # failure, for RISK-038 diagnosis.
-        if: failure()
-        run: pnpm --filter @crawlpact/web exec astro dev logs > dev-server.log 2>&1 || true
 
       - name: Upload failure diagnostics
         if: failure()

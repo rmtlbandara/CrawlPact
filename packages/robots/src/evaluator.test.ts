@@ -88,3 +88,61 @@ describe("evaluateRobots", () => {
     expect(result.explanation.length).toBeGreaterThan(0);
   });
 });
+
+describe("evaluateRobots — rfc9309_2026_12 semantics (ruleset 2026.12.1)", () => {
+  const rfc = { semantics: "rfc9309_2026_12" } as const;
+  const run = (text: string, token: string, path: string) =>
+    evaluateRobots(parseRobotsTxt(text), token, path, rfc);
+
+  it("treats an empty Disallow as no rule (allow everything)", () => {
+    expect(run("User-agent: *\nDisallow:\n", "GPTBot", "/").result).toBe("allowed");
+    expect(run("User-agent: *\nDisallow:\n", "GPTBot", "/").matchedRule).toBeNull();
+  });
+
+  it("legacy semantics keep the historical empty-Disallow behaviour for replay", () => {
+    expect(evaluate("User-agent: *\nDisallow:\n", "GPTBot", "/").result).toBe("blocked");
+  });
+
+  it("ignores an empty Allow so it cannot override a real Disallow", () => {
+    expect(run("User-agent: *\nAllow:\nDisallow: /a\n", "GPTBot", "/a").result).toBe("blocked");
+  });
+
+  it("normalises percent-encoding on both sides", () => {
+    expect(run("User-agent: *\nDisallow: /%7Euser\n", "x", "/~user").result).toBe("blocked");
+    expect(run("User-agent: *\nDisallow: /~user\n", "x", "/%7euser").result).toBe("blocked");
+    expect(run("User-agent: *\nDisallow: /café\n", "x", "/caf%C3%A9").result).toBe("blocked");
+  });
+
+  it("does not decode reserved characters into separators", () => {
+    expect(run("User-agent: *\nDisallow: /a/b\n", "x", "/a%2Fb").result).toBe("allowed");
+  });
+
+  it("lets a more specific Disallow beat a broad Allow", () => {
+    const text = "User-agent: *\nAllow: /\nDisallow: /private/\n";
+    expect(run(text, "GPTBot", "/private/x").result).toBe("blocked");
+    expect(run(text, "GPTBot", "/public").result).toBe("allowed");
+  });
+
+  it("resolves an equal-specificity tie to Allow", () => {
+    expect(run("User-agent: GPTBot\nAllow: /\nDisallow: /\n", "GPTBot", "/x").result).toBe(
+      "allowed",
+    );
+  });
+
+  it("merges every group naming the token, ignoring the wildcard group", () => {
+    const text =
+      "User-agent: *\nDisallow: /private/\nUser-agent: GPTBot\nDisallow: /a\nUser-agent: gptbot\nDisallow: /b\n";
+    expect(run(text, "GPTBot", "/b/1").result).toBe("blocked");
+    expect(run(text, "GPTBot", "/private/1").result).toBe("allowed");
+  });
+
+  it("handles a BOM, comments and query strings", () => {
+    const text = "﻿User-agent: *  # all\nDisallow: /*?session=  # tracking\n";
+    expect(run(text, "x", "/page?session=1").result).toBe("blocked");
+    expect(run(text, "x", "/page").result).toBe("allowed");
+  });
+
+  it("treats an empty path as the root", () => {
+    expect(run("User-agent: *\nDisallow: /\n", "x", "").result).toBe("blocked");
+  });
+});

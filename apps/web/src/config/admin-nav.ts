@@ -18,6 +18,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: "Global dashboard", href: "/admin" },
       { label: "Growth", href: "/admin/growth" },
       { label: "Product analytics", href: "/admin/analytics" },
+      { label: "Policy workflows", href: "/admin/policy-workflows" },
     ],
   },
   {

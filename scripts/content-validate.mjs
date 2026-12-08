@@ -483,6 +483,7 @@ function main() {
     "tools/rsl-validator",
     "tools/llms-txt-validator",
     "tools/content-signals-checker",
+    "tools/policy-scenario-lab",
     "guides",
     "platforms",
     "insights",

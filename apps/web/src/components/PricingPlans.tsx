@@ -21,6 +21,11 @@ export type PricingPlanEntry = {
   privateAtomFeedEnabled: boolean;
   batchImportLimit: number;
   agencyBrandingEnabled: boolean;
+  /** December 2026 policy workflows — straight from the plan catalog (D1 `plans`). */
+  scenarioEvaluationsPerMonth: number;
+  scenarioPathsPerRun: number;
+  savedScenariosLimit: number;
+  baselineRevisionsRetained: number;
   /** null for Free — Free has no Paddle price at all. */
   monthlyCents: number | null;
   yearlyCents: number | null;

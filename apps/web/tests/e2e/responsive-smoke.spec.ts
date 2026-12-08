@@ -121,6 +121,7 @@ test.describe("Responsive layout smoke", () => {
           "/scanner/",
           "/changelog/",
           "/tools/rsl-validator/",
+          "/tools/policy-scenario-lab",
           "/observatory/",
           "/sign-in",
         ]) {
@@ -229,6 +230,17 @@ test.describe("Responsive layout smoke", () => {
         for (const viewport of VIEWPORTS) {
           await page.setViewportSize({ width: viewport.width, height: viewport.height });
           await page.goto("/app/billing");
+          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+          await assertNoHorizontalOverflow(page);
+        }
+      });
+
+      test("Scenario Lab (December 2026 policy workflows) renders without horizontal overflow", async ({
+        page,
+      }) => {
+        for (const viewport of VIEWPORTS) {
+          await page.setViewportSize({ width: viewport.width, height: viewport.height });
+          await page.goto("/app/scenario-lab");
           await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
           await assertNoHorizontalOverflow(page);
         }

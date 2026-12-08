@@ -13,6 +13,7 @@ import { getPlan } from "../../../../lib/plan";
 import { trackEvent } from "../../../../lib/analytics";
 import { getOwnedGroup } from "../../../../lib/groups";
 import { jsonErrorResponse, jsonResponse } from "../../../../lib/json-response";
+import { getActiveBaseline } from "../../../../lib/policy/baselines";
 
 export const prerender = false;
 
@@ -94,6 +95,14 @@ export const PATCH: APIRoute = async ({ request, params }) => {
             : "domain_monitoring_disabled",
           { userId: user.id, properties: { plan: plan.id } },
         );
+        // Policy workflows funnel: monitoring switched on for a domain whose intended
+        // policy was already approved (scheduled scans then re-verify the baseline).
+        if (switched.monitoringState === "active" && (await getActiveBaseline(db, domainId))) {
+          await trackEvent(db, "monitoring_enabled_after_verify", {
+            userId: user.id,
+            properties: { plan: plan.id },
+          });
+        }
       }
     }
 

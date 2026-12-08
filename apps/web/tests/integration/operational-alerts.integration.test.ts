@@ -169,4 +169,42 @@ describe("operational alerts (real D1)", () => {
     const rejected = await acknowledgeOperationalAlert(db, resolvedAlert!.id, "usr_test_admin");
     expect(rejected).toBe(false);
   });
+
+  it("opens a critical alert from a recorded failing Paddle API key check, then resolves it once a healthy check is recorded (RISK-060)", async () => {
+    const { recordPaddleKeyCheck } = await import("../../src/lib/billing/paddle-key-health");
+    const base = {
+      httpStatus: 200,
+      errorCode: null,
+      accountId: "slr_test",
+      apiKeyId: "apikey_test",
+      keyStatus: "active",
+      expiresAt: null,
+      exposedAt: null,
+      missingPermissions: [] as string[],
+    };
+    const t0 = new Date(Date.now() + 10_000);
+    await recordPaddleKeyCheck(
+      db,
+      "production",
+      { ...base, ok: false, httpStatus: 403, errorCode: "forbidden", accountId: null },
+      t0,
+    );
+    await evaluateOperationalAlerts(db, rawDb, agencyLogos, t0);
+    const failing = (await listActiveOperationalAlerts(db)).find(
+      (a) => a.alertKey === "billing.paddle_api_key_unusable",
+    );
+    expect(failing?.severity).toBe("critical");
+    expect(failing?.detail).toContain("forbidden");
+
+    const t1 = new Date(t0.getTime() + 60_000);
+    await recordPaddleKeyCheck(db, "production", { ...base, ok: true }, t1);
+    await evaluateOperationalAlerts(db, rawDb, agencyLogos, t1);
+    const active = await listActiveOperationalAlerts(db);
+    expect(active.some((a) => a.alertKey.startsWith("billing.paddle_api_key_"))).toBe(false);
+
+    // Old checks are pruned after 90 days; the stored rows never contain the key itself.
+    const rows = await db.select().from(schema.paddleApiKeyChecks);
+    expect(rows.length).toBe(2);
+    expect(JSON.stringify(rows)).not.toMatch(/pdl_(live|sdbx)_apikey_/);
+  });
 });

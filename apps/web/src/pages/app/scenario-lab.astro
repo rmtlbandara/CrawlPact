@@ -1,0 +1,71 @@
+---
+// Account-level Scenario Lab (no saved domain needed) plus saved scenarios with open / share /
+// delete. Opening or sharing a saved scenario is never charged.
+export const prerender = false;
+import AppLayout from "../../layouts/AppLayout.astro";
+import { ScenarioLab } from "../../components/policy/ScenarioLab";
+import { SavedScenarios } from "../../components/policy/SavedScenarios";
+import { createDb } from "@crawlpact/database";
+import { getEnv } from "../../lib/env";
+import { getPageSession } from "../../lib/auth/page-session";
+import { getPlan } from "../../lib/plan";
+import { countUsage, nextUtcPeriodStart } from "../../lib/policy/quota";
+import { countSavedScenarios, listScenarios } from "../../lib/policy/scenarios";
+import {
+  ILLUSTRATION_CANDIDATE,
+  ILLUSTRATION_CURRENT,
+  ILLUSTRATION_LABEL,
+  ILLUSTRATION_PATHS,
+} from "../../lib/policy/illustration";
+
+const db = createDb(getEnv().DB);
+const session = await getPageSession(db, Astro.request);
+if (!session) return Astro.redirect("/sign-in");
+const { user } = session;
+const plan = await getPlan(db, user.planId);
+const scenarios = await listScenarios(db, user.id);
+const used = await countUsage(db, user.id);
+const saved = await countSavedScenarios(db, user.id);
+---
+
+<AppLayout title="Scenario Lab" displayName={user.displayName}>
+  <h1 class="text-h1 text-neutral-950">Scenario Lab</h1>
+  <p class="mt-1 max-w-3xl text-body text-neutral-700">
+    Simulate a robots.txt change offline against the crawler registry. To start from a saved
+    domain's latest scan, open the domain's Policy workspace.
+  </p>
+  <div class="mt-6 rounded-card border border-neutral-200 bg-white p-4 sm:p-6">
+    <ScenarioLab
+      client:load
+      mode="app"
+      pathsLimit={plan.scenarioPathsPerRun}
+      illustration={{
+        current: ILLUSTRATION_CURRENT,
+        candidate: ILLUSTRATION_CANDIDATE,
+        paths: ILLUSTRATION_PATHS,
+        label: ILLUSTRATION_LABEL,
+      }}
+      usage={{
+        used,
+        limit: plan.scenarioEvaluationsPerMonth,
+        resetsAt: nextUtcPeriodStart(),
+        saved,
+        savedLimit: plan.savedScenariosLimit,
+      }}
+    />
+  </div>
+  <section class="mt-10">
+    <h2 class="text-h2 text-neutral-950">Saved scenarios</h2>
+    <SavedScenarios
+      client:load
+      initial={scenarios.map((s) => ({
+        id: s.id,
+        name: s.name,
+        preset: s.preset,
+        domainId: s.domainId,
+        createdAt: s.createdAt,
+      }))}
+      savedLimit={plan.savedScenariosLimit}
+    />
+  </section>
+</AppLayout>

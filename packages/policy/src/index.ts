@@ -6,3 +6,7 @@ export * from "./scoring";
 export * from "./recommendations";
 export * from "./diff";
 export * from "./ruleset";
+export * from "./scenario";
+export * from "./fix-pack";
+export * from "./recipes";
+export * from "./baseline";

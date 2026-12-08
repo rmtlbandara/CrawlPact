@@ -318,3 +318,27 @@ Found while tracing the anonymous audit → monitored-domain journey end to end:
   two journeys, derives from no IP/cookie/user agent, is not reversible to the continuation id (a
   bearer capability that is never stored in an event), and is never a property. Page-view beacons
   (`landing_viewed`, `result_viewed`, `pricing_viewed`, …) still carry no identifier at all.
+
+## Policy workflows — 2026-12-08 (Scenario Lab, Fix Packs, Baselines)
+
+| Event                             | Fires when                                                                        | Properties (controlled)                 | Funnel role       |
+| --------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------- | ----------------- |
+| `scenario_opened`                 | The public or in-app Scenario Lab is opened (beacon)                              | `surface`                               | Acquisition       |
+| `scenario_executed`               | A simulation completed (server-side)                                              | `surface`, `preset`, `paths`, `changed` | Activation        |
+| `scenario_saved`                  | A signed-in user saved a scenario                                                 | `plan`                                  | Activation        |
+| `fix_pack_viewed`                 | A Fix Pack was opened in the app (beacon)                                         | `state`                                 | Conversion bridge |
+| `fix_pack_copied`                 | Proposed text or the plain-text pack was copied or downloaded (beacon)            | `state`, `format`                       | Conversion bridge |
+| `fix_pack_validated`              | A Fix Pack was generated (server-side), whatever its state                        | `state`, `plan`, `targets`              | Conversion bridge |
+| `baseline_approved`               | The owner explicitly approved an intent baseline                                  | `plan`, `reference`, `replacement`      | Retention         |
+| `baseline_live_verify_requested`  | Verify live was requested (uses one manual rescan)                                | `plan`                                  | Retention         |
+| `baseline_verify_matched`         | A verification matched (or changed only by registry/ruleset)                      | `trigger`, `outcome`                    | Retention         |
+| `baseline_verify_regressed`       | A verification found a website regression, mixed change or not-yet-matching state | `trigger`, `outcome`                    | Retention         |
+| `baseline_verify_inconclusive`    | A verification could not observe the policy                                       | `trigger`                               | Retention         |
+| `monitoring_enabled_after_verify` | Monitoring was enabled on a domain that has an approved baseline                  | `plan`                                  | Paid conversion   |
+
+Never sent: robots.txt text, candidate text, test paths, origins, scenario names, share tokens or
+any identifier. `surface` is `public` or `app`. Funnel: public audit → `scenario_opened` →
+`scenario_executed` → `fix_pack_validated` → `account_created`/`scenario_saved` →
+`baseline_approved` → `baseline_live_verify_requested` → `monitoring_enabled_after_verify`.
+Synthetic/owner traffic is separated by the existing `sample_source` and internal-test account
+classification; simulated results are never counted as customer outcomes.

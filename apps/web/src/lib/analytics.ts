@@ -204,6 +204,22 @@ export const PRODUCT_EVENT_NAMES = [
   "comparison_methodology_clicked",
   "comparison_sample_report_clicked",
   "comparison_audit_cta_clicked",
+  // December 2026 policy workflows (Scenario Lab, Fix Packs, Baselines). Controlled dimensions
+  // only — `surface` (public/app), `preset`, `state`, `outcome`, `plan`, `trigger`, counts. Never
+  // raw policy text, paths, origins, scenario text or share tokens — see
+  // docs/analytics/PRODUCT_EVENT_REGISTRY.md ("Policy workflows").
+  "scenario_opened",
+  "scenario_executed",
+  "scenario_saved",
+  "fix_pack_viewed",
+  "fix_pack_copied",
+  "fix_pack_validated",
+  "baseline_approved",
+  "baseline_live_verify_requested",
+  "baseline_verify_matched",
+  "baseline_verify_regressed",
+  "baseline_verify_inconclusive",
+  "monitoring_enabled_after_verify",
 ] as const;
 
 export type ProductEventName = (typeof PRODUCT_EVENT_NAMES)[number];
