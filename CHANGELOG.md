@@ -14,6 +14,33 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Policy workflows closure: grouped review, Agency client links, export, share hardening (2026-12-08)
+
+#### Added
+
+- SRS §41.6: grouped baseline review at `/app/baselines` (Pro, Agency) with group, state and
+  stale-evidence filters, server-side counts and pagination; read-only.
+- Agency client links for selected domains of one group (`group_review_shares`, migration 0048):
+  expiring (1–90 days), revocable, optionally branded from the saved brand profile,
+  print-friendly, previewed by the owner first. Public page `/shared/group/:token` is `noindex`,
+  `no-store`, `no-referrer`, and 404s once unavailable (expired, revoked, group deleted, owner
+  suspended or no longer on Agency).
+- Self-service export `GET /api/account/policy-export?format=json|csv` for every plan (RISK-059).
+
+#### Fixed
+
+- `/shared/scenario/:token` and `/shared/:token` return a real 404 (GET and HEAD) when the link is
+  unavailable; middleware no longer overwrites a route's `Referrer-Policy: no-referrer`; private
+  share pages omit canonical and `og:url`.
+- Integration/security Vitest projects capped at `maxWorkers: "50%"`: `notifications-flow` timed
+  out under full parallelism plus host load (48/515 failures reproduced; 515/515 with the cap).
+
+#### Docs
+
+- SRS §41.6, pricing/entitlement matrix, traceability (§41.1–§41.5 marked live), data retention,
+  domain-group and Agency-branding models, RISK-059/RISK-061, Paddle permission inventory,
+  privacy page (export; effective date 2026-12-08).
+
 ### CI: restart the dev server before the accessibility suite (2026-10-05)
 
 #### Fixed

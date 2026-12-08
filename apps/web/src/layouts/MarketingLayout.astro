@@ -19,6 +19,8 @@ export type Props = {
   description: string;
   canonicalPath?: string;
   noindex?: boolean;
+  /** See BaseLayout: the URL is a secret (share tokens), so no canonical/og:url is emitted. */
+  privateUrl?: boolean;
   ogType?: "website" | "article";
   publishedDate?: string;
   updatedDate?: string;
@@ -36,6 +38,7 @@ const {
   description,
   canonicalPath,
   noindex,
+  privateUrl,
   ogType,
   publishedDate,
   updatedDate,
@@ -70,6 +73,7 @@ const shouldRenderClarity = shouldRenderGa;
   description={description}
   canonicalPath={canonicalPath}
   noindex={noindex}
+  privateUrl={privateUrl}
   ogType={ogType}
   publishedDate={publishedDate}
   updatedDate={updatedDate}

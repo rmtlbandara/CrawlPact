@@ -17,6 +17,11 @@ const { report, diffLines, proposedRobotsText } =
   share.status === "valid"
     ? await loadReportViewData(db, share.scanId)
     : { report: null, diffLines: null, proposedRobotsText: null };
+// An unknown, revoked or expired link is a real 404 (the page still explains which), and a
+// shared report never sends its token-bearing URL onward in a Referer header.
+if (share.status !== "valid" || !report) Astro.response.status = 404;
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+Astro.response.headers.set("Cache-Control", "private, no-store");
 
 const UNAVAILABLE_COPY: Record<
   "revoked" | "expired" | "invalid",
@@ -43,6 +48,7 @@ const UNAVAILABLE_COPY: Record<
     : "Shared report | CrawlPact"}
   description="A shared AI crawler policy report."
   noindex={true}
+  privateUrl={true}
 >
   {
     report && share.status === "valid" && (

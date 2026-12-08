@@ -253,3 +253,29 @@ describe("middleware X-Robots-Tag: /audit/ landing vs. /audit/<id> result", () =
     }
   });
 });
+
+describe("middleware Referrer-Policy", () => {
+  it("applies the site default when a route sets none", async () => {
+    const next = async () => new Response("ok");
+    // @ts-expect-error minimal fake context
+    const response = (await onRequest(fakeContext("/pricing/"), next)) as Response;
+    expect(response.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+  });
+
+  it("keeps a token-bearing route's stricter no-referrer policy", async () => {
+    const next = async () => new Response("ok", { headers: { "Referrer-Policy": "no-referrer" } });
+    const response = (await onRequest(
+      // @ts-expect-error minimal fake context
+      fakeContext("/shared/scenario/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),
+      next,
+    )) as Response;
+    expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+  });
+
+  it("never lets a route loosen the policy", async () => {
+    const next = async () => new Response("ok", { headers: { "Referrer-Policy": "unsafe-url" } });
+    // @ts-expect-error minimal fake context
+    const response = (await onRequest(fakeContext("/pricing/"), next)) as Response;
+    expect(response.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+  });
+});

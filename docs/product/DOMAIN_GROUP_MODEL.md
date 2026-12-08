@@ -77,3 +77,16 @@ never raw evidence JSON.
 A group proves nothing about client identity, domain ownership, or authorisation to manage the
 site (§6.3, restated verbatim in the UI's group-creation help text) — this is existing behaviour,
 restated here because it remains true after this phase's additions.
+
+## Grouped baseline review and client links (SRS §41.6, 2026-12-08)
+
+- `/app/baselines` (Pro, Agency: `domain_groups_enabled`) reviews every owned domain's active
+  baseline, filterable by group, review state and stale evidence. It is read-only. Group
+  membership is the existing `domain_group_members` row; no group data is copied.
+- An Agency owner can create a client link for selected domains of one group
+  (`group_review_shares`, migration 0048). Each domain is checked at creation: it must be owned,
+  not deleted and a member of that group. At view time the page reads current data for those
+  domains only, and drops any that have since left the group or been deleted.
+- **Downgrade**: links stop resolving (404) while the owner is not on an Agency plan. They are
+  not deleted; re-upgrading restores any link that has not expired. **Group delete** cascades the
+  link rows. Neither ever deletes domains, baselines or history.

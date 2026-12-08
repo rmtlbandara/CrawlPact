@@ -144,7 +144,7 @@ Permissions the replacement key needs, one row per server-to-server call in
 | Plan-change preview                           | `PATCH /subscriptions/{id}/preview`    | `subscription.read`             |
 | Plan change and scheduled-downgrade cron      | `PATCH /subscriptions/{id}`            | `subscription.write`            |
 | Admin resync                                  | `GET /subscriptions/{id}`              | `subscription.read`             |
-| `scripts/paddle-catalog-verify.ts` (operator) | `GET /products`, `GET /prices`         | `product.read`, `price.read`    |
+| `scripts/paddle-catalog-verify.ts` (operator) | `GET /prices` (no `include`)           | `price.read` (separate key)     |
 
 **Replacement key (2026-12-08):** `CRAWLPACT_LIVE_PRODUCTION` (`apikey_01m9actny0srfh3akfjyhhn5fy`),
 created 2026-12-08T08:37:53Z. Paddle's API reports it **active, with no expiry** (`expires_at: null`)

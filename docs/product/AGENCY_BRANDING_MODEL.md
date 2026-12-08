@@ -65,3 +65,13 @@ preferred list is PNG/JPEG/WebP (GIF not mentioned either way, SVG explicitly to
 support already existed before this phase, is magic-byte validated the same as the other three
 formats, and is not a security gap — this phase does not change accepted formats, since doing so
 was not requested and is out of scope for "extend branding," not a fix for a defect.
+
+## Branded client baseline review (SRS §41.6, 2026-12-08)
+
+A branded client link (`group_review_shares.agency_branding`) is built server-side from the
+owner's saved brand profile (agency name, CrawlPact-hosted logo checked with
+`logoPathBelongsToUser`) plus a per-link client name and intro line. It never accepts an arbitrary
+logo URL. The owner previews the print-friendly page at `/app/groups/:groupId/client-report`
+before sharing. The logo path contains the owner's opaque user id, the same as existing branded
+report shares; no other internal identifier reaches the client page. Group-link logos count as
+referenced in R2 orphan cleanup.

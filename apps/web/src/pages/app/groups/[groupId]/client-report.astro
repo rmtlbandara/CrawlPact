@@ -1,0 +1,85 @@
+---
+// Agency owner's preview of a client baseline review (SRS §41.6). It shows exactly what the
+// client link renders, for the domains and branding chosen in the form. Print-friendly.
+export const prerender = false;
+import AppLayout from "../../../../layouts/AppLayout.astro";
+import { ClientReviewReport } from "../../../../components/policy/ClientReviewReport";
+import { PrintButton } from "../../../../components/policy/PrintButton";
+import { createDb } from "@crawlpact/database";
+import type { AgencyBranding } from "@crawlpact/core";
+import { getEnv } from "../../../../lib/env";
+import { getPageSession } from "../../../../lib/auth/page-session";
+import { getPlan } from "../../../../lib/plan";
+import { getOwnedGroup } from "../../../../lib/groups";
+import { getAgencyBrandProfile } from "../../../../lib/agency-brand-profile";
+import { logoPathBelongsToUser, toLogoDisplayUrl } from "../../../../lib/agency-logo";
+import { getPublicOrigin } from "../../../../lib/origin";
+import {
+  buildBaselineReviewRows,
+  emptyStateCounts,
+  toClientRow,
+} from "../../../../lib/policy/group-review";
+
+const db = createDb(getEnv().DB);
+const result = await getPageSession(db, Astro.request);
+if (!result) return Astro.redirect("/sign-in");
+const { user } = result;
+const plan = await getPlan(db, user.planId);
+const { groupId } = Astro.params;
+if (!groupId) return Astro.redirect("/app/groups");
+if (!plan.agencyBrandingEnabled) return Astro.redirect(`/app/groups/${groupId}`);
+const group = await getOwnedGroup(db, user.id, groupId);
+if (!group) return Astro.redirect("/app/groups");
+
+const q = Astro.url.searchParams;
+const title = (q.get("title") ?? "").trim().slice(0, 120) || "Client baseline review";
+const selected = q.getAll("d").slice(0, 100);
+let branding: AgencyBranding | null = null;
+let logoSrc: string | null = null;
+if (q.get("branded") === "1") {
+  const profile = await getAgencyBrandProfile(db, user.id);
+  const clientName = (q.get("clientName") ?? "").trim().slice(0, 120);
+  const ownLogo =
+    profile?.logoUrl && logoPathBelongsToUser(profile.logoUrl, user.id) ? profile.logoUrl : null;
+  branding = {
+    ...(profile?.agencyName ? { agencyName: profile.agencyName } : {}),
+    ...(ownLogo ? { logoUrl: ownLogo } : {}),
+    ...(clientName ? { clientName } : {}),
+  };
+  logoSrc = ownLogo ? toLogoDisplayUrl(getPublicOrigin(), ownLogo) : null;
+}
+// Only the caller's own live domains in this group are ever read (the same scope rule the
+// client link enforces).
+const rows =
+  selected.length > 0
+    ? await buildBaselineReviewRows(db, user.id, { groupId: group.id, domainIds: selected })
+    : [];
+const counts = emptyStateCounts();
+for (const row of rows) counts[row.state] += 1;
+---
+
+<AppLayout title={`Client view preview: ${title}`} displayName={user.displayName}>
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <p class="text-supporting text-neutral-600">
+      Preview. This is exactly what a client link with these settings shows. Nothing has been
+      shared.
+    </p>
+    <div class="flex items-center gap-3">
+      <PrintButton client:load />
+      <a href={`/app/groups/${group.id}`} class="text-supporting text-brand-700 underline"
+        >Back to group</a
+      >
+    </div>
+  </div>
+  <ClientReviewReport
+    title={title}
+    generatedAt={new Date().toISOString()}
+    expiresAt={null}
+    branding={branding}
+    logoSrc={logoSrc}
+    counts={counts}
+    total={rows.length}
+    staleCount={rows.filter((r) => r.stale).length}
+    rows={rows.map(toClientRow)}
+  />
+</AppLayout>

@@ -49,7 +49,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
   response.headers.set("Content-Security-Policy", CSP_HEADER_VALUE);
   response.headers.set("X-Content-Type-Options", X_CONTENT_TYPE_OPTIONS_VALUE);
   response.headers.set("X-Frame-Options", X_FRAME_OPTIONS_VALUE);
-  response.headers.set("Referrer-Policy", REFERRER_POLICY_VALUE);
+  // A route may only tighten the referrer policy, never loosen it: token-bearing pages
+  // (shared scenarios, private Atom feeds) set `no-referrer` themselves so the capability
+  // token in their URL path can never leave the site in a Referer header.
+  if (response.headers.get("Referrer-Policy") !== "no-referrer") {
+    response.headers.set("Referrer-Policy", REFERRER_POLICY_VALUE);
+  }
   response.headers.set("Permissions-Policy", PERMISSIONS_POLICY_VALUE);
   if (!isLocal) {
     response.headers.set("Strict-Transport-Security", HSTS_VALUE);

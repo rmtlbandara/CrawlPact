@@ -76,11 +76,16 @@ export async function findAndCleanupOrphanedLogos(
 
   const page = await bucket.list({ limit: maxObjects, cursor: options.cursor });
 
-  const [brandedShares, brandProfiles] = await Promise.all([
+  const [brandedShares, brandedGroupShares, brandProfiles] = await Promise.all([
     db
       .select({ agencyBranding: schema.sharedReports.agencyBranding })
       .from(schema.sharedReports)
       .where(isNotNull(schema.sharedReports.agencyBranding)),
+    // Agency client group-review links (migration 0048) snapshot the brand logo path too.
+    db
+      .select({ agencyBranding: schema.groupReviewShares.agencyBranding })
+      .from(schema.groupReviewShares)
+      .where(isNotNull(schema.groupReviewShares.agencyBranding)),
     db
       .select({ logoUrl: schema.agencyBrandProfiles.logoUrl })
       .from(schema.agencyBrandProfiles)
@@ -88,7 +93,7 @@ export async function findAndCleanupOrphanedLogos(
   ]);
 
   const referencedKeys = new Set<string>();
-  for (const row of brandedShares) {
+  for (const row of [...brandedShares, ...brandedGroupShares]) {
     if (!row.agencyBranding) continue;
     let branding: AgencyBranding;
     try {

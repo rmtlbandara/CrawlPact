@@ -20,6 +20,12 @@ export type Props = {
   description: string;
   canonicalPath?: string;
   noindex?: boolean;
+  /**
+   * The URL itself is a secret, like a share token in the path. When set, the page emits no
+   * canonical link or og:url, so the token is never repeated in markup that unfurlers, caches
+   * or crawlers record. Only for noindex pages.
+   */
+  privateUrl?: boolean;
   /** For guide/crawler detail pages — adds Open Graph article dates and an Article JSON-LD node. */
   ogType?: "website" | "article";
   publishedDate?: string;
@@ -56,6 +62,7 @@ const {
   description,
   canonicalPath,
   noindex = false,
+  privateUrl = false,
   ogType = "website",
   publishedDate,
   updatedDate,
@@ -172,13 +179,13 @@ if (extraJsonLd && extraJsonLd.length > 0) {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonicalUrl} />
+    {!privateUrl && <link rel="canonical" href={canonicalUrl} />}
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     {!noindex && maxImagePreviewLarge && <meta name="robots" content="max-image-preview:large" />}
     <meta property="og:title" content={socialTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content={ogType} />
-    <meta property="og:url" content={canonicalUrl} />
+    {!privateUrl && <meta property="og:url" content={canonicalUrl} />}
     <meta property="og:site_name" content={BRAND.productName} />
     <meta property="og:image" content={ogImageUrl} />
     <meta property="og:image:type" content="image/png" />

@@ -59,6 +59,36 @@ const { user } = result;
     </div>
   </section>
 
+  <section class="mt-10" aria-labelledby="policy-export-heading">
+    <h2 id="policy-export-heading" class="text-h2 text-neutral-950">
+      Export your policy workflow data
+    </h2>
+    <div class="mt-3 rounded-card border border-neutral-200 bg-white p-5">
+      <p class="text-body text-neutral-700">
+        Download your saved scenarios, approved baselines with their retained prior versions and
+        verification results, and Fix Pack details. Share links, payment details and data that has
+        already been purged under your plan's retention are not included. Exporting does not use any
+        scenario or scan allowance.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <a
+          href="/api/account/policy-export?format=json"
+          download
+          class="inline-flex min-h-11 items-center rounded-control bg-brand-600 px-4 py-2.5 text-body font-medium text-white hover:bg-brand-700"
+        >
+          Download JSON (complete)
+        </a>
+        <a
+          href="/api/account/policy-export?format=csv"
+          download
+          class="inline-flex min-h-11 items-center rounded-control border border-neutral-300 bg-white px-4 py-2.5 text-body font-medium text-neutral-800 hover:bg-neutral-50"
+        >
+          Download CSV (summary)
+        </a>
+      </div>
+    </div>
+  </section>
+
   <section class="mt-10">
     <h2 class="text-h2 text-neutral-950">Delete account</h2>
     <div class="mt-3">

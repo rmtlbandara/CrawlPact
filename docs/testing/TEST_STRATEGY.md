@@ -101,6 +101,26 @@ commit. See `docs/architecture/adr/ADR-0008-remove-pixel-visual-regression.md` f
 evidence and what replaced it (the responsive-smoke tests above, plus `pnpm ui:review` for manual
 human review — never a CI gate, never a committed baseline).
 
+## Integration test concurrency (2026-12-08)
+
+The `integration` and `security` Vitest projects run at most half the machine's cores at once
+(`maxWorkers: "50%"` in `vitest.config.ts`). Each integration file starts its own Miniflare
+(workerd) D1 instance, and workerd is multi-threaded, so the Vitest default of roughly one worker
+per core oversubscribes the CPU. Under oversubscription, short test bodies exceeded the unchanged
+5 s `testTimeout`. The reported case was the `notifications-flow` Atom-feed test, which takes
+about 400 ms on its own.
+
+Measured on an 8-core machine, with two concurrent `pnpm build` runs as background load:
+
+| Workers | Result                                                     | Wall time |
+| ------- | ---------------------------------------------------------- | --------- |
+| Default | 48 of 515 failed, all "Test timed out in 5000ms", 21 files | 414 s     |
+| `50%`   | 515 of 515 passed                                          | 177 s     |
+
+The setting bounds concurrency deterministically. It does not change `testTimeout`, retries or
+which tests run. If an integration test times out, look at concurrent CPU load before assuming a
+product regression. Never raise `testTimeout` to hide it.
+
 ## Test data
 
 See `docs/testing/TEST_DATA_POLICY.md` — no test may assert on or generate fake customer,

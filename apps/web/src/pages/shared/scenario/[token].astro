@@ -21,12 +21,15 @@ const db = createDb(getEnv().DB);
 const share = token ? await resolveScenarioShare(db, token) : null;
 const replay = share ? await replaySavedScenario(db, share.scenario).catch(() => null) : null;
 const result = replay ? presentScenario(replay.result, replay.pinned) : null;
+// An unknown, expired or revoked link is a real 404, not a soft-404 page with a 200.
+if (!share || !result) Astro.response.status = 404;
 ---
 
 <MarketingLayout
   title="Shared policy scenario | CrawlPact"
   description="A shared, simulated robots.txt policy scenario."
   noindex={true}
+  privateUrl={true}
 >
   <div class="mx-auto max-w-[1040px] px-4 py-10 sm:px-6">
     {
