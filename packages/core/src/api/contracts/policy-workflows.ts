@@ -107,3 +107,9 @@ export const groupClientShareCreateSchema = z.object({
   introText: z.string().trim().min(1).max(1000).optional(),
 });
 export type GroupClientShareCreate = z.infer<typeof groupClientShareCreateSchema>;
+
+/** GET /api/account/policy-export — owner self-service export (RISK-059). */
+export const policyExportQuerySchema = z.object({
+  format: z.enum(["json", "csv"]).default("json"),
+});
+export type PolicyExportQuery = z.infer<typeof policyExportQuerySchema>;
