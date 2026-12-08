@@ -636,4 +636,74 @@ describe("grouped baseline review and Agency client views (real D1)", () => {
       expect(left).toHaveLength(0);
     });
   });
+
+  describe("Cloudflare D1's 100 bound-parameter limit (found on Preview with 100 domains)", () => {
+    /** Local D1 accepts thousands of parameters; production D1 rejects more than 100. */
+    function enforceD1ParameterLimit(d1: D1Database): D1Database {
+      return new Proxy(d1, {
+        get(target, prop, receiver) {
+          if (prop === "prepare") {
+            return (sql: string) => {
+              const bound = (sql.match(/\?/g) ?? []).length;
+              if (bound > 100) throw new Error(`D1 limit: ${bound} bound parameters`);
+              return target.prepare(sql);
+            };
+          }
+          const value = Reflect.get(target, prop, receiver);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    }
+
+    it("reviews and shares a 120-domain group with every query under 100 parameters", async () => {
+      const name = "Agency Large";
+      cookies[name] = await signUp(name);
+      const owner = await userIdByName(db, name);
+      await db.update(schema.users).set({ planId: "agency" }).where(eq(schema.users.id, owner));
+      await addGroup(db, owner, "grp_large", "Large client");
+      const domainIds: string[] = [];
+      for (let i = 0; i < 120; i++) {
+        const id = `large-${i}`;
+        domainIds.push(id);
+        await addDomain(db, owner, id, "grp_large");
+        if (i % 3 !== 0) {
+          await addBaseline(db, owner, id, `bl_${id}`);
+          await addVerification(db, `bl_${id}`, id, i % 2 ? "match" : "website_regression", ago(1));
+        }
+      }
+
+      const realDb = mockEnv.DB;
+      mockEnv = { ...mockEnv, DB: enforceD1ParameterLimit(realDb) };
+      try {
+        const res = await review(cookies[name]!, "?groupId=grp_large&pageSize=100");
+        expect(res.ok).toBe(true);
+        if (!res.ok) return;
+        expect(res.data.total).toBe(120);
+        expect(res.data.counts.missing_approval).toBe(40);
+        expect(res.data.counts.match! + res.data.counts.website_regression!).toBe(80);
+        expect(Object.values(res.data.counts).reduce((x, y) => x + y, 0)).toBe(120);
+
+        const created = await readJson<{ url: string }>(
+          await sharesRoute.POST(
+            ctx(
+              jsonRequest(
+                "http://x/api/groups/grp_large/client-shares",
+                "POST",
+                { title: "Large client", domainIds: domainIds.slice(0, 100), days: 7 },
+                cookies[name],
+              ),
+              { groupId: "grp_large" },
+            ),
+          ),
+        );
+        expect(created.ok).toBe(true);
+        if (!created.ok) return;
+        const token = created.data.url.split("/").pop()!;
+        const resolved = await resolveGroupReviewShare(createDb(mockEnv.DB), token);
+        expect(resolved?.rows).toHaveLength(100);
+      } finally {
+        mockEnv = { ...mockEnv, DB: realDb };
+      }
+    });
+  });
 });

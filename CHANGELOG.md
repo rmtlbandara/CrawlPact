@@ -32,6 +32,9 @@ the "Production deployment" entries below for the established pattern).
 - `/shared/scenario/:token` and `/shared/:token` return a real 404 (GET and HEAD) when the link is
   unavailable; middleware no longer overwrites a route's `Referrer-Policy: no-referrer`; private
   share pages omit canonical and `og:url`.
+- Grouped review and client links failed with HTTP 500 for 100 domains on real D1 (found by the
+  Preview capacity fixture before production): D1 rejects statements with more than 100 bound
+  parameters. Every id-list query now runs in chunks of 40; a regression test enforces the limit.
 - Integration/security Vitest projects capped at `maxWorkers: "50%"`: `notifications-flow` timed
   out under full parallelism plus host load (48/515 failures reproduced; 515/515 with the cap).
 
