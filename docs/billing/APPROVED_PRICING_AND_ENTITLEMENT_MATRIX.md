@@ -91,6 +91,17 @@ and read through `getPlan()` / `getPlanCatalog()` — never hard-coded in UI cop
 A Fix Pack generation counts as one scenario evaluation. Opening, exporting, sharing and replaying
 a saved scenario are never counted.
 
+### Grouped review, client views and export (owner closure order, 2026-12-08)
+
+Prices and every entitlement above are unchanged; these reuse existing `plans` flags (SRS §41.6).
+
+| Capability                                     | Free | Solo | Pro | Agency | `plans` column            |
+| ---------------------------------------------- | ---- | ---- | --- | ------ | ------------------------- |
+| Grouped baseline review                        | No   | No   | Yes | Yes    | `domain_groups_enabled`   |
+| Client-scoped group views / outputs            | No   | No   | No  | Yes    | `agency_branding_enabled` |
+| Agency branding on client outputs              | No   | No   | No  | Yes    | `agency_branding_enabled` |
+| Owner self-service policy-workflow data export | Yes  | Yes  | Yes | Yes    | product invariant         |
+
 ## CTA labels
 
 | Plan   | CTA              |
@@ -105,7 +116,8 @@ a saved scenario are never counted.
 Daily/hourly/real-time/custom-frequency monitoring; any free trial; unlimited/paid-tier-gated
 ordinary private report sharing (private sharing is generally available, only Agency _branding_
 on a shared report is Agency-only); portfolio risk overview, cross-domain comparisons, saved
-policy presets, client-specific report views; automatic downgrade-domain selection or guaranteed
+policy presets, client-specific report views (other than the Agency client-scoped baseline
+review link added by SRS §41.6); automatic downgrade-domain selection or guaranteed
 auto-pausing; separate support tiers; usage-based/overage billing; per-user or seat-based
 pricing; add-on products; setup fees; lifetime plans; coupon campaigns; introductory pricing;
 location-based price overrides; "Basic report"/"Full report" artificial tiers.

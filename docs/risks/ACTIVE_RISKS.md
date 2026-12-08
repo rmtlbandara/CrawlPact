@@ -940,7 +940,14 @@ summary through the research correction process, or record that an immutable pub
 - **Mitigation**: deletion is complete (cascade, tested); each Fix Pack and candidate file can be
   downloaded as text. A bulk export belongs with a general account-export feature, not this
   amendment.
-- **Owner**: Product · **Status**: open.
+- **Update — 2026-12-08, export built**: `GET /api/account/policy-export?format=json|csv`
+  (signed-in owner, every plan) exports saved scenarios, Fix Packs, baselines with prior versions,
+  and verifications under schema `crawlpact.policy-export.v1`, with stated caps and truncation
+  flags. Linked from Account → "Export your policy workflow data". Tested:
+  `apps/web/src/lib/policy/export.test.ts`,
+  `apps/web/tests/integration/policy-export.integration.test.ts` (owner-only, cross-account
+  isolation, no secrets or tokens, rate limit) and `tests/e2e/policy-closure.spec.ts`.
+- **Owner**: Product · **Status**: fixed in code; archived once the export is verified live.
 
 ### RISK-060 — Production Paddle API key expired; server-to-server billing calls fail (found 2026-12-08)
 
@@ -1005,10 +1012,25 @@ summary through the research correction process, or record that an immutable pub
 - **Mitigation in place**: the key lives only as a Worker `secret_text` and is never logged; the
   check stores only the public `apikey_` id. The daily check alerts on Paddle secret-scanning
   exposure (`billing.paddle_api_key_exposed`) and on revocation.
-- **Owner action (optional, recommended)**: in Paddle → Developer tools → Authentication, edit the
-  key's permissions down to `customer_portal_session.write`, `subscription.write`, `product.read`
-  and `price.read`. Editing permissions does not change the secret, so no redeploy is needed.
-  Consider a 12-month expiry; the 14-day expiry alert now gives notice.
+- **Minimum scope, derived from code (2026-12-08)**: every Worker call is in
+  `apps/web/src/lib/billing/paddle-api.ts` and `paddle-key-health.ts`:
+  `POST /customers/{id}/portal-sessions` (`customer_portal_session.write`),
+  `PATCH /subscriptions/{id}/preview` and `GET /subscriptions/{id}` (`subscription.read`, covered
+  by write), `PATCH /subscriptions/{id}` (`subscription.write`), the API root and
+  `GET /api-keys/{own id}` (no permission: "a key can always read itself"). So the Worker key
+  needs exactly **`customer_portal_session.write` and `subscription.write`**, which is
+  `REQUIRED_PADDLE_PERMISSIONS`. The operator script `scripts/paddle-catalog-verify.ts` calls only
+  `GET /prices` (no `include`), so it needs `price.read`; `product.read` is not used. Run it with
+  a separate read-only key, not the Worker's.
+- **Why this is an owner action**: Paddle's API cannot create, update or revoke keys ("Manage them
+  in Paddle > My account > Settings > Authentication"). Permissions can be edited on an existing
+  key, and editing them does not change the secret, so no Cloudflare change or redeploy is needed.
+- **Owner action (exact, minimal)**: Paddle → Settings → Authentication → API keys →
+  `CRAWLPACT_LIVE_PRODUCTION` → edit permissions → keep only `customer_portal_session.write` and
+  `subscription.write` → Save. Afterwards the daily `paddle_api_key_check` reports
+  `missingPermissions: []` if the change is right, and alerts if not. The key has no expiry and
+  is not rotatable, and neither can be changed after creation. At the next replacement, create a
+  rotatable key with the same two permissions and a ≤12-month expiry.
 - **Owner**: Owner (Paddle account access) · **Status**: open.
 
 ---

@@ -112,8 +112,8 @@ export function BaselineReview({
 
       <div className="flex flex-wrap items-end gap-3">
         {!groupId && groups && (
-          <label className="flex flex-col gap-1 text-supporting text-neutral-700">
-            Group
+          <div className="flex flex-col gap-1 text-supporting text-neutral-700">
+            <span aria-hidden="true">Group</span>
             <Select
               ariaLabel="Group"
               value={scope}
@@ -127,10 +127,10 @@ export function BaselineReview({
                 ...groups.map((g) => ({ value: g.id, label: g.name })),
               ]}
             />
-          </label>
+          </div>
         )}
-        <label className="flex flex-col gap-1 text-supporting text-neutral-700">
-          Baseline state
+        <div className="flex flex-col gap-1 text-supporting text-neutral-700">
+          <span aria-hidden="true">Baseline state</span>
           <Select
             ariaLabel="Baseline state"
             value={state}
@@ -146,7 +146,7 @@ export function BaselineReview({
               })),
             ]}
           />
-        </label>
+        </div>
         <label className="flex items-center gap-2 pb-2 text-supporting text-neutral-700">
           <input
             type="checkbox"

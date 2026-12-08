@@ -4696,3 +4696,37 @@ Prices, saved domains (1/5/25/100), manual rescans (2/5/10/20) and history reten
 (30 d/12 m/24 m/36 m) are unchanged. Quota periods are UTC calendar months; evaluations are
 reserved before processing, finalized on success and released on failure; retries with the same
 idempotency key are not charged; opening, exporting and sharing are free.
+
+## 41.6 Grouped baseline review, client views and policy data export
+
+Added by the owner's production closure order of 2026-12-08. Prices and every entitlement in §41.5
+are unchanged. The capability flags are existing `plans` columns, not new ones.
+
+| Capability                                          | Free | Solo | Pro | Agency | Gate                      |
+| --------------------------------------------------- | ---- | ---- | --- | ------ | ------------------------- |
+| Grouped baseline review (`/app/baselines`)          | No   | No   | Yes | Yes    | `domain_groups_enabled`   |
+| Client-scoped group view / output (expiring link)   | No   | No   | No  | Yes    | `agency_branding_enabled` |
+| Agency branding on client outputs                   | No   | No   | No  | Yes    | `agency_branding_enabled` |
+| Owner self-service policy-workflow export JSON/CSV  | Yes  | Yes  | Yes | Yes    | product invariant         |
+
+- **Grouped review** lists each owned domain's active baseline with its latest comparable
+  verification (manual or scheduled; never an older one shown as current) and a review state:
+  the §41.4 outcomes plus _Missing approval_ (no active baseline) and _Unverified_ (baseline, no
+  comparable verification). Filters: group, state, stale evidence. Stale means the latest
+  comparable verification is older than 14 days (weekly monitoring) or 62 days (monthly or none).
+  Counts are server-side and reconcile with the total. The view is read-only: it never approves,
+  replaces or verifies.
+- **Client view** is an Agency owner's revocable, expiring (1–90 days) link to selected domains
+  of one owned group. It shows hostnames, baseline versions, outcomes, evidence time and stated
+  limitations only: no internal IDs, notes, private policy text, other groups or other domains.
+  Tokens are 256-bit, stored only as SHA-256 hashes; the page is `noindex`, `no-store`,
+  `no-referrer`, and answers 404 when the link is unknown, expired, revoked, its group deleted,
+  its owner suspended or no longer on an Agency plan. A downgrade disables links without
+  deleting them; links are purged 7 days after expiry or revocation.
+- **Branding** reuses the owner's saved Agency brand profile (CrawlPact-hosted logo only) plus an
+  optional client name and intro line, with a print-friendly layout. The owner previews it before
+  sharing.
+- **Export** (`GET /api/account/policy-export?format=json|csv`, signed-in owner, any plan) covers
+  saved scenarios, Fix Packs, baselines with prior versions, and verifications, under schema
+  `crawlpact.policy-export.v1`, with stated caps and truncation flags, `no-store` and a 30/hour
+  per-network rate limit.
