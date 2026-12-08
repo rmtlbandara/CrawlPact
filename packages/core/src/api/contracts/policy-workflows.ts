@@ -66,3 +66,44 @@ export const baselineApproveRequestSchema = z.object({
   reason: z.string().trim().max(500).nullable().optional(),
 });
 export type BaselineApproveRequest = z.infer<typeof baselineApproveRequestSchema>;
+
+/** Review states of one saved domain in the grouped baseline review (SRS §41.6). */
+export const BASELINE_REVIEW_STATES = [
+  "missing_approval",
+  "unverified",
+  "match",
+  "not_yet_matching",
+  "website_regression",
+  "user_approved_replacement",
+  "registry_only_change",
+  "ruleset_only_change",
+  "mixed_change",
+  "inconclusive",
+] as const;
+export type BaselineReviewState = (typeof BASELINE_REVIEW_STATES)[number];
+
+/** GET /api/workspace/baseline-review — Pro and Agency only. */
+export const baselineReviewQuerySchema = z.object({
+  /** A group id the caller owns, or "ungrouped". Omitted = every owned domain. */
+  groupId: z.string().trim().min(1).max(64).optional(),
+  state: z.enum(BASELINE_REVIEW_STATES).optional(),
+  /** Only domains whose latest comparable observation is older than the freshness window. */
+  stale: z.enum(["true", "false"]).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+export type BaselineReviewQuery = z.infer<typeof baselineReviewQuerySchema>;
+
+/** POST /api/groups/:groupId/client-shares — Agency only. */
+export const groupClientShareCreateSchema = z.object({
+  /** Client-facing title; the group's internal name and description are never shown. */
+  title: z.string().trim().min(1).max(120),
+  /** The domains in this group the client may see — at least one, never another group's. */
+  domainIds: z.array(z.string().min(1).max(64)).min(1).max(100),
+  days: z.number().int().min(1).max(90),
+  /** Apply the owner's saved Agency brand profile (name/logo) plus optional client fields. */
+  branded: z.boolean().default(false),
+  clientName: z.string().trim().min(1).max(120).optional(),
+  introText: z.string().trim().min(1).max(1000).optional(),
+});
+export type GroupClientShareCreate = z.infer<typeof groupClientShareCreateSchema>;

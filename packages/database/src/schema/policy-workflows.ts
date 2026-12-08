@@ -1,6 +1,6 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { users } from "./identity";
-import { domains, scans } from "./domains-scans";
+import { domainGroups, domains, scans } from "./domains-scans";
 import { registryVersions, rulesetVersions } from "./registry";
 
 // Mirrors packages/database/migrations/0046_policy_workflows.sql (December 2026
@@ -154,5 +154,24 @@ export const baselineVerifications = sqliteTable("baseline_verifications", {
   rulesetVersionId: text("ruleset_version_id"),
   detailsJson: text("details_json").notNull(),
   notifiedAt: text("notified_at"),
+  createdAt: text("created_at").notNull(),
+});
+
+// Mirrors packages/database/migrations/0048_group_review_shares.sql (closure release):
+// Agency client-scoped, expiring, revocable group baseline review links.
+export const groupReviewShares = sqliteTable("group_review_shares", {
+  id: text("id").primaryKey(),
+  ownerUserId: text("owner_user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  groupId: text("group_id")
+    .notNull()
+    .references(() => domainGroups.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  title: text("title").notNull(),
+  domainIdsJson: text("domain_ids_json").notNull(),
+  agencyBranding: text("agency_branding"),
+  expiresAt: text("expires_at").notNull(),
+  revokedAt: text("revoked_at"),
   createdAt: text("created_at").notNull(),
 });

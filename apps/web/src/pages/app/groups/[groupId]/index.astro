@@ -1,12 +1,16 @@
 ---
 export const prerender = false;
+import { and, asc, eq, isNull } from "drizzle-orm";
 import AppLayout from "../../../../layouts/AppLayout.astro";
 import { GroupOverview } from "../../../../components/app/GroupOverview";
-import { createDb } from "@crawlpact/database";
+import { BaselineReview } from "../../../../components/policy/BaselineReview";
+import { GroupClientShares } from "../../../../components/policy/GroupClientShares";
+import { createDb, schema } from "@crawlpact/database";
 import { getEnv } from "../../../../lib/env";
 import { getPageSession } from "../../../../lib/auth/page-session";
 import { getPlan } from "../../../../lib/plan";
 import { getOwnedGroup } from "../../../../lib/groups";
+import { getAgencyBrandProfile } from "../../../../lib/agency-brand-profile";
 
 const db = createDb(getEnv().DB);
 const result = await getPageSession(db, Astro.request);
@@ -20,14 +24,55 @@ const { groupId } = Astro.params;
 if (!groupId) return Astro.redirect("/app/groups");
 const group = await getOwnedGroup(db, user.id, groupId);
 if (!group) return Astro.redirect("/app/groups");
+
+const groupDomains = await db
+  .select({ id: schema.domains.id, displayName: schema.domains.displayName })
+  .from(schema.domains)
+  .where(
+    and(
+      eq(schema.domains.ownerUserId, user.id),
+      eq(schema.domains.groupId, group.id),
+      isNull(schema.domains.deletedAt),
+    ),
+  )
+  .orderBy(asc(schema.domains.displayName))
+  .limit(100);
+const brandProfile = plan.agencyBrandingEnabled ? await getAgencyBrandProfile(db, user.id) : null;
+const hasBrandProfile = !!(brandProfile?.agencyName || brandProfile?.logoUrl);
 ---
 
 <AppLayout title={group.name} displayName={user.displayName}>
   <div class="flex flex-wrap items-start justify-between gap-4">
-    <h1 class="text-h1 text-neutral-950">{group.name}</h1>
+    <h1 class="break-words text-h1 text-neutral-950">{group.name}</h1>
     <a href="/app/groups" class="text-supporting text-brand-700 underline">Back to groups</a>
   </div>
   <div class="mt-6">
     <GroupOverview client:load groupId={groupId} />
   </div>
+  <section class="mt-10" aria-labelledby="group-baselines">
+    <h2 id="group-baselines" class="text-h2 text-neutral-950">Baseline review</h2>
+    <p class="mt-1 text-supporting text-neutral-600">
+      Approved baselines and latest comparable checks for this group's domains.
+    </p>
+    <div class="mt-4">
+      <BaselineReview client:load groupId={groupId} />
+    </div>
+  </section>
+  <section class="mt-10" aria-labelledby="group-client-views">
+    <h2 id="group-client-views" class="text-h2 text-neutral-950">Client view</h2>
+    <p class="mt-1 max-w-[70ch] text-supporting text-neutral-600">
+      Share a read-only, expiring baseline review of selected domains with a client. They see the
+      title you choose, the selected domains' outcomes and CrawlPact's limitations. They never see
+      this group's name or notes, other domains, private test paths or your account.
+    </p>
+    <div class="mt-4">
+      <GroupClientShares
+        client:load
+        groupId={groupId}
+        domains={groupDomains}
+        canCreate={plan.agencyBrandingEnabled}
+        hasBrandProfile={hasBrandProfile}
+      />
+    </div>
+  </section>
 </AppLayout>

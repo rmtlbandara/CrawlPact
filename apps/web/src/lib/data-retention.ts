@@ -646,6 +646,23 @@ async function purgeExpiredScenarioShares(
   return chunkedDelete(db, schema.scenarioShares, where, dryRun, chunkSize, maxChunks);
 }
 
+/** Agency client group-review links: deleted 7 days after they expire or are revoked (they
+ * already stop resolving at that instant — this only removes the dead token hash). */
+async function purgeExpiredGroupReviewShares(
+  db: Database,
+  now: Date,
+  dryRun: boolean,
+  chunkSize: number,
+  maxChunks: number,
+): Promise<CategoryResult> {
+  const cutoff = daysAgo(7, now);
+  const where = or(
+    lt(schema.groupReviewShares.expiresAt, cutoff),
+    lt(schema.groupReviewShares.revokedAt, cutoff),
+  );
+  return chunkedDelete(db, schema.groupReviewShares, where, dryRun, chunkSize, maxChunks);
+}
+
 /** Scenario usage ledger: only the current UTC month is ever counted; ~13 months are kept for
  * admin capacity views and dispute questions, then deleted. */
 async function purgeExpiredScenarioUsage(
@@ -711,6 +728,7 @@ const CATEGORIES = [
   "expired_security_events",
   "expired_read_notifications",
   "expired_scenario_shares",
+  "expired_group_review_shares",
   "expired_scenario_usage",
   "expired_baseline_verifications",
 ] as const;
@@ -782,6 +800,8 @@ export async function runDataRetentionPurge(
       purgeExpiredReadNotifications(db, now, dryRun, chunkSize, maxChunks),
     expired_scenario_shares: () =>
       purgeExpiredScenarioShares(db, now, dryRun, chunkSize, maxChunks),
+    expired_group_review_shares: () =>
+      purgeExpiredGroupReviewShares(db, now, dryRun, chunkSize, maxChunks),
     expired_scenario_usage: () => purgeExpiredScenarioUsage(db, now, dryRun, chunkSize, maxChunks),
     expired_baseline_verifications: () =>
       purgeExpiredBaselineVerifications(db, now, dryRun, chunkSize, maxChunks),

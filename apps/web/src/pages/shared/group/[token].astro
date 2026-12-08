@@ -1,0 +1,57 @@
+---
+// Public, read-only Agency client baseline review (SRS §41.6). Opt-in, time-limited and
+// revocable. It is noindex, private no-store and no-referrer. An unknown, revoked or expired
+// link, or a deleted group, returns a real 404, as does an owner who no longer has Agency.
+export const prerender = false;
+import MarketingLayout from "../../../layouts/MarketingLayout.astro";
+import { ErrorState } from "@crawlpact/ui";
+import { ClientReviewReport } from "../../../components/policy/ClientReviewReport";
+import { PrintButton } from "../../../components/policy/PrintButton";
+import { createDb } from "@crawlpact/database";
+import { getEnv } from "../../../lib/env";
+import { resolveGroupReviewShare } from "../../../lib/policy/group-review";
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+
+const { token } = Astro.params;
+const db = createDb(getEnv().DB);
+const view = token ? await resolveGroupReviewShare(db, token) : null;
+if (!view) Astro.response.status = 404;
+---
+
+<MarketingLayout
+  title="Shared baseline review | CrawlPact"
+  description="A shared, read-only robots.txt baseline review."
+  noindex={true}
+>
+  <div class="mx-auto max-w-[1040px] px-4 py-10 sm:px-6">
+    {
+      view ? (
+        <>
+          <div class="mb-6 flex justify-end print:hidden">
+            <PrintButton client:load />
+          </div>
+          <ClientReviewReport
+            title={view.title}
+            generatedAt={view.generatedAt}
+            expiresAt={view.expiresAt}
+            branding={view.branding}
+            logoSrc={view.branding?.logoUrl ?? null}
+            counts={view.counts}
+            total={view.total}
+            staleCount={view.staleCount}
+            rows={view.rows}
+          />
+        </>
+      ) : (
+        <ErrorState
+          client:load
+          title="This shared review is not available"
+          description="The link may have expired, been revoked, or never existed."
+        />
+      )
+    }
+  </div>
+</MarketingLayout>
