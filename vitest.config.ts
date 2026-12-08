@@ -38,6 +38,18 @@ export default defineConfig({
           // genuinely hung harness still fails, after 60 s. See
           // docs/baseline/2026-09-17-search-authority-phase2/CI_RELIABILITY_INVESTIGATION.md.
           hookTimeout: 60_000,
+          // Every integration file starts its own Miniflare (workerd) instance, which is itself
+          // multi-threaded, so one worker per core oversubscribes the CPU. Measured on
+          // 2026-12-08 on an 8-core machine with two concurrent builds as background load:
+          // - default workers: 48 tests failed "Test timed out in 5000ms" across 21 files,
+          //   in 414 s;
+          // - 50% workers: 515/515 passed in 177 s.
+          // At default workers with no extra load the run passes, but test bodies are 3× slower.
+          // The cause was the reported notifications-flow 5 s timeout, a test that takes 400 ms
+          // on its own. This bounds concurrency deterministically. It does not change testTimeout,
+          // retries, or which tests run. See docs/testing/TEST_STRATEGY.md and
+          // docs/baseline/2026-12-08-policy-workflows/CLOSURE_EXECUTION_LEDGER.md (R2).
+          maxWorkers: "50%",
           include: [
             "packages/*/src/**/*.integration.test.ts",
             "apps/web/tests/integration/**/*.test.ts",
@@ -57,8 +69,10 @@ export default defineConfig({
         test: {
           name: "security",
           environment: "node",
-          // Same D1 harness as the integration project — see the note there.
+          // Same D1 harness and the same oversubscription limit as the integration project; see the
+          // notes there.
           hookTimeout: 60_000,
+          maxWorkers: "50%",
           include: [
             "apps/web/src/lib/security-headers.test.ts",
             "apps/web/src/pages/.well-known/security.txt.test.ts",
