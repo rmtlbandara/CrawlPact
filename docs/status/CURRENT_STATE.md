@@ -1,10 +1,10 @@
 ---
 Document owner: Engineering owner
 Status: current-authoritative
-Last verified: 2026-12-08 (policy workflows release deployed and verified live through the guarded workflow. Worker version, D1 migrations, ruleset, the anonymous Scenario Lab acceptance case and Manage billing checked against production. See docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md)
-Repository commit: 4eec0863538ba7ad7df1edb66f1c9ca5b1eddaae (main; PR #265: Scenario Lab, Smart Fix Packs, Policy Baseline & Verify, Content Signals v2, ruleset 2026.12.1, daily Paddle API key health check. The production Worker runs this exact commit)
-Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains). Worker version 638287c5-4b04-43fa-b395-58f29ec3c3b1, deployment d57ed1ea-41c7-48e6-a95d-cf1a3a6734a2 (2026-12-08T09:49:20Z via deploy-production.yml run 48031121280). Rollback target 55bb9271 (carries the current PADDLE_API_KEY); pre-release bb01a0e0 (27d4f9f) carries the expired key
-Database migration version: 0047_paddle_api_key_checks.sql (47/47 applied to production; 0047 at 2026-12-08T09:49:09Z). Active ruleset rules_2026_12_1 (2026.12.1); rules_2026_10_1 retained inactive
+Last verified: 2026-12-09 (policy workflows closure release, #266 and #267, deployed through the guarded workflow and checked live: Worker version, D1 48/48, share-page 404s and headers, sign-in gates, axe and layout at 360/768/1280, and 0 errors and 0 5xx since the deploy. See the closure supplement in docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md)
+Repository commit: 2a6de3fd9230ebe7e965ca393e6ca1dec1cbb0fb (main; PR #266, grouped baseline review, Agency client links, policy export and share hardening, plus PR #267, D1 100-parameter chunking. The production Worker runs this exact commit; later main commits are docs-only)
+Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains). Worker version a05eed4e-1ad9-4bbe-8d47-b47220cd0da6, deployment 18a42c57-7cb4-4348-87ae-a2c78f14b472 (2026-12-08T16:41:44Z via deploy-production.yml run 48105613257). Rollback target 638287c5 (#265; carries the current PADDLE_API_KEY)
+Database migration version: 0048_group_review_shares.sql (48/48 applied to production). Active ruleset rules_2026_12_1 (2026.12.1); rules_2026_10_1 retained inactive
 Crawler registry version: 2026.09.1 (active release, published 2026-09-20 via /admin/registry/releases — 24 crawlers across 9 operators, Applebot included; confirmed live 2026-09-21 by a real audit reporting `registryVersion: 2026.09.1` with 24 crawler rows and independently by a D1 count of `registry_version_entries`). First research publication live: `/research/ai-crawler-registry-landscape-september-2026/`.
 Phase 0 baseline reference: docs/baseline/2026-08-03/ (superseded on billing/migration facts by Phases 5–6; superseded on production-parity/search-foundation facts by docs/baseline/2026-09-07-phase20/)
 Review frequency: Every release, or monthly
@@ -33,6 +33,21 @@ production 2026-08-04, Worker version `630258b4-c020-4105-9ca3-550897f7c0e3`; al
 independently confirmed live (see the Phase 7 completion report).
 **Production and the default branch (`main`) are aligned** — no known drift as of the last
 deployed commit (`16fb160`).
+
+**Policy workflows closure, deployed 2026-12-08 (`2a6de3f`, Worker `a05eed4e`):** SRS §41.6.
+
+- Grouped baseline review at `/app/baselines` (Pro, Agency).
+- Agency client links for selected domains of one group: expiring, revocable, optionally branded,
+  `noindex`/`no-store`/`no-referrer`, 404 once unavailable (migration 0048).
+- Self-service policy-data export for every plan (RISK-059).
+- Real 404s plus a preserved `no-referrer` on all private share pages.
+- Chunked id-list queries under D1's 100-bound-parameter limit. A Preview capacity fixture found
+  this limit before production.
+
+Prices and other entitlements are unchanged. Every per-tier gate was proven on Preview. Signed-in
+per-tier proof in production, RISK-060 (first `ok=1` key check), RISK-061 (owner narrows the
+Paddle key) and a production Lighthouse run are still open. Evidence: closure supplement in
+`docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md`.
 
 **Policy workflows release, deployed 2026-12-08 (`4eec086`, Worker `638287c5`):** SRS §41 Scenario
 Lab (public `/tools/policy-scenario-lab/` and `/app/scenario-lab`, with opt-in shared links), Smart

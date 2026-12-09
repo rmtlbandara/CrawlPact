@@ -947,7 +947,12 @@ summary through the research correction process, or record that an immutable pub
   `apps/web/src/lib/policy/export.test.ts`,
   `apps/web/tests/integration/policy-export.integration.test.ts` (owner-only, cross-account
   isolation, no secrets or tokens, rate limit) and `tests/e2e/policy-closure.spec.ts`.
-- **Owner**: Product · **Status**: fixed in code; archived once the export is verified live.
+- **Update — 2026-12-08, deployed**: live in production (`2a6de3f`, Worker `a05eed4e`). On
+  Preview, the export returned 200 (JSON and CSV) for Free, Solo, Pro and Agency, and 401 when
+  anonymous. In production, the anonymous request returns 401. A signed-in production export has
+  not been run yet.
+- **Owner**: Product · **Status**: deployed; archive after one signed-in production export
+  returns 200.
 
 ### RISK-060 — Production Paddle API key expired; server-to-server billing calls fail (found 2026-12-08)
 

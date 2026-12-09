@@ -14,6 +14,12 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+## Production deployment — policy workflows closure (2026-12-08)
+
+Deployed `2a6de3f` (#266 + #267) via `deploy-production.yml` run 48105613257. Worker
+`a05eed4e-1ad9-4bbe-8d47-b47220cd0da6`, 2026-12-08T16:41:44Z; D1 48/48 migrations. Evidence:
+`docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md` (closure supplement).
+
 ### Policy workflows closure: grouped review, Agency client links, export, share hardening (2026-12-08)
 
 #### Added

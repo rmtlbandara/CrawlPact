@@ -1,6 +1,12 @@
 # Policy workflows release — production release evidence (2026-12-08)
 
-## Verdict
+This is the canonical release record for the policy workflows work. The first section is the
+original record of the #265 release (Worker `638287c5`), kept unchanged. The
+[closure supplement](#closure-supplement--2026-12-08-pr-266--267-worker-a05eed4e) at the end
+records the closure release (#266 and #267, Worker `a05eed4e`) and supersedes the first section's
+follow-ups.
+
+## Verdict (#265 release)
 
 **DEPLOYED — VERIFICATION INCOMPLETE**
 
@@ -111,10 +117,157 @@ Pending:
 Result: `POST https://api.indexnow.org/indexnow` returned HTTP 200 at 2026-12-08T10:05:55Z.
 `/changelog/` will be submitted after the follow-up deploy that adds its entry.
 
-## Follow-ups
+## Follow-ups (#265 release; superseded by the closure supplement below)
 
 - **RISK-061 (owner):** narrow the key to `customer_portal_session.write`, `subscription.write`,
   `product.read` and `price.read`. Also consider setting an expiry: the daily check now alerts
   14 days and 3 days before it.
 - **Next deploy:** ship the shared-scenario fixes from `fix/shared-scenario-headers-and-release-evidence`
   (404 status and keeping `no-referrer`).
+
+---
+
+## Closure supplement — 2026-12-08 (PR #266 + #267, Worker `a05eed4e`)
+
+### Verdict
+
+**DEPLOYED — VERIFICATION INCOMPLETE**
+
+The closure release is live. Production shows 0 errors and 0 5xx since the deploy, and the
+public surfaces, share pages, gates and accessibility checks pass. Every per-tier capability
+gate was proven on Preview against real D1. Four items are still open, and none of them is a
+code defect:
+
+- per-tier signed-in proof in production needs owner grants;
+- RISK-060 waits for the 03:00 UTC cron;
+- RISK-061 needs a Paddle dashboard edit;
+- production Lighthouse could not be run from this network.
+
+### Release chain
+
+| Step              | Evidence                                                                                                                                                                               |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Starting state    | branch `fix/shared-scenario-headers-and-release-evidence` at `723dbae`; `origin/main` at `4eec086`                                                                                     |
+| PR #266           | CI run 48050061114 green; merged at the tested SHA by `merge-when-green.yml` as `bbf3d0e`                                                                                              |
+| `main` after #266 | CI 48052917402 green; Preview 48052922546 green (Worker `64c7b958`, smoke 39/39, Lighthouse gate passed)                                                                               |
+| Defect found      | Preview capacity fixture: grouped review → HTTP 500 at 100 domains (D1 rejects statements with more than 100 bound parameters). Not reproducible on local Miniflare                    |
+| PR #267           | id lists chunked to 40 plus a regression test that enforces the D1 limit. CI 48074691493: attempt 1 hit the known RISK-038 E2E flake class; the re-run went green. Merged as `2a6de3f` |
+| `main` after #267 | CI 48090621895 green; Preview 48090627833 green (Worker `a235198c`)                                                                                                                    |
+| Production        | `deploy-production.yml` run 48105613257, full SHA `2a6de3fd9230ebe7e965ca393e6ca1dec1cbb0fb`, `DEPLOY PRODUCTION` confirmation; every step green                                       |
+| Worker            | `crawlpact-web` version `a05eed4e-1ad9-4bbe-8d47-b47220cd0da6`, deployment `18a42c57-7cb4-4348-87ae-a2c78f14b472`, 2026-12-08T16:41:44Z, 100% of traffic                               |
+| D1                | 48/48 migrations; `0048_group_review_shares` applied; `group_review_shares` holds 0 rows                                                                                               |
+| Rollback target   | Worker version `638287c5-4b04-43fa-b395-58f29ec3c3b1` (#265; carries the current `PADDLE_API_KEY`). See `ROLLBACK_PLAN.md`                                                             |
+
+### Capability × tier matrix
+
+The Preview proof ran on 2026-12-08 against `app.preview.crawlpact.com` and Preview D1. It used
+four Preview-only accounts, one per plan, created through the normal sign-up path and given their
+plan through Preview D1. No production account or data was used.
+
+| Capability                           | Free          | Solo          | Pro                     | Agency                                | Production                                                        |
+| ------------------------------------ | ------------- | ------------- | ----------------------- | ------------------------------------- | ----------------------------------------------------------------- |
+| Grouped baseline review              | 403 (correct) | 403 (correct) | 200; counts sum to rows | 200; counts sum to rows               | anonymous → 302/401 verified; signed-in pending (owner grant)     |
+| Client-scoped group link (create)    | 403 (correct) | 403 (correct) | 403 (correct)           | 201                                   | unknown token → 404 + private headers verified; signed-in pending |
+| Agency branding on client output     | n/a           | n/a           | n/a                     | page 200, no overflow at 360/768/1280 | owner preview pending (owner grant)                               |
+| Owner self-service export (JSON/CSV) | 200 / 200     | 200 / 200     | 200 / 200               | 200 / 200                             | anonymous → 401 verified; signed-in pending                       |
+
+Isolation, checked on Preview:
+
+- another account's group review → 404;
+- another account's share list → 404;
+- creating a share for another account's group → 403;
+- an Agency share naming Pro-owned domains → 404;
+- another account's domain baseline → 404;
+- anonymous review → 401;
+- anonymous export → 401.
+
+Client view on Preview:
+
+- 200 with `Referrer-Policy: no-referrer`, `Cache-Control: private, no-store` and
+  `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet`;
+- no canonical;
+- shows the domain and hides the internal group name and domain ids;
+- after revoke, GET → 404 and HEAD → 404.
+
+Live scan-backed outcome classes (match, regression, and the other baseline outcomes):
+
+- Preview has `AUDIT_ENGINE_ENABLED` off, so the Agency scan returned 503
+  `AUDIT_ENGINE_DISABLED`, and Preview review rows show `missing_approval` only.
+- These outcomes are covered by `group-baseline-review.integration.test.ts` and
+  `policy-workflows.integration.test.ts` against real D1 (Miniflare). They were not exercised
+  live.
+
+### Capacity and CPU (Preview Worker `crawlpact-web-preview`, Workers observability `$workers.cpuTimeMs`)
+
+The fixture was one Agency account with 100 saved domains in one group. It ran 100 review pages,
+12 maximum Scenario Lab runs, and 5 exports. The window was 2026-12-08T16:21:27Z–16:24:02Z, with
+no errors and every response 2xx.
+
+| Route                                                            | n   | CPU p50 | CPU p95 | CPU max | Wall p95 |
+| ---------------------------------------------------------------- | --- | ------- | ------- | ------- | -------- |
+| `GET /api/workspace/baseline-review`                             | 102 | 6 ms    | 8 ms    | 31 ms   | 425 ms   |
+| `POST /api/domains`                                              | 100 | 7 ms    | 11 ms   | 20 ms   | 776 ms   |
+| `POST /api/app/scenarios` (49 custom paths + root, large policy) | 12  | 130 ms  | 190 ms  | 190 ms  | 1,519 ms |
+| `GET /api/account/policy-export`                                 | 5   | 13 ms   | 18 ms   | 18 ms   | 856 ms   |
+
+**Limit:**
+
+- The Workers Standard usage model allows 30 s of CPU per invocation by default.
+- The worst-case scenario run used 190 ms, under 1% of that.
+
+**Cost** (source: <https://developers.cloudflare.com/workers/platform/pricing/>, checked
+2026-12-09):
+
+- Workers Standard includes 30 million CPU ms a month, then charges $0.02 per additional million
+  CPU ms.
+- An Agency account using its full 1,200 scenarios a month at the measured p95 is about
+  228,000 CPU ms. That is about 0.8% of the included allowance, or about $0.005 if it were billed
+  entirely as overage.
+- The release adds no new paid service or subscription. Paddle fees are unchanged and outside
+  this release.
+
+### Live production checks after the deploy (2026-12-08)
+
+**Public host:** `/`, `/pricing/`, `/tools/policy-scenario-lab/`, `/changelog/` and `/privacy/`
+return 200.
+
+**Share pages:** `/shared/scenario/<unknown>`, `/shared/group/<unknown>` and `/shared/<unknown>`
+return **404** for both GET and HEAD, with:
+
+- `Referrer-Policy: no-referrer`, kept by middleware;
+- `private, no-store`;
+- `noindex`.
+
+This closes both defects recorded in the first section.
+
+**App host, without a session:**
+
+- `/app/baselines` and the other `/app/*` pages → 302 to sign-in;
+- `GET /api/workspace/baseline-review` and `GET /api/account/policy-export` → 401.
+
+**Accessibility and layout:** axe and horizontal overflow at 360/768/1280 px were checked on
+`/`, `/pricing/`, `/tools/policy-scenario-lab/`, `/changelog/`, `/privacy/`,
+`/shared/group/<unknown>` and app `/sign-in`. All had 0 violations and 0 px overflow.
+
+**Lighthouse:**
+
+- The Preview CI Lighthouse gate passed on the same SHA `2a6de3f` (Preview run 48090627833).
+- A local production run (mobile, median of 3) failed with Chrome DevTools "Connection closed"
+  on this machine's network. No production score is claimed.
+
+**IndexNow:** `/changelog/` (new 2026-12-08 entry) and `/privacy/` (export sentence) were
+submitted with `node scripts/indexnow-submit.mjs --submit`. The key file was verified, and
+`POST https://api.indexnow.org/indexnow` returned HTTP 200 at 2026-12-09T02:13:18Z.
+
+**Observability** (`crawlpact-web`, 2026-12-08T16:41:44Z → 2026-12-09T02:15Z): 1,273 events, all
+`info`; **0 error-level events and 0 responses ≥ 500**.
+
+### Still open after this supplement
+
+| Item                                | What closes it                                                                                                                                                                                                                             |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| RISK-060                            | First `paddle_api_key_checks` row with `ok=1` after the 2026-12-09 03:00 UTC cron, plus a `completed` `paddle_api_key_check` row in `job_runs`. Read-only check; no row is inserted by hand                                                |
+| RISK-061                            | Owner: Paddle → Settings → Authentication → API keys → `CRAWLPACT_LIVE_PRODUCTION` → keep only `customer_portal_session.write` and `subscription.write` → Save. Nothing else is needed                                                     |
+| RISK-059                            | A signed-in production export (Account → "Export your policy workflow data") returning 200; then archive. Code is live and was Preview-verified on every tier                                                                              |
+| Per-tier signed-in production proof | Super Admin temporary entitlement grants (Solo, Pro, Agency; reason plus expiry; passkey step-up; audited) to internal test accounts. Those accounts must be classified `is_internal_test`, and no UI exists for that classification today |
+| Production Lighthouse               | A mobile run, median of 3, from a stable network                                                                                                                                                                                           |
