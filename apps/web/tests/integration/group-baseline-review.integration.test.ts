@@ -704,6 +704,8 @@ describe("grouped baseline review and Agency client views (real D1)", () => {
       } finally {
         mockEnv = { ...mockEnv, DB: realDb };
       }
-    });
+      // Seeds 120 domains (+80 baselines and verifications) row by row, which can exceed Vitest's 5 s
+      // default on a loaded CI runner (it timed out there on 2026-12-09).
+    }, 60_000);
   });
 });

@@ -28,7 +28,7 @@ private policy text or customer identities.
 | R5  | §4 Agency-branded baseline output (print-friendly, preview)      | deployed; Preview-verified | `ClientReviewReport.tsx`; owner preview page; e2e 360/768/1280 overflow checks                                                                                                                   |
 | R6  | §5 Self-service export (RISK-059)                                | deployed; Preview-verified | `policy-export.integration.test.ts` (6), `export.test.ts`; e2e export                                                                                                                            |
 | R7  | §6 RISK-061 minimum Paddle scopes                                | derived; owner action      | `customer_portal_session.write` + `subscription.write` (Worker); `price.read` for the operator script with a separate key. Owner edits key permissions in the Paddle dashboard (API cannot)      |
-| R8  | §6 RISK-060 first natural `paddle_api_key_check` row             | pending (time)             | due 2026-12-09 03:00 UTC; read-only check only                                                                                                                                                   |
+| R8  | §6 RISK-060 first natural `paddle_api_key_check` row             | done                       | 2026-12-09T03:00:20Z `ok=1`, `scheduled_job_runs` #604 completed; archived as ARC-043                                                                                                            |
 | R9  | §7 4×4 evidence matrix + per-tier live proof                     | partial (owner grant)      | Free/anonymous live proof possible without grants. Solo/Pro/Agency live proof needs a Super Admin temporary-entitlement grant (passkey step-up, audited) to internal test accounts: owner action |
 | R10 | §8 Preview Worker CPU measurements                               | done                       | Preview on the final main SHA                                                                                                                                                                    |
 | R11 | §9 Growth baseline + 60/120-day checklists                       | done                       | `GROWTH_BASELINE.md`; Bing unavailable; commercial figures kept out of the repo                                                                                                                  |
@@ -45,4 +45,4 @@ private policy text or customer identities.
   and share pages are verified; signed-in proof per tier still needs the owner grants listed in
   the supplement.
 - **R7:** owner action.
-- **R8:** pending until after 2026-12-09 03:00 UTC.
+- **R8:** done. The first natural row has `ok=1`; RISK-060 is archived as ARC-043.

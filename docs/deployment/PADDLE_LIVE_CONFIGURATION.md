@@ -130,6 +130,8 @@ the actual `subscription.canceled` event later downgrades `status`.
 Not part of this pass's verification scope beyond confirming the route exists
 (`apps/web/src/pages/api/billing/portal-session.ts`) and is behind `requireSession`.
 
+**2026-12-09: resolved (RISK-060, archived as ARC-043).** The replacement key below passed its first daily `paddle_api_key_check` with `ok=1` at 2026-12-09T03:00:20Z. History follows.
+
 **2026-12-08: failing in production (RISK-060).** The production API key `CRAWLPACT_Live`
 (`apikey_01kyfhps0cv38h1f5tqxkj7kq6`) **expired on 2026-10-24**, 90 days after it was created on
 2026-07-26. The account currently has no active API key, so every server-to-server call below

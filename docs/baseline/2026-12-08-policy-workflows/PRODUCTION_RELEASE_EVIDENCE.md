@@ -139,7 +139,6 @@ gate was proven on Preview against real D1. Four items are still open, and none 
 code defect:
 
 - per-tier signed-in proof in production needs owner grants;
-- RISK-060 waits for the 03:00 UTC cron;
 - RISK-061 needs a Paddle dashboard edit;
 - production Lighthouse could not be run from this network.
 
@@ -266,8 +265,25 @@ submitted with `node scripts/indexnow-submit.mjs --submit`. The key file was ver
 
 | Item                                | What closes it                                                                                                                                                                                                                             |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| RISK-060                            | First `paddle_api_key_checks` row with `ok=1` after the 2026-12-09 03:00 UTC cron, plus a `completed` `paddle_api_key_check` row in `job_runs`. Read-only check; no row is inserted by hand                                                |
 | RISK-061                            | Owner: Paddle → Settings → Authentication → API keys → `CRAWLPACT_LIVE_PRODUCTION` → keep only `customer_portal_session.write` and `subscription.write` → Save. Nothing else is needed                                                     |
 | RISK-059                            | A signed-in production export (Account → "Export your policy workflow data") returning 200; then archive. Code is live and was Preview-verified on every tier                                                                              |
 | Per-tier signed-in production proof | Super Admin temporary entitlement grants (Solo, Pro, Agency; reason plus expiry; passkey step-up; audited) to internal test accounts. Those accounts must be classified `is_internal_test`, and no UI exists for that classification today |
 | Production Lighthouse               | A mobile run, median of 3, from a stable network                                                                                                                                                                                           |
+
+### RISK-060 closed — 2026-12-09
+
+The first natural daily check ran on the 03:00 UTC cron. This was a read-only query of
+production D1; no row was inserted or changed.
+
+- `paddle_api_key_checks` id 1 at 2026-12-09T03:00:20.980Z:
+  - `ok=1`, HTTP 200;
+  - account `slr_01ky57mne8yysmrbbjvq65rf43`, key `apikey_01m9actny0srfh3akfjyhhn5fy`;
+  - `key_status` active, `expires_at` null, `exposed_at` null, `missing_permissions` `[]`.
+- `scheduled_job_runs` id 604: `paddle_api_key_check` (`0 3 * * *`) `completed`
+  03:00:20.491Z–03:00:21.292Z.
+
+RISK-060 is archived as ARC-043. When the owner narrows the key (RISK-061), the next daily row
+should still show `ok=1` and `missing_permissions` `[]`.
+
+Docs PR #268 merged as `00d73eb`. CI 48214259725 and Preview 48214264331 are green on it. No
+production redeploy was made, because that change is docs-only.
