@@ -45,7 +45,7 @@ deployed commit (`16fb160`).
   this limit before production.
 
 Prices and other entitlements are unchanged. Every per-tier gate was proven on Preview. Signed-in
-per-tier proof in production, RISK-060 (first `ok=1` key check), RISK-061 (owner narrows the
+per-tier proof in production, RISK-061 (owner narrows the
 Paddle key) and a production Lighthouse run are still open. Evidence: closure supplement in
 `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md`.
 
@@ -55,7 +55,7 @@ Fix Packs, Policy Baseline & Verify, per-crawler Content Signals and ruleset 202
 entitlements come from migration 0046. The release also includes a daily `paddle_api_key_check` job
 with `billing.paddle_api_key_*` operational alerts (migration 0047). Billing: the live Paddle API
 key had expired on 2026-10-24 (RISK-060). The owner replaced it and Manage billing returned 200 in
-production on 2026-12-08. RISK-060 closes on the first `ok=1` key-check row; RISK-061 tracks the new
+production on 2026-12-08. RISK-060 closed on 2026-12-09, when the first daily key check returned `ok=1` (ARC-043). RISK-061 tracks the new
 key's broad permissions. Evidence: `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md`.
 
 **Audience pages redesigned, deployed 2026-10-04 (`876c062`, Worker `8237fb15`):** `/for/*` as
