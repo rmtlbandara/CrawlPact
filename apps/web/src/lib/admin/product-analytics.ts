@@ -1,6 +1,7 @@
 import { and, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
+import { BACKED_BY_REAL_SUBSCRIPTION, estimateRecurringRevenue } from "./revenue";
 
 /**
  * Phase 13 Super Admin product-measurement dashboard
@@ -26,6 +27,10 @@ import type { Database } from "@crawlpact/database";
  * is "is analytics still flowing at all," not funnel accuracy —
  * `syntheticEventsLast24h` reports the excluded count separately so
  * contamination stays visible instead of silently disappearing.
+ *
+ * 2026-12-10: paid accounts additionally require a real entitling Paddle subscription
+ * (`BACKED_BY_REAL_SUBSCRIPTION`), because a Super Admin temporary entitlement grant also
+ * sets `users.plan_id`; estimated MRR is priced from `plan_prices` via `revenue.ts`.
  *
  * Phase 3 (migration 0044): "active paid accounts" and estimated MRR are
  * computed from `users.plan_id` (the field the billing webhook processor
@@ -247,11 +252,18 @@ export async function getProductAnalyticsSnapshot(
     db
       .select({ n: sql<number>`count(*)` })
       .from(schema.users)
-      .where(and(isNull(schema.users.deletedAt), NOT_FREE_PLAN)),
+      .where(and(isNull(schema.users.deletedAt), NOT_FREE_PLAN, BACKED_BY_REAL_SUBSCRIPTION)),
     db
       .select({ n: sql<number>`count(*)` })
       .from(schema.users)
-      .where(and(isNull(schema.users.deletedAt), NOT_FREE_PLAN, NOT_INTERNAL)),
+      .where(
+        and(
+          isNull(schema.users.deletedAt),
+          NOT_FREE_PLAN,
+          NOT_INTERNAL,
+          BACKED_BY_REAL_SUBSCRIPTION,
+        ),
+      ),
     db
       .select({ n: sql<number>`count(*)` })
       .from(schema.domains)
@@ -300,12 +312,19 @@ export async function getProductAnalyticsSnapshot(
     db
       .select({ planId: schema.users.planId, n: sql<number>`count(*)` })
       .from(schema.users)
-      .where(and(isNull(schema.users.deletedAt), NOT_FREE_PLAN))
+      .where(and(isNull(schema.users.deletedAt), NOT_FREE_PLAN, BACKED_BY_REAL_SUBSCRIPTION))
       .groupBy(schema.users.planId),
     db
       .select({ planId: schema.users.planId, n: sql<number>`count(*)` })
       .from(schema.users)
-      .where(and(isNull(schema.users.deletedAt), NOT_FREE_PLAN, NOT_INTERNAL))
+      .where(
+        and(
+          isNull(schema.users.deletedAt),
+          NOT_FREE_PLAN,
+          NOT_INTERNAL,
+          BACKED_BY_REAL_SUBSCRIPTION,
+        ),
+      )
       .groupBy(schema.users.planId),
     db
       .select({ n: sql<number>`count(*)` })
@@ -350,29 +369,18 @@ export async function getProductAnalyticsSnapshot(
   const activatedAccounts = Number(activatedAccountsRow[0]?.n ?? 0);
   const accountsWithMonitoring = Number(accountsWithMonitoringRow[0]?.n ?? 0);
 
-  const planAnnualPrices = await db
-    .select({ id: schema.plans.id, annualPriceUsdCents: schema.plans.annualPriceUsdCents })
-    .from(schema.plans);
-  const annualByPlan: Record<string, number> = {};
-  for (const p of planAnnualPrices) annualByPlan[p.id] = p.annualPriceUsdCents;
-
-  function summarizeByPlan(rows: Array<{ planId: string; n: number }>): {
-    byPlan: Record<string, number>;
-    mrrUsdCents: number;
-  } {
-    const byPlan: Record<string, number> = {};
-    let mrrUsdCents = 0;
-    for (const row of rows) {
-      byPlan[row.planId] = Number(row.n);
-      const annual = annualByPlan[row.planId] ?? 0;
-      mrrUsdCents += Math.round((annual / 12) * Number(row.n));
-    }
-    return { byPlan, mrrUsdCents };
-  }
-  const { byPlan: activeSubscriptionsByPlan, mrrUsdCents: estimatedMrrUsdCents } =
-    summarizeByPlan(activeSubsByPlanRows);
-  const { byPlan: externalActiveSubscriptionsByPlan, mrrUsdCents: externalEstimatedMrrUsdCents } =
-    summarizeByPlan(externalActiveSubsByPlanRows);
+  // Revenue comes from real Paddle subscriptions priced from the plan_prices catalog — never
+  // from temporary entitlement grants or the retired plans.annual_price_usd_cents column.
+  const [allRevenue, externalRevenue] = await Promise.all([
+    estimateRecurringRevenue(db, { excludeInternal: false }),
+    estimateRecurringRevenue(db, { excludeInternal: true }),
+  ]);
+  const byPlan = (rows: Array<{ planId: string; n: number }>) =>
+    Object.fromEntries(rows.map((r) => [r.planId, Number(r.n)]));
+  const activeSubscriptionsByPlan = byPlan(activeSubsByPlanRows);
+  const estimatedMrrUsdCents = allRevenue.mrrUsdCents;
+  const externalActiveSubscriptionsByPlan = byPlan(externalActiveSubsByPlanRows);
+  const externalEstimatedMrrUsdCents = externalRevenue.mrrUsdCents;
 
   return {
     rangeDays,

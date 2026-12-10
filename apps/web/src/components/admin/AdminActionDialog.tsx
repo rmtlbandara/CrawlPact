@@ -13,6 +13,8 @@ export type AdminActionDialogProps = {
   onConfirm: (reason: string) => void | Promise<void>;
   /** Extra form fields rendered above the reason field (e.g. entitlement grant's plan/expiry inputs). */
   children?: ReactNode;
+  /** Minimum reason length the server requires for this action. Default 3. */
+  minReasonLength?: number;
 };
 
 /**
@@ -32,9 +34,10 @@ export function AdminActionDialog({
   busy = false,
   onConfirm,
   children,
+  minReasonLength = 3,
 }: AdminActionDialogProps) {
   const [reason, setReason] = useState("");
-  const canConfirm = reason.trim().length >= 3 && !busy;
+  const canConfirm = reason.trim().length >= minReasonLength && !busy;
 
   return (
     <Modal
@@ -62,7 +65,14 @@ export function AdminActionDialog({
       }
     >
       {children}
-      <FormField label="Reason" description="Recorded in the administrative audit log.">
+      <FormField
+        label="Reason"
+        description={
+          minReasonLength > 3
+            ? `Recorded in the administrative audit log. At least ${minReasonLength} characters.`
+            : "Recorded in the administrative audit log."
+        }
+      >
         <Textarea
           value={reason}
           onChange={(event) => setReason(event.target.value)}

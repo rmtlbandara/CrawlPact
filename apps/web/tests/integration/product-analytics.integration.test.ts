@@ -230,13 +230,29 @@ describe("product analytics snapshot (real D1)", () => {
         updatedAt: now,
       },
     ]);
-    await db.insert(schema.billingCustomers).values({
-      id: "bc_owner",
-      userId: "usr_owner_admin",
-      paddleCustomerId: "ctm_owner",
-      createdAt: now,
-      updatedAt: now,
-    });
+    await db.insert(schema.billingCustomers).values([
+      {
+        id: "bc_owner",
+        userId: "usr_owner_admin",
+        paddleCustomerId: "ctm_owner",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "bc_owner_test",
+        userId: "usr_owner_test",
+        paddleCustomerId: "ctm_owner_test",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "bc_external",
+        userId: "usr_external",
+        paddleCustomerId: "ctm_external",
+        createdAt: now,
+        updatedAt: now,
+      },
+    ]);
     await db.insert(schema.subscriptions).values([
       {
         id: "sub_owner_1",
@@ -268,6 +284,26 @@ describe("product analytics snapshot (real D1)", () => {
         createdAt: now,
         updatedAt: now,
       },
+      {
+        id: "sub_owner_test",
+        billingCustomerId: "bc_owner_test",
+        paddleSubscriptionId: "sub_owner_test",
+        planId: "agency",
+        status: "active",
+        cancelAtPeriodEnd: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: "sub_external",
+        billingCustomerId: "bc_external",
+        paddleSubscriptionId: "sub_external",
+        planId: "pro",
+        status: "active",
+        cancelAtPeriodEnd: false,
+        createdAt: now,
+        updatedAt: now,
+      },
     ]);
 
     const snapshot = await getProductAnalyticsSnapshot(db, 30);
@@ -282,6 +318,72 @@ describe("product analytics snapshot (real D1)", () => {
     expect(snapshot.revenue.externalActiveSubscriptionsByPlan.agency).toBeUndefined();
     expect(snapshot.revenue.externalActiveSubscriptionsByPlan.pro).toBe(1);
     expect(snapshot.revenue.externalEstimatedMrrUsdCents).toBeGreaterThan(0);
+  });
+
+  it("never counts a temporary entitlement grant as a paid account or as revenue, and prices MRR from plan_prices by billing interval", async () => {
+    const now = new Date().toISOString();
+    const before = await getProductAnalyticsSnapshot(db, 30);
+
+    // A QA account given Agency by a Super Admin temporary grant: users.plan_id changes, but there
+    // is no Paddle subscription behind it.
+    await db.insert(schema.users).values({
+      id: "usr_granted_qa",
+      displayName: "CrawlPact Internal QA — Agency",
+      status: "active",
+      planId: "agency",
+      isAdmin: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const afterGrant = await getProductAnalyticsSnapshot(db, 30);
+    expect(afterGrant.executiveSummary.activePaidAccounts).toBe(
+      before.executiveSummary.activePaidAccounts,
+    );
+    expect(afterGrant.executiveSummary.externalPaidAccounts).toBe(
+      before.executiveSummary.externalPaidAccounts,
+    );
+    expect(afterGrant.revenue.estimatedMrrUsdCents).toBe(before.revenue.estimatedMrrUsdCents);
+    expect(afterGrant.revenue.externalEstimatedMrrUsdCents).toBe(
+      before.revenue.externalEstimatedMrrUsdCents,
+    );
+
+    // A real yearly Pro subscriber on a catalog price: MRR grows by exactly that price ÷ 12.
+    // (`pri_test_pro_year` is the harness's seeded sandbox Pro yearly price, 18900 cents.)
+    await db.insert(schema.users).values({
+      id: "usr_yearly",
+      displayName: "Yearly Customer",
+      status: "active",
+      planId: "pro",
+      isAdmin: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(schema.billingCustomers).values({
+      id: "bc_yearly",
+      userId: "usr_yearly",
+      paddleCustomerId: "ctm_yearly",
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(schema.subscriptions).values({
+      id: "sub_yearly",
+      billingCustomerId: "bc_yearly",
+      paddleSubscriptionId: "sub_yearly",
+      planId: "pro",
+      status: "active",
+      cancelAtPeriodEnd: false,
+      paddlePriceId: "pri_test_pro_year",
+      billingInterval: "year",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const afterYearly = await getProductAnalyticsSnapshot(db, 30);
+    expect(afterYearly.executiveSummary.externalPaidAccounts).toBe(
+      before.executiveSummary.externalPaidAccounts + 1,
+    );
+    expect(afterYearly.revenue.externalEstimatedMrrUsdCents).toBe(
+      before.revenue.externalEstimatedMrrUsdCents + Math.round(18900 / 12),
+    );
   });
 
   it("counts a domain as monitored only if the scheduled sweep can actually scan it (active state and a real frequency)", async () => {

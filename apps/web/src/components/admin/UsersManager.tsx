@@ -9,6 +9,7 @@ type UserRow = {
   status: "active" | "suspended" | "pending_deletion";
   planId: string;
   isAdmin: boolean;
+  isInternalTest: boolean;
   createdAt: string;
 };
 
@@ -79,6 +80,13 @@ export function UsersManager() {
       key: "admin",
       header: "Admin",
       render: (row) => (row.isAdmin ? <StatusChip tone="info" label="Admin" /> : "—"),
+      hideBelow: "lg",
+    },
+    {
+      key: "internalTest",
+      header: "Internal test",
+      render: (row) =>
+        row.isInternalTest ? <StatusChip tone="warning" label="Internal test" /> : "—",
       hideBelow: "lg",
     },
     {

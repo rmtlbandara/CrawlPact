@@ -33,6 +33,7 @@ export const GET: APIRoute = async ({ request, url }) => {
           status: u.status,
           planId: u.planId,
           isAdmin: u.isAdmin,
+          isInternalTest: u.isInternalTest,
           createdAt: u.createdAt,
         })),
         requestId,

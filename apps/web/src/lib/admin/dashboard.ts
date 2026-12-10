@@ -3,6 +3,7 @@ import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import type { DateRange } from "./date-range";
 import { getAdminEnvironment } from "./environment";
+import { estimateRecurringRevenue } from "./revenue";
 
 /**
  * SRS §28.2: the global dashboard. Split deliberately into two kinds of
@@ -31,7 +32,7 @@ export async function getDashboardMetrics(db: Database, range: DateRange) {
     criticalFindings,
     securityEvents,
     transactionsInRange,
-    activeSubsForArr,
+    revenue,
   ] = await Promise.all([
     db.select({ n: sql<number>`count(*)` }).from(schema.users),
     db
@@ -113,14 +114,12 @@ export async function getDashboardMetrics(db: Database, range: DateRange) {
       .from(schema.transactions)
       .where(and(gte(schema.transactions.occurredAt, from), lt(schema.transactions.occurredAt, to)))
       .groupBy(schema.transactions.currency),
-    db
-      .select({ annualPriceUsdCents: schema.plans.annualPriceUsdCents })
-      .from(schema.subscriptions)
-      .innerJoin(schema.plans, eq(schema.subscriptions.planId, schema.plans.id))
-      .where(eq(schema.subscriptions.status, "active")),
+    // Real Paddle subscriptions priced from plan_prices (monthly price as is, yearly ÷ 12),
+    // one per paying account — not the retired plans.annual_price_usd_cents column.
+    estimateRecurringRevenue(db, { excludeInternal: false }),
   ]);
 
-  const arrCents = activeSubsForArr.reduce((sum, r) => sum + r.annualPriceUsdCents, 0);
+  const arrCents = revenue.mrrUsdCents * 12;
 
   return {
     environment: getAdminEnvironment(),

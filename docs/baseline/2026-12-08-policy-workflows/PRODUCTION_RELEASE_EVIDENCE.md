@@ -287,3 +287,43 @@ should still show `ok=1` and `missing_permissions` `[]`.
 
 Docs PR #268 merged as `00d73eb`. CI 48214259725 and Preview 48214264331 are green on it. No
 production redeploy was made, because that change is docs-only.
+
+### Production verification — 2026-12-10
+
+These checks were read-only. Nothing was deployed, and no production row or Paddle object was
+changed.
+
+- **Worker:** `crawlpact-web` still serves `a05eed4e-1ad9-4bbe-8d47-b47220cd0da6` at 100% of
+  traffic. D1's latest migration is `0048_group_review_shares`.
+- **Smoke:** `pnpm smoke:production` passed 43/43.
+- **Errors:** Workers observability for the 48 h before about 2026-12-10T03:15Z shows 2,900 events.
+  There were 10 error-level events, and all 10 were 5xx responses. All 10 were
+  `POST /api/billing/portal-session` → 503 at 2026-12-08T07:25Z, during the expired-key window
+  (RISK-060) before the replacement. **There have been 0 errors and 0 responses ≥ 500 since the
+  `a05eed4e` deploy.**
+- **Scheduled jobs:** 12 runs since the deploy, all `completed`. Run 612,
+  `paddle_api_key_check`, completed at 2026-12-10T03:00:20Z.
+- **RISK-061 (Paddle key scope):**
+  - Paddle API `GET /api-keys/apikey_01m9actny0srfh3akfjyhhn5fy`, through the owner's OAuth
+    connection to account `slr_01ky57mne8yysmrbbjvq65rf43`, shows `updated_at`
+    2026-12-10T02:51:52Z.
+  - The key has 28 permissions. Its only writes are `customer_portal_session.write` and
+    `subscription.write`, plus 26 reads. The dashboard list shows "All read, 2 write".
+  - `paddle_api_key_checks` id 2 (03:00:21Z) ran after the edit and recorded `ok=1`, HTTP 200,
+    `missing_permissions` `[]`.
+  - The write scope is fixed. The residual reads and the missing expiry are in `ACTIVE_RISKS.md`.
+- **Production QA accounts:** created at 2026-12-10T03:10Z through the public passkey sign-up:
+  `CrawlPact Internal QA — Free`, `— Solo`, `— Pro` and `— Agency`. All four are `active` on
+  `plan_id=free`, with `is_internal_test=0`, `is_admin=0` and no `billing_customers` row.
+  - Until the classification control on `feat/internal-test-classification-and-prod-lighthouse`
+    ships and an owner classifies them, these four accounts are counted as external sign-ups in
+    product analytics.
+
+Still open after this verification:
+
+| Item                                | What closes it                                                                                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| RISK-061 residual                   | Owner: untick the read permissions on the same key, or at the next replacement create a rotatable two-write key with an expiry of 12 months or less                      |
+| Internal-test classification        | Merge and deploy the branch (UI and API; `docs/operations/INTERNAL_TEST_ACCOUNTS.md`). Then a Super Admin classifies the four QA accounts, which needs a passkey step-up |
+| Per-tier signed-in production proof | Super Admin temporary grants (Solo, Pro, Agency) to the classified QA accounts, then the signed-in matrix and the RISK-059 export check. Revoke the grants afterwards    |
+| Production Lighthouse               | Push the branch's `production-lighthouse.yml` (manual dispatch, fixed origin, read-only) and dispatch it from a GitHub-hosted runner                                     |

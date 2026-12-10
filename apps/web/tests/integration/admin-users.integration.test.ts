@@ -25,6 +25,8 @@ const revokeSessionsRoute = (
   await import("../../src/pages/api/admin/users/[userId]/revoke-sessions")
 ).POST;
 const notesRoute = (await import("../../src/pages/api/admin/users/[userId]/notes")).POST;
+const internalTestRoute = (await import("../../src/pages/api/admin/users/[userId]/internal-test"))
+  .POST;
 
 const RP_ID = "localhost";
 const ORIGIN = "http://localhost:4321";
@@ -301,6 +303,144 @@ describe("Super Admin user administration (real D1)", () => {
       ),
     );
     expect(response.status).toBe(403);
+  });
+
+  describe("internal test classification", () => {
+    async function classify(userId: string, body: Record<string, unknown>, cookie = adminCookie) {
+      return internalTestRoute(
+        ctx(jsonRequest(`http://x/api/admin/users/${userId}/internal-test`, "POST", body, cookie), {
+          userId,
+        }),
+      );
+    }
+    async function flag(userId: string): Promise<number> {
+      const row = await db
+        .prepare("SELECT is_internal_test AS f FROM users WHERE id = ?")
+        .bind(userId)
+        .first<{ f: number }>();
+      return row!.f;
+    }
+
+    it("classifies a dedicated QA account, audits it, and can remove the classification", async () => {
+      const qa = await signUpTestUser("CrawlPact Internal QA — Pro");
+      const response = await classify(qa.userId, {
+        internalTest: true,
+        reason: "Dedicated production QA fixture for the Pro tier",
+      });
+      expect(response.status).toBe(200);
+      expect(await flag(qa.userId)).toBe(1);
+
+      const audit = await db
+        .prepare(
+          "SELECT reason, previous_state, new_state FROM admin_audit_logs WHERE action = 'user.classify_internal_test' AND target = ?",
+        )
+        .bind(qa.userId)
+        .first<{ reason: string; previous_state: string; new_state: string }>();
+      expect(audit?.reason).toBe("Dedicated production QA fixture for the Pro tier");
+      expect(JSON.parse(audit!.new_state)).toEqual({ isInternalTest: true });
+
+      const detail = await readJson<{ user: { isInternalTest: boolean } }>(
+        await getUserRoute(
+          ctx(getRequest(`http://x/api/admin/users/${qa.userId}`, adminCookie), {
+            userId: qa.userId,
+          }),
+        ),
+      );
+      if (!detail.ok) throw new Error("detail failed");
+      expect(detail.data.user.isInternalTest).toBe(true);
+
+      // The Users list carries the flag too (it drives the "Internal test" column).
+      const list = await readJson<Array<{ id: string; isInternalTest: boolean }>>(
+        await searchUsersRoute(
+          ctx(getRequest(`http://x/api/admin/users?q=${qa.userId}`, adminCookie)),
+        ),
+      );
+      if (!list.ok) throw new Error("list failed");
+      expect(list.data.find((u) => u.id === qa.userId)?.isInternalTest).toBe(true);
+
+      const again = await classify(qa.userId, {
+        internalTest: true,
+        reason: "Dedicated production QA fixture again",
+      });
+      expect(again.status).toBe(400);
+
+      const removed = await classify(qa.userId, {
+        internalTest: false,
+        reason: "QA fixture retired after verification",
+      });
+      expect(removed.status).toBe(200);
+      expect(await flag(qa.userId)).toBe(0);
+      const unaudit = await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM admin_audit_logs WHERE action = 'user.unclassify_internal_test' AND target = ?",
+        )
+        .bind(qa.userId)
+        .first<{ n: number }>();
+      expect(unaudit?.n).toBe(1);
+    });
+
+    it("refuses accounts that could be real customers or privileged", async () => {
+      // A customer-named account.
+      const customer = await signUpTestUser("Acme Customer");
+      const named = await classify(customer.userId, {
+        internalTest: true,
+        reason: "Attempt to hide a customer account",
+      });
+      expect(named.status).toBe(403);
+      expect(await flag(customer.userId)).toBe(0);
+
+      // A QA-named account that has billing activity.
+      const paying = await signUpTestUser("CrawlPact Internal QA — Billing");
+      await db
+        .prepare("INSERT INTO billing_customers (id, user_id, paddle_customer_id) VALUES (?, ?, ?)")
+        .bind("bc_qa", paying.userId, "ctm_qa")
+        .run();
+      const billed = await classify(paying.userId, {
+        internalTest: true,
+        reason: "Attempt to hide billing activity",
+      });
+      expect(billed.status).toBe(403);
+      expect(await flag(paying.userId)).toBe(0);
+
+      // The acting administrator themselves.
+      const adminRow = await db
+        .prepare("SELECT id FROM users WHERE display_name = 'Ops Admin'")
+        .first<{ id: string }>();
+      const self = await classify(adminRow!.id, {
+        internalTest: true,
+        reason: "Attempt to classify own admin account",
+      });
+      expect(self.status).toBe(403);
+
+      // No audit entry is written for a refused classification.
+      const refusedAudits = await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM admin_audit_logs WHERE action = 'user.classify_internal_test' AND target IN (?, ?, ?)",
+        )
+        .bind(customer.userId, paying.userId, adminRow!.id)
+        .first<{ n: number }>();
+      expect(refusedAudits?.n).toBe(0);
+    });
+
+    it("requires a reason of at least 10 characters and a boolean classification", async () => {
+      const qa = await signUpTestUser("CrawlPact Internal QA — Solo");
+      expect((await classify(qa.userId, { internalTest: true, reason: "short" })).status).toBe(400);
+      expect(
+        (await classify(qa.userId, { internalTest: "yes", reason: "A long enough reason" })).status,
+      ).toBe(400);
+      expect(await flag(qa.userId)).toBe(0);
+    });
+
+    it("rejects non-admin callers", async () => {
+      const qa = await signUpTestUser("CrawlPact Internal QA — Free");
+      const response = await classify(
+        qa.userId,
+        { internalTest: true, reason: "Self-classification attempt" },
+        qa.cookie,
+      );
+      expect(response.status).toBe(403);
+      expect(await flag(qa.userId)).toBe(0);
+    });
   });
 
   it("rejects a normal (non-admin) user from every admin user-administration route", async () => {
