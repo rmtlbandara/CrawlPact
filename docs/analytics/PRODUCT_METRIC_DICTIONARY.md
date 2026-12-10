@@ -18,6 +18,18 @@ checkouts that never cancelled the prior one), which the old query counted as se
 customers. "External paid accounts" additionally excludes `is_admin`/`is_internal_test` accounts;
 see `docs/pilot/PHASE_17_COMMERCIAL_VALIDATION_DECISION.md` for why that distinction matters.
 
+**Revenue-accuracy update (2026-12-10, no migration):** "Active paid accounts", "Active
+subscriptions by plan" and MRR now also require the account to hold at least one real Paddle
+subscription in `active`/`trialing`/`past_due` (`BACKED_BY_REAL_SUBSCRIPTION`,
+`apps/web/src/lib/admin/revenue.ts`). A Super Admin temporary entitlement grant changes
+`users.plan_id` but creates no subscription, so before this fix a grant counted as a paying
+account and as revenue. MRR is now priced from the DB-backed `plan_prices` catalog (migration
+0021): the subscription's own `paddle_price_id` (current or legacy row), else the plan's current
+price for the subscription's billing interval. A yearly price counts as amount ÷ 12. The retired
+`plans.annual_price_usd_cents` column, which still holds the pre-2026-08-04 annual amounts, is no
+longer read, and the `/admin` dashboard's ARR is MRR × 12 from the same helper. The table rows
+below for those three metrics are superseded by this paragraph.
+
 | Metric                               | Exact definition                                                                                                                                                       | Source                                                                                 |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Total accounts                       | `count(*)` from `users` where `deleted_at IS NULL`                                                                                                                     | `users`                                                                                |

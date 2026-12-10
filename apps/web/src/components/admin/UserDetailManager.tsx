@@ -10,6 +10,7 @@ type UserDetail = {
     status: "active" | "suspended" | "pending_deletion";
     planId: string;
     isAdmin: boolean;
+    isInternalTest: boolean;
     createdAt: string;
     deletionRequestedAt: string | null;
   };
@@ -29,6 +30,8 @@ type UserDetail = {
   recentNotifications: { id: string; title: string; createdAt: string }[];
   internalNotes: { note: { note: string; createdAt: string }; authorName: string | null }[];
 };
+
+const INTERNAL_TEST_NAME_PREFIX = "CrawlPact Internal QA";
 
 type ActionKind =
   | "suspend"
@@ -108,6 +111,7 @@ export function UserDetailManager({ initial }: { initial: UserDetail }) {
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [note, setNote] = useState("");
+  const [classifyOpen, setClassifyOpen] = useState(false);
 
   async function readBody<T>(
     res: Response,
@@ -133,6 +137,31 @@ export function UserDetailManager({ initial }: { initial: UserDetail }) {
       if (!body.ok) throw new Error(body.error?.message ?? "Request failed");
       setBanner({ tone: "success", message: `${ACTION_CONFIG[action].confirmLabel} succeeded.` });
       setActiveAction(null);
+      await refresh();
+    } catch (err) {
+      setBanner({ tone: "error", message: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setInternalTest(internalTest: boolean, reason: string) {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/admin/users/${detail.user.id}/internal-test`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ internalTest, reason }),
+      });
+      const body = await readBody<unknown>(res);
+      if (!body.ok) throw new Error(body.error?.message ?? "Request failed");
+      setBanner({
+        tone: "success",
+        message: internalTest
+          ? "Classified as an internal test account."
+          : "Internal test classification removed.",
+      });
+      setClassifyOpen(false);
       await refresh();
     } catch (err) {
       setBanner({ tone: "error", message: (err as Error).message });
@@ -241,6 +270,29 @@ export function UserDetailManager({ initial }: { initial: UserDetail }) {
         </div>
       </section>
 
+      <section aria-labelledby="internal-test-heading">
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 id="internal-test-heading" className="text-h3 text-neutral-950">
+            Internal test classification
+          </h3>
+          <StatusChip
+            tone={u.isInternalTest ? "warning" : "info"}
+            label={u.isInternalTest ? "Internal test account" : "Customer account"}
+          />
+        </div>
+        <p className="mt-1 max-w-prose text-supporting text-neutral-600">
+          An internal test account is excluded from external-customer and commercial metrics. Only
+          active, non-admin accounts without billing activity whose display name starts with &ldquo;
+          {INTERNAL_TEST_NAME_PREFIX}&rdquo; can be classified. Removing the classification is
+          always allowed.
+        </p>
+        <div className="mt-3">
+          <Button variant="secondary" onClick={() => setClassifyOpen(true)}>
+            {u.isInternalTest ? "Remove internal test classification" : "Classify as internal test"}
+          </Button>
+        </div>
+      </section>
+
       <section>
         <h3 className="text-h3 text-neutral-950">Saved domains ({detail.domains.length})</h3>
         <ul className="mt-3 divide-y divide-neutral-200 rounded-card border border-neutral-200 bg-white">
@@ -289,6 +341,23 @@ export function UserDetailManager({ initial }: { initial: UserDetail }) {
           ))}
         </ul>
       </section>
+
+      <AdminActionDialog
+        open={classifyOpen}
+        onOpenChange={setClassifyOpen}
+        title={
+          u.isInternalTest ? "Remove internal test classification" : "Classify as internal test"
+        }
+        description={
+          u.isInternalTest
+            ? "This account will be counted in external-customer and commercial metrics again."
+            : "This account will be excluded from external-customer and commercial metrics. Use it only for a dedicated QA account, never a customer."
+        }
+        confirmLabel={u.isInternalTest ? "Remove classification" : "Classify account"}
+        busy={busy}
+        minReasonLength={10}
+        onConfirm={(reason) => setInternalTest(!u.isInternalTest, reason)}
+      />
 
       {(Object.keys(ACTION_CONFIG) as ActionKind[]).map((action) => (
         <AdminActionDialog

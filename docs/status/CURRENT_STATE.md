@@ -44,9 +44,10 @@ deployed commit (`16fb160`).
 - Chunked id-list queries under D1's 100-bound-parameter limit. A Preview capacity fixture found
   this limit before production.
 
-Prices and other entitlements are unchanged. Every per-tier gate was proven on Preview. Signed-in
-per-tier proof in production, RISK-061 (owner narrows the
-Paddle key) and a production Lighthouse run are still open. Evidence: closure supplement in
+Prices and other entitlements are unchanged. Every per-tier gate was proven on Preview. Still
+open: signed-in per-tier proof in production, and a production Lighthouse run. RISK-061's write
+scope was fixed on 2026-12-10, when the key was narrowed to two writes. Its residual is the
+unneeded read permissions and the missing expiry. Evidence: closure supplement in
 `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md`.
 
 **Policy workflows release, deployed 2026-12-08 (`4eec086`, Worker `638287c5`):** SRS §41 Scenario

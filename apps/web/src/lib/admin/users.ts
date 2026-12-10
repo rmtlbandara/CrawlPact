@@ -201,3 +201,79 @@ export async function addInternalNote(
     createdAt: new Date().toISOString(),
   });
 }
+
+/**
+ * Accounts that may be classified as internal test accounts must carry this display-name prefix.
+ * It is the deliberate, visible marker that separates a dedicated QA fixture from a customer, so
+ * a mistyped user id can never hide a real customer from the commercial metrics.
+ */
+export const INTERNAL_TEST_NAME_PREFIX = "CrawlPact Internal QA";
+
+export type InternalTestEligibility = { eligible: true } | { eligible: false; reason: string };
+
+/**
+ * Whether `userId` may be classified as an internal test account (`users.is_internal_test`),
+ * which excludes it from the external-customer and commercial metrics in
+ * `product-analytics.ts`. Removing the classification is always allowed (it only re-includes an
+ * account); adding it is refused for anything that could be a real customer or a privileged
+ * account. See docs/operations/INTERNAL_TEST_ACCOUNTS.md.
+ */
+export async function internalTestEligibility(
+  db: Database,
+  params: { userId: string; adminUserId: string },
+): Promise<InternalTestEligibility> {
+  const [user] = await db
+    .select()
+    .from(schema.users)
+    .where(eq(schema.users.id, params.userId))
+    .limit(1);
+  if (!user) return { eligible: false, reason: "This user does not exist." };
+  if (user.id === params.adminUserId)
+    return { eligible: false, reason: "You cannot classify your own account." };
+  if (user.status !== "active")
+    return { eligible: false, reason: "Only an active account can be classified." };
+  if (user.isAdmin)
+    return { eligible: false, reason: "Administrator accounts cannot be classified." };
+  const [role] = await db
+    .select({ id: schema.adminRoleAssignments.id })
+    .from(schema.adminRoleAssignments)
+    .where(
+      and(
+        eq(schema.adminRoleAssignments.userId, params.userId),
+        isNull(schema.adminRoleAssignments.revokedAt),
+      ),
+    )
+    .limit(1);
+  if (role)
+    return { eligible: false, reason: "Accounts holding an admin role cannot be classified." };
+  if (!user.displayName.startsWith(INTERNAL_TEST_NAME_PREFIX)) {
+    return {
+      eligible: false,
+      reason: `Only dedicated QA accounts whose display name starts with "${INTERNAL_TEST_NAME_PREFIX}" can be classified.`,
+    };
+  }
+  const [customer] = await db
+    .select({ id: schema.billingCustomers.id })
+    .from(schema.billingCustomers)
+    .where(eq(schema.billingCustomers.userId, params.userId))
+    .limit(1);
+  if (customer) {
+    return {
+      eligible: false,
+      reason:
+        "This account has billing activity (a Paddle customer record), so it is treated as commercial and cannot be hidden from customer metrics.",
+    };
+  }
+  return { eligible: true };
+}
+
+export async function setInternalTestClassification(
+  db: Database,
+  userId: string,
+  internalTest: boolean,
+): Promise<void> {
+  await db
+    .update(schema.users)
+    .set({ isInternalTest: internalTest, updatedAt: new Date().toISOString() })
+    .where(eq(schema.users.id, userId));
+}

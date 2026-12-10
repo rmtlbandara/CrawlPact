@@ -377,6 +377,63 @@ test.describe("authenticated routes", () => {
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
   });
 
+  test("Super Admin user detail with the internal-test classification control and its dialog has no automatically detectable WCAG 2.2 AA violations", async ({
+    page,
+    browser,
+  }) => {
+    // The target: an ordinary account named with the internal QA prefix, registered in its own
+    // context so the admin below can open its detail page.
+    const targetContext = await browser.newContext();
+    const target = await targetContext.newPage();
+    await addVirtualAuthenticator(target);
+    await registerNewAccount(
+      target,
+      `CrawlPact Internal QA — A11y ${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
+    );
+    const session = await target.request.get("/api/auth/session");
+    const targetId = ((await session.json()) as { data: { id: string } }).data.id;
+    await targetContext.close();
+
+    await addVirtualAuthenticator(page);
+    await registerNewAccount(page, `A11y Users ${Date.now()}-${crypto.randomUUID().slice(0, 8)}`);
+    await grantSuperAdminToCurrentUser(page);
+    await retryUntilSettled(async () => {
+      await Promise.all([
+        page.waitForResponse((res) => res.url().includes("/api/auth/logout"), {
+          timeout: 1_000,
+        }),
+        page.getByRole("button", { name: "Sign out" }).click(),
+      ]);
+    });
+    await page.waitForURL("**/");
+    await signInWithPasskey(page);
+    await page.goto(`/admin/users/${targetId}`);
+    await ensureRealPage(page);
+    await expect(page.getByRole("heading", { name: "Internal test classification" })).toBeVisible({
+      timeout: 10_000,
+    });
+    for (const width of [360, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(0);
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+        .analyze();
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    }
+    await retryUntilSettled(async () => {
+      await page.getByRole("button", { name: "Classify as internal test" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1_000 });
+    });
+    const dialog = await new AxeBuilder({ page })
+      .include('[role="dialog"]')
+      .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+      .analyze();
+    expect(dialog.violations, JSON.stringify(dialog.violations, null, 2)).toEqual([]);
+  });
+
   test("Phase 1: Super Admin growth dashboard has no automatically detectable WCAG 2.2 AA violations", async ({
     page,
   }) => {

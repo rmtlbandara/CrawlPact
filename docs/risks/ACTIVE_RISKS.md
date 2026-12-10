@@ -984,7 +984,21 @@ summary through the research correction process, or record that an immutable pub
   `missingPermissions: []` if the change is right, and alerts if not. The key has no expiry and
   is not rotatable, and neither can be changed after creation. At the next replacement, create a
   rotatable key with the same two permissions and a ≤12-month expiry.
-- **Owner**: Owner (Paddle account access) · **Status**: open.
+- **Verification 2026-12-10 (read-only, Paddle API `GET /api-keys/{id}` from account
+  `slr_01ky57mne8yysmrbbjvq65rf43`, and the dashboard list)**: the owner edited the key at
+  2026-12-10T02:51:52Z. It now has 28 permissions: exactly two writes, `customer_portal_session.write`
+  and `subscription.write`, plus 26 reads (the dashboard shows "All read, 2 write"). The daily
+  check at 03:00:20Z ran after the edit and recorded `ok=1`, `missing_permissions: []`. So the
+  Worker still has every permission it calls. The write exposure this risk was opened for is
+  gone: a leaked key can no longer change prices, discounts or webhook destinations.
+- **Residual**: the 26 read permissions are more than the Worker needs. The write permission
+  already covers `subscription.read`, so none of them is required. A leaked key could still
+  read customer, transaction and address data. `expires_at` is still null, and that cannot be
+  changed on this key. Severity lowered to **P4**. Remaining owner action: untick the read
+  permissions on the same key. At the next replacement, create a rotatable key with only the
+  two writes and an expiry of 12 months or less.
+- **Owner**: Owner (Paddle account access) · **Status**: open (write scope remediated
+  2026-12-10; read scope and expiry residual).
 
 ---
 

@@ -155,6 +155,12 @@ and 50 permissions, including every one in the table above. The owner set it wit
 `55bb9271-57d4-4f49-a7f7-9cff84bdcb44`. The old keys stay revoked or expired. The key has more
 permissions than the table requires (RISK-061).
 
+**Narrowed 2026-12-10T02:51:52Z (owner):** the key has 28 permissions. Its only writes are
+`customer_portal_session.write` and `subscription.write`, and it keeps 26 read permissions
+(dashboard: "All read, 2 write"). The 03:00Z daily check ran after the edit and recorded
+`ok=1`, `missing_permissions: []`. RISK-061's residual is the unneeded reads and the missing
+expiry.
+
 Paddle API keys expire, and the default is 90 days. When you replace the key, record its expiry
 date here and set a reminder before it. Failures are logged as "Paddle customer portal session
 failed" with `paddleStatus` and `paddleErrorCode` only.

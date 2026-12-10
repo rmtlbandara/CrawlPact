@@ -96,9 +96,20 @@ const PAGES = [
   // /compare/ (2026-10-03): the hub (wide capability matrix) and the comparison template.
   "/compare/",
   "/compare/cloudflare-ai-crawl-control/",
+  // December 2026 policy-workflows release: the tools hub, the public Scenario Lab tool (the
+  // heaviest new public page: a hydrated evaluator island), the monitoring landing page and the
+  // changelog (long, frequently updated list template).
+  "/tools/",
+  "/tools/policy-scenario-lab/",
+  "/monitoring/",
+  "/changelog/",
 ];
 
 const RUNS_PER_PAGE = 3;
+// A run that fails to *execute* (Chrome/DevTools crashed or disconnected — an infrastructure
+// failure, not a measurement) is retried up to this many extra times. A run that executes and
+// scores badly is never retried: real performance failures are preserved.
+const INFRA_RETRIES = 2;
 
 // Thresholds intentionally below this session's actual measured scores
 // (94-99 performance, 100 accessibility, ~1.6-2.9s LCP against real
@@ -155,7 +166,12 @@ function runLighthouseOnce(url) {
   const report = JSON.parse(readFileSync(outFile, "utf-8"));
   rmSync(outDir, { recursive: true, force: true });
 
+  const consoleErrors = report.audits["errors-in-console"]?.details?.items?.length ?? 0;
+  const finalUrl = report.finalDisplayedUrl ?? report.finalUrl ?? url;
   return {
+    finalUrl,
+    redirected: finalUrl !== url,
+    consoleErrors,
     performance: Math.round(report.categories.performance.score * 100),
     accessibility: Math.round(report.categories.accessibility.score * 100),
     "best-practices": Math.round(report.categories["best-practices"].score * 100),
@@ -177,12 +193,20 @@ for (const path of PAGES) {
   const url = new URL(path, baseUrl).toString();
   const runs = [];
   for (let i = 0; i < RUNS_PER_PAGE; i++) {
-    try {
-      runs.push(runLighthouseOnce(url));
-    } catch (err) {
-      console.error(`Lighthouse failed to run against ${url} (run ${i + 1}): ${err.message}`);
-      failed = true;
+    let lastError = null;
+    for (let attempt = 0; attempt <= INFRA_RETRIES; attempt++) {
+      try {
+        runs.push(runLighthouseOnce(url));
+        lastError = null;
+        break;
+      } catch (err) {
+        lastError = err;
+        console.error(
+          `Lighthouse failed to run against ${url} (run ${i + 1}, attempt ${attempt + 1}): ${err.message}`,
+        );
+      }
     }
+    if (lastError) failed = true;
   }
 
   if (runs.length === 0) {
@@ -199,7 +223,18 @@ for (const path of PAGES) {
     cls: median(runs.map((r) => r.cls).filter((v) => v !== null)),
   };
   artifact.pages.push({ path, runs, median: medianResult });
-  rows.push({ path, runs: runs.length, ...medianResult });
+  rows.push({
+    path,
+    runs: runs.length,
+    ...medianResult,
+    consoleErrors: Math.max(...runs.map((r) => r.consoleErrors)),
+    redirected: runs.some((r) => r.redirected),
+  });
+  // Reported, not gated: an unexpected redirect or console error is surfaced in the table and
+  // artifact for review (best-practices already scores console errors).
+  if (runs.some((r) => r.redirected)) {
+    console.warn(`NOTE ${path}: redirected to ${runs.find((r) => r.redirected).finalUrl}`);
+  }
 
   for (const [key, threshold] of Object.entries({
     performance: THRESHOLDS.performance,

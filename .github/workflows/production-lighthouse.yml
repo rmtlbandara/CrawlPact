@@ -1,0 +1,82 @@
+name: Production Lighthouse
+
+# Manually dispatched, non-deployment verification of the live public site
+# (https://crawlpact.com) with the same script, page list, thresholds and
+# devtools throttling the Preview deploy gate uses (scripts/lighthouse-check.mjs,
+# median of 3 mobile runs per page).
+#
+# Why this exists (2026-12-10): production Lighthouse had never been recorded
+# for the December policy-workflows release — local runs failed with Chrome
+# DevTools "Connection closed" on the owner's network
+# (docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md).
+# A GitHub-hosted runner gives a stable, repeatable network instead.
+#
+# Safety:
+#   - The target origin is fixed below; there is no URL input, so nothing can
+#     inject an arbitrary target.
+#   - Read-only `contents` permission, no environment, no secrets: it cannot
+#     deploy, write to D1 or touch any provider.
+#   - Lighthouse marks its own RUM beacons synthetic (see the script's
+#     --extra-headers comment), so lab runs never count as real-user data.
+#   - Lab data only — never a substitute for field Core Web Vitals.
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-lighthouse
+  cancel-in-progress: false
+
+jobs:
+  lighthouse:
+    name: Lighthouse (production, median of 3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      TARGET_ORIGIN: https://crawlpact.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22.12.0"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chrome for Lighthouse
+        uses: browser-actions/setup-chrome@2e1d749697dd1612b833dba4a722266286fbefcd # v2.1.2
+        id: setup-chrome
+
+      - name: Lighthouse check against production
+        run: pnpm run lighthouse:check "$TARGET_ORIGIN"
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+          LIGHTHOUSE_ARTIFACT_DIR: ${{ runner.temp }}/lighthouse
+
+      - name: Upload Lighthouse results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: production-lighthouse-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/lighthouse/lighthouse-results.json
+          retention-days: 90
+          if-no-files-found: ignore
+
+      - name: Record summary
+        if: always()
+        run: |
+          {
+            echo "### Production Lighthouse"
+            echo "- Target: \`$TARGET_ORIGIN\` (fixed)"
+            echo "- Repository commit (script and page list): \`${{ github.sha }}\`"
+            echo "- Artifact: production-lighthouse-${{ github.sha }}-${{ github.run_id }}"
+          } >> "$GITHUB_STEP_SUMMARY"
