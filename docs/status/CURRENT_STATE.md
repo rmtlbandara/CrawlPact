@@ -1,9 +1,9 @@
 ---
 Document owner: Engineering owner
 Status: current-authoritative
-Last verified: 2026-12-09 (policy workflows closure release, #266 and #267, deployed through the guarded workflow and checked live: Worker version, D1 48/48, share-page 404s and headers, sign-in gates, axe and layout at 360/768/1280, and 0 errors and 0 5xx since the deploy. See the closure supplement in docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md)
-Repository commit: 2a6de3fd9230ebe7e965ca393e6ca1dec1cbb0fb (main; PR #266, grouped baseline review, Agency client links, policy export and share hardening, plus PR #267, D1 100-parameter chunking. The production Worker runs this exact commit; later main commits are docs-only)
-Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains). Worker version a05eed4e-1ad9-4bbe-8d47-b47220cd0da6, deployment 18a42c57-7cb4-4348-87ae-a2c78f14b472 (2026-12-08T16:41:44Z via deploy-production.yml run 48105613257). Rollback target 638287c5 (#265; carries the current PADDLE_API_KEY)
+Last verified: 2026-12-10 (final production verification: PR #270 deployed through the guarded workflow; signed-in per-tier checks on Free, Solo, Pro and Agency in production; exports; share revocation; isolation; 0 Worker errors since the deploy. See "Final production verification" in docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md)
+Repository commit: cab9a921624809fb7a3c852c08512635af864bf7 (main; PR #270, internal-test classification, subscription-backed revenue metrics, production Lighthouse workflow. The production Worker runs this exact commit; later main commits are docs-only)
+Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains). Worker version a94a6a72-6655-4123-bf0b-e134ebc1dfe4 (2026-12-10T04:51:32Z via deploy-production.yml run 48473205452). Rollback target a05eed4e (#266/#267, same secrets)
 Database migration version: 0048_group_review_shares.sql (48/48 applied to production). Active ruleset rules_2026_12_1 (2026.12.1); rules_2026_10_1 retained inactive
 Crawler registry version: 2026.09.1 (active release, published 2026-09-20 via /admin/registry/releases — 24 crawlers across 9 operators, Applebot included; confirmed live 2026-09-21 by a real audit reporting `registryVersion: 2026.09.1` with 24 crawler rows and independently by a D1 count of `registry_version_entries`). First research publication live: `/research/ai-crawler-registry-landscape-september-2026/`.
 Phase 0 baseline reference: docs/baseline/2026-08-03/ (superseded on billing/migration facts by Phases 5–6; superseded on production-parity/search-foundation facts by docs/baseline/2026-09-07-phase20/)
@@ -34,6 +34,28 @@ independently confirmed live (see the Phase 7 completion report).
 **Production and the default branch (`main`) are aligned** — no known drift as of the last
 deployed commit (`16fb160`).
 
+**Final verification release, deployed 2026-12-10 (`cab9a92`, Worker `a94a6a72`):**
+
+- **Internal-test classification:** a Super Admin control. It requires a passkey step-up, a reason
+  of at least 10 characters and an audit entry. It refuses billing-backed accounts, admin accounts,
+  the acting admin's own account, and names without the `CrawlPact Internal QA` prefix. See
+  `docs/operations/INTERNAL_TEST_ACCOUNTS.md`.
+- **Revenue fix:** admin paid-account counts and MRR/ARR now require a real Paddle subscription,
+  and are priced from `plan_prices` by billing interval. Temporary grants no longer count as
+  revenue.
+- **Production Lighthouse:** a manually dispatched workflow.
+
+Signed-in per-tier production proof is done for Free, Solo, Pro and Agency, and RISK-059 is
+archived (ARC-044). Live website-regression, registry-only, ruleset-only and mixed outcomes are
+not reproduced in production. Integration tests cover them.
+
+**Open incident — RISK-062 (2026-12-10).** Production D1 used up its free-tier daily read
+allowance: 7.31M rows read against a 5M limit. The cause was an unindexed rate-limit lookup that
+scanned every past `rate_limit` event. From the 05:00Z hour until the 00:00Z reset, DB-backed
+routes returned 500. Static and prerendered routes stayed up. The fix is migration 0049 (a
+composite index) plus a `LIMIT` on the lookup, deployed once D1 accepts queries again. Upgrading
+to Workers Paid would lift the limit sooner; that is the owner's decision.
+
 **Policy workflows closure, deployed 2026-12-08 (`2a6de3f`, Worker `a05eed4e`):** SRS §41.6.
 
 - Grouped baseline review at `/app/baselines` (Pro, Agency).
@@ -44,10 +66,11 @@ deployed commit (`16fb160`).
 - Chunked id-list queries under D1's 100-bound-parameter limit. A Preview capacity fixture found
   this limit before production.
 
-Prices and other entitlements are unchanged. Every per-tier gate was proven on Preview. Still
-open: signed-in per-tier proof in production, and a production Lighthouse run. RISK-061's write
-scope was fixed on 2026-12-10, when the key was narrowed to two writes. Its residual is the
-unneeded read permissions and the missing expiry. Evidence: closure supplement in
+Prices and other entitlements are unchanged. Every per-tier gate was proven on Preview, and in
+production on 2026-12-10 (above). RISK-061 reached
+least privilege on 2026-12-10T05:22Z: the key now has only the two writes the Worker needs. It
+archives after the next natural daily check records `ok=1`. The missing expiry is not settable
+on this key. Evidence: closure supplement in
 `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md`.
 
 **Policy workflows release, deployed 2026-12-08 (`4eec086`, Worker `638287c5`):** SRS §41 Scenario

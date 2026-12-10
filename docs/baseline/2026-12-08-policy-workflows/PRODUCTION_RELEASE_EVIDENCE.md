@@ -319,11 +319,188 @@ changed.
     ships and an owner classifies them, these four accounts are counted as external sign-ups in
     product analytics.
 
+**Signed-in Solo checks (later on 2026-12-10).** The owner created the QA account
+`CrawlPact Internal QA` (`0c87b0d7…`, 03:40Z) and gave it a temporary **Solo** grant through
+Super Admin (`temporary_entitlements` `4e29a8b3…`, 03:50:48Z, expires 2026-12-31T03:50Z, reason
+"for testing"). The grant is Solo, not Agency, so this run covers only the Solo row.
+
+The checks were same-origin GETs in the owner's Chrome, signed in as that account. The app showed
+"Solo plan · 0 of 5 saved domains".
+
+| Capability                      | Expected (Solo) | Production                                                                                  |
+| ------------------------------- | --------------- | ------------------------------------------------------------------------------------------- |
+| Grouped baseline review (GET)   | 403             | **403 `FORBIDDEN`**, `private, no-store`                                                    |
+| Owner export JSON               | 200             | **200** `application/json`, `private, no-store`; only `account.planId`, notes, empty arrays |
+| Owner export CSV                | 200             | **200** `text/csv`, `private, no-store`; header row only                                    |
+| Export with an invalid format   | 400             | **400 `VALIDATION_FAILED`**                                                                 |
+| Client-scoped group link create | 403             | not run: it is a production write, and this account has no group                            |
+
+This closes **RISK-059**, archived as ARC-044. The Free, Pro and Agency signed-in rows are still
+open, as is the Solo client-link POST.
+
+The grant runs for 21 days, longer than the "shortest practical expiry" in
+`docs/operations/INTERNAL_TEST_ACCOUNTS.md`. Revoke it when the verification is finished.
+
 Still open after this verification:
 
 | Item                                | What closes it                                                                                                                                                           |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | RISK-061 residual                   | Owner: untick the read permissions on the same key, or at the next replacement create a rotatable two-write key with an expiry of 12 months or less                      |
 | Internal-test classification        | Merge and deploy the branch (UI and API; `docs/operations/INTERNAL_TEST_ACCOUNTS.md`). Then a Super Admin classifies the four QA accounts, which needs a passkey step-up |
-| Per-tier signed-in production proof | Super Admin temporary grants (Solo, Pro, Agency) to the classified QA accounts, then the signed-in matrix and the RISK-059 export check. Revoke the grants afterwards    |
+| Per-tier signed-in production proof | Solo row done (GETs). Still needed: Pro and Agency grants to QA accounts, then their signed-in rows. Revoke every grant afterwards                                       |
 | Production Lighthouse               | Push the branch's `production-lighthouse.yml` (manual dispatch, fixed origin, read-only) and dispatch it from a GitHub-hosted runner                                     |
+
+## Final production verification — 2026-12-10 (`cab9a92`, Worker `a94a6a72`)
+
+This supplement records the final verification pass. Every row below is production evidence from
+`https://crawlpact.com` / `https://app.crawlpact.com`. Preview results are not counted here.
+
+### Release
+
+- **PR #270** (`cab9a92`, merged 2026-12-10): Super Admin internal-test classification, a fix to
+  revenue metrics that counted temporary grants as paying accounts, and the
+  `production-lighthouse.yml` workflow. Main CI 48470596264 passed on `cab9a92`, including the
+  Chromium E2E and accessibility smoke job.
+- **Deploy:** `deploy-production.yml` run 48473205452 (`DEPLOY PRODUCTION`, full SHA). Worker
+  `crawlpact-web` version `a94a6a72-6655-4123-bf0b-e134ebc1dfe4` at 100% from
+  2026-12-10T04:51:32Z. The workflow's smoke test passed 43/43. No migration (D1 stays at 48/48,
+  `0048_group_review_shares`).
+- **Health since the deploy** (to about 05:10Z): 206 Worker requests on `a94a6a72`, 0 errors,
+  CPU p50 ≈ 7 ms and p99 ≈ 62 ms, wall p99 ≈ 1.9 s (live scans). Security events: 49
+  `rate_limit` usage counters from these checks, and 1 `invalid_paddle_signature` from the smoke
+  test's unsigned webhook probe. That probe produces about 2 such events on every deploy day.
+
+### Accounts used
+
+| Tier   | Account                                                              | How it got the plan                                                                            |
+| ------ | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Free   | `CrawlPact Internal QA — Free` (`88c1a6ef…`)                         | Genuinely Free; no grant                                                                       |
+| Solo   | `CrawlPact Internal QA — Solo` (`2011dada…`)                         | Super Admin temporary grant 05:03:43Z, expiry 06:33:43Z, **revoked 05:05:49Z**                 |
+| Pro    | `CrawlPact Internal QA — Pro` (`cf6aec3c…`)                          | Super Admin temporary grant 05:03:44Z, expiry 06:33:43Z, **revoked 05:05:48Z**                 |
+| Agency | The owner's own Agency account (Super Admin), at the owner's request | Real Agency plan; only the CrawlPact-owned `e2e-fixture.crawlpact.com` was added, then removed |
+
+All four QA accounts were classified as internal test accounts through the new control
+(`user.classify_internal_test`, 05:03:39–42Z, reason recorded) after one owner passkey sign-in.
+None has a `billing_customers` row. Afterwards all four are on `plan_id=free` with
+`is_internal_test=1`. The audit log holds 4 classifications, 2 grants and 2 revokes. The QA
+accounts sign in with passkeys generated by a CDP virtual authenticator. That credential material
+lives only in a local scratch file outside the repository. Nothing was committed and no
+authentication bypass was used.
+
+### Per-tier matrix (production, 2026-12-10)
+
+| Feature / test                                                       | Free                                       | Solo                       | Pro                        | Agency                         |
+| -------------------------------------------------------------------- | ------------------------------------------ | -------------------------- | -------------------------- | ------------------------------ |
+| Scenario Lab: `Allow: /` vs `Disallow: /private/` → blocked, line 3  | PASS (public, signed out)                  | PASS                       | PASS                       | PASS                           |
+| Content Signals: search=yes, ai-train=no, ai-input not declared      | —                                          | PASS                       | PASS                       | PASS                           |
+| Monthly evaluation allowance shown                                   | 15                                         | 75                         | 300                        | 1,200                          |
+| Idempotent replay (same key → replayed, no extra charge)             | —                                          | PASS                       | PASS                       | PASS                           |
+| Path limit (includes the mandatory `/`)                              | 3: PASS (2+/ ok, 3+/ → 400)                | 10: PASS                   | 25: PASS                   | 50: PASS (49+/ ok, 50+/ → 400) |
+| Saved-scenario limit                                                 | 1: 2nd save → 403 `SCENARIO_LIMIT_REACHED` | 15                         | 100                        | 500                            |
+| Save / reopen / list                                                 | PASS                                       | PASS                       | PASS                       | PASS                           |
+| Scenario share: view 200, `noindex`, `no-referrer`, `no-store`       | —                                          | PASS                       | PASS                       | PASS                           |
+| Scenario share revoke → GET 404 and HEAD 404                         | —                                          | PASS                       | PASS                       | PASS                           |
+| Group create                                                         | 403 (expected)                             | 403 (expected)             | 201                        | 201                            |
+| Domain save + live scan of `e2e-fixture.crawlpact.com`               | PASS                                       | PASS                       | PASS                       | PASS                           |
+| Fix Pack → `validated_in_simulation`                                 | PASS                                       | PASS                       | PASS                       | PASS                           |
+| Baseline v1 from the observed scan → Verify live → **Match**         | approve PASS                               | PASS                       | PASS                       | PASS                           |
+| Baseline v2 from a stricter scenario → Verify → **Not yet matching** | —                                          | PASS                       | PASS                       | PASS                           |
+| Prior revisions retained                                             | 0                                          | 3                          | 5                          | 10                             |
+| Stale `expectedActiveBaselineId` → 409 `BASELINE_CONFLICT`           | —                                          | PASS                       | PASS                       | PASS                           |
+| Wrong approval statement → 400 `BASELINE_APPROVAL_INVALID`           | —                                          | —                          | —                          | PASS                           |
+| Grouped review                                                       | 403 (expected)                             | 403 (expected)             | 200, counts reconcile      | 200, counts reconcile          |
+| Client-scoped link (branded)                                         | n/a (no groups)                            | n/a (no groups)            | 403 `FORBIDDEN` (expected) | 201; see below                 |
+| Owner export JSON + CSV (RISK-059)                                   | PASS (empty and populated)                 | PASS (empty and populated) | PASS (empty and populated) | PASS (populated)               |
+
+**Agency client link.** The link was created branded (201). Bad domain id → 404, `days: 91` → 400.
+The anonymous view on `crawlpact.com` returned 200 with `noindex, nofollow, noarchive`,
+`no-referrer`, `private, no-store` and no canonical link. It showed the fixture domain, client
+name and intro text. It did not show the owner's name, the internal group name or any other
+domain. No horizontal overflow at the browser's width. The 360/768/1280 layout of this page was
+proven on Preview on the same code. Revoke → GET 404 and HEAD 404.
+
+**Exports (RISK-059).** On every tier, JSON and CSV returned 200 with:
+
+- `application/json; charset=utf-8` / `text/csv; charset=utf-8`;
+- `private, no-store`, `noindex, nofollow, noarchive`, `nosniff`;
+- `attachment; filename="crawlpact-policy-export-YYYY-MM-DD.(json|csv)"`.
+
+The JSON uses schema `crawlpact.policy-export.v1` with the right `account.planId`:
+
+- Empty accounts give zero arrays and a header-only CSV (20 columns).
+- Populated exports hold every scenario, both baseline versions with their verification outcomes,
+  the Fix Pack, the source labels (`user_supplied` / `live_observed` vs `simulated`) and share
+  counts, with no truncation.
+- A scenario named `=QA "quoted", café ✓ <b>` round-trips in JSON. The CSV is UTF-8 and stores the
+  name with the `=` neutralised.
+- The CSV carries no policy text.
+- No export contains share links, session cookies or API keys. The only "token" matches are public
+  crawler user-agent tokens such as `GPTBot` in the scenario summary.
+
+Signed out: export JSON/CSV, review and scenarios → 401. A cross-origin `POST` → 403.
+
+**Isolation.** A Free account requesting the owner's domain, baseline, Verify, Fix Packs, scenario,
+scenario share, client links or scenarios-by-domain got 404 on each; the group review gave 403.
+Solo requesting Pro's resources got the same results.
+
+**Not reproduced live:** the website-regression, registry-only, ruleset-only and mixed outcomes.
+They need a fixture whose robots.txt changes, or a registry or ruleset release, between approval
+and Verify. The CrawlPact-owned fixture is static, and deploying a fixture change was out of
+scope. These outcomes are covered by `policy-workflows.integration.test.ts` and
+`group-baseline-review.integration.test.ts` against real D1, so they are **NOT VERIFIED in
+production**, not FAIL.
+
+### Cleanup
+
+- Test data removed: QA accounts and the owner's account have no remaining QA domains, groups or
+  scenarios, and the owner's 4 real domains were untouched.
+- Every share and client link created was revoked, and the 404 was confirmed.
+- The Solo and Pro grants were revoked.
+- Fix Pack metadata for the deleted fixture domain stays in the owner's export with
+  `domain: null`. That is by design, until the retention purge.
+- The four QA accounts are kept, classified as internal.
+
+### Production Lighthouse
+
+Workflow `production-lighthouse.yml`, run 48476964716 (2026-12-10 05:06–05:41Z, `cab9a92`),
+against `https://crawlpact.com`. Each page was measured 3 times; the table shows the medians.
+Thresholds: performance 85, accessibility 95, best practices 85, SEO 90, LCP 3000 ms, CLS 0.1.
+
+| Page                                                      | Perf | A11y |  BP | SEO | LCP ms | CLS | Console errors (max) |
+| --------------------------------------------------------- | ---: | ---: | --: | --: | -----: | --: | -------------------: |
+| `/`                                                       |  100 |  100 | 100 | 100 |   1532 |   0 |                    0 |
+| `/pricing/`                                               |   99 |  100 | 100 | 100 |   1703 |   0 |                    0 |
+| `/sample-report/`                                         |  100 |  100 | 100 | 100 |   1519 |   0 |                    0 |
+| `/crawlers/amazonbot/`                                    |  100 |  100 | 100 | 100 |   1502 |   0 |                    0 |
+| `/for/agencies/`                                          |  100 |  100 |  96 | 100 |   1541 |   0 |                    2 |
+| `/platforms/cloudflare/`                                  |  100 |  100 | 100 | 100 |   1536 |   0 |                    0 |
+| `/insights/`                                              |   99 |  100 | 100 | 100 |   1718 |   0 |                    0 |
+| `/insights/robots-txt-noindex-bing-site-scan-case-study/` |  100 |  100 | 100 | 100 |   1496 |   0 |                    0 |
+| `/compare/`                                               |  100 |  100 | 100 | 100 |   1517 |   0 |                    0 |
+| `/compare/cloudflare-ai-crawl-control/`                   |  100 |  100 | 100 | 100 |   1529 |   0 |                    0 |
+| `/tools/`                                                 |  100 |  100 | 100 | 100 |   1465 |   0 |                    0 |
+| `/tools/policy-scenario-lab/`                             |   99 |  100 |  96 | 100 |   1710 |   0 |                    2 |
+| `/monitoring/`                                            |   99 |  100 | 100 | 100 |   1794 |   0 |                    0 |
+| `/changelog/`                                             |  100 |  100 | 100 | 100 |   1467 |   0 |                    0 |
+
+Every median is above its threshold. **This run is not accepted as a clean production result.**
+It overlapped the D1 read-limit incident (RISK-062). The two pages with console errors were
+traced to 500 responses from DB-backed requests once the daily read allowance was exhausted. They
+were not traced to a page defect. Lighthouse is to be re-run after the RISK-062 fix is deployed,
+and that run is the one that counts.
+
+### Incident during verification — D1 daily read limit (RISK-062)
+
+While investigating the Lighthouse console errors, production DB-backed routes returned 500 with
+D1's "exceeded … daily row read limit" error. Production D1 read 7,312,410 rows on 2026-12-10;
+the free-tier allowance is 5,000,000. The previous seven days read between 116,119 and 2,566,033.
+One query accounts for 7,247,123 of those rows: the rate-limit lookup in `isRateLimited`, which
+scanned every `rate_limit` security event through the `event_type` index. The fix is migration
+0049 (composite index) plus a `LIMIT max` on the lookup. The root cause, the fix and the archive
+condition are in `docs/risks/ACTIVE_RISKS.md` RISK-062.
+
+**Capacity note (§12).** The other daily figures are small: 3,532 read queries and 11,166 rows
+written. Reads were the only constraint near a limit, and after the fix each rate-limit check
+reads a bounded number of rows. Upgrading to Workers Paid ($5/month) would raise the read
+allowance and remove the hard daily cut-off. That is a purchase, so it is recorded here as a
+recommendation for the owner. It was not made.
