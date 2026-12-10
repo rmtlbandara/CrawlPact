@@ -69,9 +69,13 @@ export async function isRateLimited(
   if (options.excludeScopes?.length) {
     conditions.push(notInArray(schema.securityEvents.target, [...options.excludeScopes]));
   }
+  // Served by idx_security_events_rate_limit (migration 0049), so the check reads only this
+  // caller's recent rows, and it stops as soon as the threshold is reached. Without both, every
+  // rate-limited request scanned the whole rate-limit history (2026-12-10 D1 read-limit incident).
   const rows = await db
     .select({ id: schema.securityEvents.id })
     .from(schema.securityEvents)
-    .where(and(...conditions));
+    .where(and(...conditions))
+    .limit(Math.max(1, options.max));
   return rows.length >= options.max;
 }

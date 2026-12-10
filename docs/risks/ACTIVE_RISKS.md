@@ -932,28 +932,6 @@ summary through the research correction process, or record that an immutable pub
   Verify live". Re-check sources by 2027-03-31.
 - **Owner**: Product · **Status**: open.
 
-### RISK-059 — No self-service export of saved scenarios and baselines (found 2026-12-08)
-
-- **Category**: Privacy / portability · **Severity**: P4
-- **Impact**: CrawlPact has no account-wide data export today; saved scenarios, Fix Packs and
-  baselines are viewable and individually copyable/downloadable but not exportable in bulk.
-- **Mitigation**: deletion is complete (cascade, tested); each Fix Pack and candidate file can be
-  downloaded as text. A bulk export belongs with a general account-export feature, not this
-  amendment.
-- **Update — 2026-12-08, export built**: `GET /api/account/policy-export?format=json|csv`
-  (signed-in owner, every plan) exports saved scenarios, Fix Packs, baselines with prior versions,
-  and verifications under schema `crawlpact.policy-export.v1`, with stated caps and truncation
-  flags. Linked from Account → "Export your policy workflow data". Tested:
-  `apps/web/src/lib/policy/export.test.ts`,
-  `apps/web/tests/integration/policy-export.integration.test.ts` (owner-only, cross-account
-  isolation, no secrets or tokens, rate limit) and `tests/e2e/policy-closure.spec.ts`.
-- **Update — 2026-12-08, deployed**: live in production (`2a6de3f`, Worker `a05eed4e`). On
-  Preview, the export returned 200 (JSON and CSV) for Free, Solo, Pro and Agency, and 401 when
-  anonymous. In production, the anonymous request returns 401. A signed-in production export has
-  not been run yet.
-- **Owner**: Product · **Status**: deployed; archive after one signed-in production export
-  returns 200.
-
 ### RISK-061 — Replacement Paddle API key is broader than the Worker needs (found 2026-12-08)
 
 - **Category**: Security / least privilege · **Severity**: P3
@@ -997,8 +975,61 @@ summary through the research correction process, or record that an immutable pub
   changed on this key. Severity lowered to **P4**. Remaining owner action: untick the read
   permissions on the same key. At the next replacement, create a rotatable key with only the
   two writes and an expiry of 12 months or less.
-- **Owner**: Owner (Paddle account access) · **Status**: open (write scope remediated
-  2026-12-10; read scope and expiry residual).
+- **Update 2026-12-10T05:22:14Z — least privilege reached**: the owner removed every read
+  permission. Paddle API `GET /api-keys/apikey_01m9actny0srfh3akfjyhhn5fy` (account
+  `slr_01ky57mne8yysmrbbjvq65rf43`, read-only) now shows exactly `customer_portal_session.write`,
+  `subscription.write` and `subscription.read` (Paddle adds the read with the write), status
+  `active`. That is the minimum set in `REQUIRED_PADDLE_PERMISSIONS`
+  (`lib/billing/paddle-key-health.ts`). Functional proof: `POST /api/billing/portal-session` from
+  the owner's signed-in account returned 200 with a Paddle portal URL at 05:23:02Z. Severity
+  lowered to **P5**.
+- **Archive condition**: the next natural daily check (2026-12-11 03:00Z) must record `ok=1`,
+  `missing_permissions: []`. Rows must never be inserted by hand. A one-time follow-up is scheduled
+  for 03:20Z to check the row and archive the risk only if the row is clean. The key's
+  `expires_at` stays null. It cannot be set in place, and the owner did not impose an arbitrary
+  expiry. At the next replacement, create a rotatable two-write key with an expiry of 12 months or
+  less, plus a renewal reminder.
+- **Owner**: Owner (Paddle account access) · **Status**: open — awaiting the 2026-12-11 natural
+  health row (scope fully remediated 2026-12-10).
+
+---
+
+### RISK-062 — Production D1 exhausted its free-tier daily read limit; DB-backed routes returned 500 (incident 2026-12-10)
+
+- **Category**: Availability / capacity · **Severity**: P1 while active
+- **What happened**: on 2026-12-10, the production database `dd295b75…` read 7,312,410 rows
+  (Cloudflare GraphQL `d1AnalyticsAdaptiveGroups`). The Workers Free D1 allowance is 5,000,000
+  rows read per day. It ran out during the 05:00Z hour. From then until the 00:00Z reset, every D1
+  query failed with D1's "exceeded … daily row read limit" error. Routes that read D1 returned
+  500, including `/pricing/`, `/for/*`, `/tools/policy-scenario-lab/`, `/monitoring/`,
+  `/changelog/`, `/research/`, sign-in and all DB-backed APIs including `/api/rum`. Static and
+  prerendered routes stayed up: `/`, `/tools/`, `/audit/`, `/status/`, `/insights/`, `/compare/`,
+  the crawler and platform pages, the sitemap and robots.txt.
+- **Root cause (code defect)**: `isRateLimited` (`apps/web/src/lib/auth/rate-limit.ts`) counts
+  recent `security_events` rows for one caller. The table had only single-column indexes, so
+  SQLite used `idx_security_events_event_type` and walked **every** `rate_limit` row ever
+  recorded, then filtered by IP, scope and time. GraphQL `d1QueriesAdaptiveGroups` attributes
+  7,247,123 of the day's rows read (99%) to that query, across 853 calls, about 8,500 rows per
+  call. Normal days read 0.1–0.5M rows. The burst of signed-in production verification traffic
+  (03:00–05:30Z) multiplied the cost per request. The same growth would have tripped the limit
+  from organic traffic as the table grew.
+- **Fix**: migration `0049_security_events_rate_limit_index.sql` adds
+  `idx_security_events_rate_limit (ip_hash, event_type, target, created_at)`. The lookup now stops
+  at `max` rows (`.limit(max)`), so each check reads at most `max` index entries for that caller.
+  `rate-limit-index.integration.test.ts` asserts the query plan uses the new index (it fails
+  without the migration) and that counting is unchanged.
+- **Why it could not be fixed in place earlier**: the migration needs D1 to answer queries, and
+  D1 refuses every query until the daily reset (00:00Z). Upgrading to Workers Paid ($5/month)
+  lifts the limit immediately, but that is a purchase and the owner's decision. CrawlPact does not
+  buy infrastructure on its own.
+- **Residual**: pages that need D1 only for catalog data (for example `/pricing/` prices) fail
+  hard when D1 is unavailable; they don't degrade. The free-tier allowance is a hard ceiling with
+  no alerting before it is reached. See RISK-008 for the wider capacity question.
+- **Archive condition**: the fix is deployed. The index exists in production. A rate-limited
+  request reads a bounded number of rows (GraphQL rows read per call stays ≤ `max` plus a small
+  constant). Daily rows read returns to its normal range, and every route that failed returns 200.
+- **Owner**: Engineering (fix) · Owner (plan decision) · **Status**: open — fix built and tested;
+  deploy waits for D1 to become readable again.
 
 ---
 
