@@ -1,10 +1,10 @@
 ---
 Document owner: Engineering owner
 Status: current-authoritative
-Last verified: 2026-12-10 (final production verification: PR #270 deployed through the guarded workflow; signed-in per-tier checks on Free, Solo, Pro and Agency in production; exports; share revocation; isolation; 0 Worker errors since the deploy. See "Final production verification" in docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md)
-Repository commit: cab9a921624809fb7a3c852c08512635af864bf7 (main; PR #270, internal-test classification, subscription-backed revenue metrics, production Lighthouse workflow. The production Worker runs this exact commit; later main commits are docs-only)
-Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains). Worker version a94a6a72-6655-4123-bf0b-e134ebc1dfe4 (2026-12-10T04:51:32Z via deploy-production.yml run 48473205452). Rollback target a05eed4e (#266/#267, same secrets)
-Database migration version: 0048_group_review_shares.sql (48/48 applied to production). Active ruleset rules_2026_12_1 (2026.12.1); rules_2026_10_1 retained inactive
+Last verified: 2026-12-11 (RISK-062 fix deployed through the guarded workflow: migration 0049 applied, rate-limit lookup verified index-backed in production, every route that failed returns 200, smoke 43/43, accepted production Lighthouse run with 0 console errors. Before that, the 2026-12-10 final production verification: signed-in per-tier checks on Free, Solo, Pro and Agency, exports, share revocation and isolation. See docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md)
+Repository commit: 028fad52b685c4b5cbd7dd4d74641f5108033017 (main; PR #271, index-backed rate-limit lookup (RISK-062) plus final verification evidence. The production Worker runs this exact commit; later main commits are docs-only)
+Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains). Worker version e3a7f80b-9558-428d-b251-a34b8db46a80 (2026-12-11T02:34Z via deploy-production.yml run 48696887518). Rollback target a94a6a72 (cab9a92, same secrets)
+Database migration version: 0049_security_events_rate_limit_index.sql (49/49 applied to production). Active ruleset rules_2026_12_1 (2026.12.1); rules_2026_10_1 retained inactive
 Crawler registry version: 2026.09.1 (active release, published 2026-09-20 via /admin/registry/releases — 24 crawlers across 9 operators, Applebot included; confirmed live 2026-09-21 by a real audit reporting `registryVersion: 2026.09.1` with 24 crawler rows and independently by a D1 count of `registry_version_entries`). First research publication live: `/research/ai-crawler-registry-landscape-september-2026/`.
 Phase 0 baseline reference: docs/baseline/2026-08-03/ (superseded on billing/migration facts by Phases 5–6; superseded on production-parity/search-foundation facts by docs/baseline/2026-09-07-phase20/)
 Review frequency: Every release, or monthly
@@ -49,12 +49,14 @@ Signed-in per-tier production proof is done for Free, Solo, Pro and Agency, and 
 archived (ARC-044). Live website-regression, registry-only, ruleset-only and mixed outcomes are
 not reproduced in production. Integration tests cover them.
 
-**Open incident — RISK-062 (2026-12-10).** Production D1 used up its free-tier daily read
-allowance: 7.31M rows read against a 5M limit. The cause was an unindexed rate-limit lookup that
-scanned every past `rate_limit` event. From the 05:00Z hour until the 00:00Z reset, DB-backed
-routes returned 500. Static and prerendered routes stayed up. The fix is migration 0049 (a
-composite index) plus a `LIMIT` on the lookup, deployed once D1 accepts queries again. Upgrading
-to Workers Paid would lift the limit sooner; that is the owner's decision.
+**Incident RISK-062 (2026-12-10), fixed 2026-12-11 (`028fad5`, Worker `e3a7f80b`).** Production D1
+used up its free-tier daily read allowance: 7.31M rows read against a 5M limit. The cause was an
+unindexed rate-limit lookup that scanned every past `rate_limit` event. From the 05:00Z hour
+until the 00:00Z reset, DB-backed routes returned 500. Static and prerendered routes stayed up.
+Migration 0049 (a covering composite index) and a `LIMIT` on the lookup cut rows read per check
+from 8,870 to 34. Every affected route returns 200. The risk is in `monitoring` until a full day
+of reads is back in the normal range. Workers Paid would remove the hard daily cut-off; that is
+the owner's decision.
 
 **Policy workflows closure, deployed 2026-12-08 (`2a6de3f`, Worker `a05eed4e`):** SRS §41.6.
 

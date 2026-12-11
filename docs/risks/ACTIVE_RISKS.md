@@ -1028,8 +1028,18 @@ summary through the research correction process, or record that an immutable pub
 - **Archive condition**: the fix is deployed. The index exists in production. A rate-limited
   request reads a bounded number of rows (GraphQL rows read per call stays ≤ `max` plus a small
   constant). Daily rows read returns to its normal range, and every route that failed returns 200.
-- **Owner**: Engineering (fix) · Owner (plan decision) · **Status**: open — fix built and tested;
-  deploy waits for D1 to become readable again.
+- **Fix deployed 2026-12-11 (`028fad5`, Worker `e3a7f80b`)**: migration 0049 was applied at
+  02:33:53Z. The production query plan uses `idx_security_events_rate_limit` as a covering index.
+  Rows read per rate-limit call fell from 8,870 (26 calls before the deploy) to 34 (328 calls
+  after), within each scope's `max` of 3 to 60. Every route that had failed returns 200, smoke
+  passed 43/43, Workers observability shows 0 errors, and the post-fix production Lighthouse run
+  had 0 console errors on all 14 pages. Evidence: "RISK-062 fix deployed" in
+  `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md`.
+- **Remaining archive condition**: one full UTC day after the fix (2026-12-12) with daily rows
+  read back in the normal range (well under 1M). 2026-12-11 does not count, because it includes
+  2.5 hours on the old code and the deploy's own verification queries.
+- **Owner**: Engineering (fix) · Owner (plan decision) · **Status**: monitoring — fix deployed
+  and verified; awaiting the 2026-12-12 full-day read total.
 
 ---
 

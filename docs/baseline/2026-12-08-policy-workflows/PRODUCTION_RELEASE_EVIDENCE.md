@@ -504,3 +504,61 @@ written. Reads were the only constraint near a limit, and after the fix each rat
 reads a bounded number of rows. Upgrading to Workers Paid ($5/month) would raise the read
 allowance and remove the hard daily cut-off. That is a purchase, so it is recorded here as a
 recommendation for the owner. It was not made.
+
+### RISK-062 fix deployed — 2026-12-11 (`028fad5`, Worker `e3a7f80b`)
+
+**Release.** PR #271 merged as `028fad5`; CI succeeded on that commit, including browser-smoke.
+The `deploy-production.yml` run 48696887518 re-ran the full quality gate, applied migration
+`0049_security_events_rate_limit_index.sql` (`d1_migrations.applied_at` 2026-12-11 02:33:53),
+and deployed Worker version `e3a7f80b-9558-428d-b251-a34b8db46a80`. Production smoke passed
+43/43 on the first attempt. The rollback target is `a94a6a72` (`cab9a92`, same secrets).
+`deploy-preview.yml` on `028fad5` had failed at 06:46Z on 2026-12-10, because it hit the same
+account-wide D1 read limit (code 7500). It passed when re-run after the reset.
+
+**Index and query plan (production D1, read-only).** `idx_security_events_rate_limit` exists as
+`(ip_hash, event_type, target, created_at)`. `EXPLAIN QUERY PLAN` uses it as a **covering
+index** for both lookups: `ip_hash=? AND event_type=? AND target=? AND created_at>?` for the
+scoped lookup, and `ip_hash=? AND event_type=?` for the unscoped one. A sample lookup read 1 row.
+
+**Rows read per call (Cloudflare GraphQL `d1QueriesAdaptiveGroups`).**
+
+| Rate-limit lookup                    | Calls | Rows read | Rows per call |
+| ------------------------------------ | ----: | --------: | ------------: |
+| 2026-12-11 00:00–02:33Z (old code)   |    26 |   230,620 |         8,870 |
+| 2026-12-11 02:35–03:10Z (fixed code) |   328 |    11,224 |            34 |
+
+Each check now reads at most its configured `max`, which ranges from 3 to 60. `/api/rum` is 60
+and runs on every page view. The post-fix hour 03:00Z read 30,297 rows across all queries.
+
+**Routes.** `/pricing/`, `/for/agencies/`, `/for/publishers/`, `/tools/policy-scenario-lab/`,
+`/monitoring/`, `/changelog/`, `/research/` and `app.crawlpact.com/sign-in`, plus `/`, `/status/`,
+`/insights/` and `/compare/`, all returned 200. `POST /api/scenario-lab/evaluate` with an empty
+body returned a 400 validation error, not a 500. Workers observability from 02:34Z to 02:50Z
+logged 18 events, all `info`, with 0 errors.
+
+### Production Lighthouse — accepted run (post-fix)
+
+Workflow `production-lighthouse.yml`, run 48699356924 (2026-12-11 02:35–03:12Z, `028fad5`),
+against `https://crawlpact.com`. Each page was measured 3 times; the table shows the medians.
+The thresholds are unchanged: performance 85, accessibility 95, best practices 85, SEO 90,
+LCP 3000 ms, CLS 0.1. No page redirected. This run replaces the not-accepted run above.
+
+| Page                                                      | Perf | A11y |  BP | SEO | LCP ms | CLS | Console errors (max) |
+| --------------------------------------------------------- | ---: | ---: | --: | --: | -----: | --: | -------------------: |
+| `/`                                                       |   99 |  100 | 100 | 100 |   1645 |   0 |                    0 |
+| `/pricing/`                                               |   99 |  100 | 100 | 100 |   1733 |   0 |                    0 |
+| `/sample-report/`                                         |   99 |  100 | 100 | 100 |   1590 |   0 |                    0 |
+| `/crawlers/amazonbot/`                                    |   99 |  100 | 100 | 100 |   1563 |   0 |                    0 |
+| `/for/agencies/`                                          |   99 |  100 | 100 | 100 |   1615 |   0 |                    0 |
+| `/platforms/cloudflare/`                                  |   99 |  100 | 100 | 100 |   1562 |   0 |                    0 |
+| `/insights/`                                              |   99 |  100 | 100 | 100 |   1759 |   0 |                    0 |
+| `/insights/robots-txt-noindex-bing-site-scan-case-study/` |   99 |  100 | 100 | 100 |   1657 |   0 |                    0 |
+| `/compare/`                                               |   99 |  100 | 100 | 100 |   1594 |   0 |                    0 |
+| `/compare/cloudflare-ai-crawl-control/`                   |   99 |  100 | 100 | 100 |   1605 |   0 |                    0 |
+| `/tools/`                                                 |   99 |  100 | 100 | 100 |   1557 |   0 |                    0 |
+| `/tools/policy-scenario-lab/`                             |   99 |  100 | 100 | 100 |   1727 |   0 |                    0 |
+| `/monitoring/`                                            |   99 |  100 | 100 | 100 |   1736 |   0 |                    0 |
+| `/changelog/`                                             |  100 |  100 | 100 | 100 |   1528 |   0 |                    0 |
+
+Every page passes every threshold with 0 console errors. The two best-practices 96 scores from
+the incident-affected run are gone, which confirms they came from the outage.
