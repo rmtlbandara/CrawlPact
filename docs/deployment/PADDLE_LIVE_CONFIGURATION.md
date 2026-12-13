@@ -158,8 +158,25 @@ permissions than the table requires (RISK-061).
 **Narrowed 2026-12-10T02:51:52Z (owner):** the key has 28 permissions. Its only writes are
 `customer_portal_session.write` and `subscription.write`, and it keeps 26 read permissions
 (dashboard: "All read, 2 write"). The 03:00Z daily check ran after the edit and recorded
-`ok=1`, `missing_permissions: []`. RISK-061's residual is the unneeded reads and the missing
-expiry.
+`ok=1`, `missing_permissions: []`.
+
+**Least privilege 2026-12-10T05:22:14Z (owner):** the owner removed every read permission. The
+key now has exactly `customer_portal_session.write` and `subscription.write`, plus the
+`subscription.read` that Paddle adds with the write. That is `REQUIRED_PADDLE_PERMISSIONS` in
+`apps/web/src/lib/billing/paddle-key-health.ts`. The permissions were edited in place, so the
+secret and the Worker did not change. The natural daily checks on 2026-12-11, 12-12 and 12-13
+recorded `ok=1`, HTTP 200, `missing_permissions: []`, and RISK-061 was archived as ARC-045 on
+2026-12-13.
+
+**Residual: no expiry.** The key's `expires_at` is null and it is not rotatable. Paddle does not
+let you change either on an existing key, so no expiry was imposed. At the next replacement:
+
+1. Create a rotatable key with only `customer_portal_session.write` and `subscription.write`, and
+   an expiry of 12 months or less.
+2. Install it with `wrangler secret put PADDLE_API_KEY` and confirm Manage billing returns 200 and
+   the next daily check records `ok=1`. Revoke the old key only after that.
+3. Record the new key id and expiry date here, and set a renewal reminder at least 14 days before
+   the expiry. The daily check also alerts from 14 days before expiry.
 
 Paddle API keys expire, and the default is 90 days. When you replace the key, record its expiry
 date here and set a reminder before it. Failures are logged as "Paddle customer portal session
