@@ -1,8 +1,8 @@
 ---
 Document owner: Engineering owner
 Status: current-authoritative
-Last verified: 2026-12-13 (read-only: RISK-061 and RISK-062 archived as ARC-045 and ARC-046. The natural Paddle key checks on 2026-12-11, 12-12 and 12-13 recorded ok=1 with no missing permissions; production D1 read 21,239 rows on 2026-12-12, the first full day on the RISK-062 fix. Before that, 2026-12-11: RISK-062 fix deployed through the guarded workflow, migration 0049 applied, smoke 43/43, accepted production Lighthouse run with 0 console errors; and the 2026-12-10 final production verification on Free, Solo, Pro and Agency. See docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md)
-Repository commit: 028fad52b685c4b5cbd7dd4d74641f5108033017 (main; PR #271, index-backed rate-limit lookup (RISK-062) plus final verification evidence. The production Worker runs this exact commit; later main commits are docs-only)
+Last verified: 2026-12-14 (final production acceptance: website-regression outcome of Policy Baseline & Verify reproduced in production with an internal QA account and the CrawlPact-owned fixture; registry-only, ruleset-only and mixed outcomes integration-verified against real D1 through the real release functions (RISK-063); Paddle key, D1 reads, errors and scheduled jobs re-checked read-only; October release 60-day growth review. See docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md, "Final production acceptance — 2026-12-14")
+Repository commit: 028fad52b685c4b5cbd7dd4d74641f5108033017 is the production Worker's code (PR #271). Later main commits are docs, tests and the separate e2e-fixture Worker only (#272–#274 and this closure), none of which changes crawlpact-web
 Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains). Worker version e3a7f80b-9558-428d-b251-a34b8db46a80 (2026-12-11T02:34Z via deploy-production.yml run 48696887518). Rollback target a94a6a72 (cab9a92, same secrets)
 Database migration version: 0049_security_events_rate_limit_index.sql (49/49 applied to production). Active ruleset rules_2026_12_1 (2026.12.1); rules_2026_10_1 retained inactive
 Crawler registry version: 2026.09.1 (active release, published 2026-09-20 via /admin/registry/releases — 24 crawlers across 9 operators, Applebot included; confirmed live 2026-09-21 by a real audit reporting `registryVersion: 2026.09.1` with 24 crawler rows and independently by a D1 count of `registry_version_entries`). First research publication live: `/research/ai-crawler-registry-landscape-september-2026/`.
@@ -46,8 +46,11 @@ deployed commit (`16fb160`).
 - **Production Lighthouse:** a manually dispatched workflow.
 
 Signed-in per-tier production proof is done for Free, Solo, Pro and Agency, and RISK-059 is
-archived (ARC-044). Live website-regression, registry-only, ruleset-only and mixed outcomes are
-not reproduced in production. Integration tests cover them.
+archived (ARC-044). On 2026-12-14 the website-regression outcome was reproduced in production
+(match at 02:34Z, `website_regression` at 02:49Z after the e2e fixture served a regressed
+robots.txt, fixture restored). The recovery Verify runs on 2027-01-01, when the QA account's Free
+rescan quota resets. Registry-only, ruleset-only and mixed outcomes, and the scheduled regression
+notification, are integration-verified only: they need a genuine global release (RISK-063).
 
 **Incident RISK-062 (2026-12-10), fixed 2026-12-11 (`028fad5`, Worker `e3a7f80b`), archived
 2026-12-13 (ARC-046).** Production D1 used up its free-tier daily read allowance: 7.5M rows read

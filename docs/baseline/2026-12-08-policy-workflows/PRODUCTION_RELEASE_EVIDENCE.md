@@ -601,3 +601,135 @@ rate-limit lookup (`select "id" from "security_events" where … limit ?`) acros
 is 1.6 rows per call. On 2026-12-10 the lookup averaged about 8,500 rows per call. The largest
 reader on 2026-12-12 was the admin `scheduled_job_runs` list, with 9,805 rows across 35 calls. A
 full day now reads about 0.4% of the free-tier allowance.
+
+## Final production acceptance — 2026-12-14
+
+This supplement records the final acceptance pass. Production code is unchanged: `crawlpact-web`
+still serves Worker `e3a7f80b-9558-428d-b251-a34b8db46a80` (`028fad5`, deployed
+2026-12-11T02:34:02Z). The only deploys this pass were to the separate scan-target Worker
+`crawlpact-e2e-fixture`. Status labels: **PRODUCTION VERIFIED**, **INTEGRATION VERIFIED** (real
+D1, the same library code, a simulated robots.txt fetch), **NOT VERIFIED**. Preview was not used
+for these outcomes; see "Why not Preview" below.
+
+### Release facts
+
+| Item                     | Value                                                                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Production code / Worker | `028fad5` / `e3a7f80b` (100%); rollback target `a94a6a72`                                                                          |
+| Main before this PR      | `9e43311` (#274: fixture variants and `deploy-e2e-fixture.yml`; no `crawlpact-web` runtime change)                                 |
+| Migrations               | 49/49, latest `0049_security_events_rate_limit_index.sql` (production and Preview)                                                 |
+| Registry / ruleset       | `2026.09.1` (`8d192f1d…`, 24 crawlers) / `rules_2026_12_1`; `rules_2026_10_1` retained inactive                                    |
+| CI                       | #273 merge `4d3b086`: CI 49196855898 success. #274 merge `9e43311`: CI 49200862293, Preview 49200865063                            |
+| Fixture deploys          | Run 49200890799 → `baseline-regression` (fixture Worker `a757f0ff`, 02:48:36Z); run 49201009622 → `standard` (`44e23b95`, ~02:50Z) |
+
+### Outcome-class evidence matrix
+
+All production rows used the classified internal QA account `CrawlPact Internal QA — Free`
+(`88c1a6ef…`, `is_internal_test=1`, no grant, no billing). Domain `e2e-fixture.crawlpact.com`
+(`75d23ec0…`), the CrawlPact-owned scan target. Baseline v1 (`b5d65ea1…`) was approved at
+02:34Z from a saved scenario (`44d5fa3f…`) holding the fixture's `standard` robots.txt, path `/`,
+25 crawler/path checks, under registry `2026.09.1` and ruleset `rules_2026_12_1`.
+
+| Outcome class                                         | Initial policy → approved baseline                         | Versions at approval → at Verify                        | Subsequent policy                   | Expected → actual                                                                                                                   | Notification                                     | Evidence                                                                                                                                                      | Status                                                                                 |
+| ----------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Match (precondition)                                  | `standard` → v1 from `standard`                            | 2026.09.1 / 12_1 → same                                 | `standard` (SHA-256 `db6ba1e0…`)    | match → **match**, 0 of 25 mismatches (02:34:17Z)                                                                                   | None (manual; correct)                           | Scan `f057a813…`, verification `2b34d862…`                                                                                                                    | **PRODUCTION VERIFIED**                                                                |
+| **Website regression**                                | same                                                       | 2026.09.1 / 12_1 → same                                 | `baseline-regression` (`5cd89f22…`) | website_regression → **website_regression**, causes `[website]`; 1 of 25: GPTBot `/` expected blocked, observed allowed (02:49:01Z) | None (manual Verify never notifies; by design)   | Scan `0a1e0f8a…`, verification `f45a79b6…`; timeline `website_policy_change` 02:49:00Z, origin `website_policy`, purpose `training`; baseline v1 still active | **PRODUCTION VERIFIED**                                                                |
+| Website regression — scheduled notification and dedup | —                                                          | —                                                       | —                                   | one `high_severity_policy_change` per baseline + outcome + file                                                                     | Created once; same file again → none             | `policy-workflows.integration.test.ts` ("classifies a matching, regressed and failed observation")                                                            | **INTEGRATION VERIFIED**; production NOT VERIFIED (see below)                          |
+| Recovery after restore                                | v1                                                         | —                                                       | `standard` restored ~02:50Z         | match                                                                                                                               | —                                                | Scheduled 2027-01-01T00:30Z (Free quota: 2 manual rescans per domain per month, both used)                                                                    | **NOT VERIFIED yet**; fixture restoration itself verified (variant header and SHA-256) |
+| **Registry-only change**                              | intent → v1 under release R1                               | R1 → R2 (adds one crawler) via `publishRegistryVersion` | unchanged                           | registry_only_change → **registry_only_change**, causes `[registry]`, 0 mismatches, `added: [NewBot]`; rollback to R1 → match       | None, even when scheduled                        | `baseline-version-attribution.integration.test.ts`                                                                                                            | **INTEGRATION VERIFIED**; production NOT VERIFIED                                      |
+| **Ruleset-only change**                               | `User-agent: *` / `Disallow:` → v1 under `rules_2026_10_1` | 10_1 → 12_1 via `publishRulesetVersion`                 | unchanged                           | ruleset_only_change → **ruleset_only_change**, causes `[ruleset]`, 0 mismatches, `cellsChangedBySemantics > 0`                      | None, even when scheduled                        | same file                                                                                                                                                     | **INTEGRATION VERIFIED**; production NOT VERIFIED                                      |
+| **Mixed change**                                      | intent → v1 under R1                                       | R1 → R2                                                 | TestBot block removed               | mixed_change → **mixed_change**, causes `[website, registry]`, mismatch TestBot `/private/x`, `added: [NewBot]`                     | Created once (scheduled); same file again → none | same file                                                                                                                                                     | **INTEGRATION VERIFIED**; production NOT VERIFIED                                      |
+
+Prior verification rows are never rewritten: the registry-only test asserts the history
+`match → registry_only_change → match` stays intact, and production shows `match` (02:34Z) then
+`website_regression` (02:49Z) on the same active baseline.
+
+### Why registry-only, ruleset-only and mixed are not production-verified
+
+Approval and Verify live both read the **globally active** registry release and ruleset
+(`approveBaseline` and `runManualRescan` call `getActiveRegistry`). There is no per-baseline or
+per-scan version selection. A production registry-only or ruleset-only outcome therefore needs the
+active release to change between an approval and a Verify, for every customer at once. Doing that
+only for QA would mean publishing a fabricated registry release or flipping the live ruleset, both
+of which this pass rules out. The production registry has one prior release (`2026.07.3`, 21
+crawlers); rolling back to it would change every customer's scans.
+
+**Why not Preview:** Preview's D1 has **no admin account** and only registry `2026.07.3`. Creating
+an admin there would need a direct database write to `users.is_admin`, the kind of passkey-control
+bypass this pass rules out. The new integration test is the closest honest substitute: it uses
+real D1, the migrations, and the governance functions the admin release routes call.
+
+**Scheduled notification in production:** a regression notifies only from a scheduled sweep, and
+a sweep scans a domain 7 days after its last scan (`computeNextScanAt`). The internal QA accounts
+are Free (no monitoring). Observing it needs a paid internal QA account, through a Super Admin
+temporary grant with passkey step-up, and a fixture regression held across that domain's next
+weekly sweep.
+
+### Acceptance procedure for the next genuine release
+
+Run this when a real registry release or ruleset is next published. Do not create one for QA.
+
+1. Before publishing: as a classified internal QA account on a plan with Verify live quota,
+   approve a baseline on `e2e-fixture.crawlpact.com` from a scenario holding the `standard`
+   policy. For a ruleset release, include paths whose matching the new semantics change. Verify
+   live → `match`. Record the baseline's `registry_version_id` and `ruleset_version_id`.
+2. Publish the release through **Super Admin → Registry** (passkey step-up), as normal.
+3. Verify live with the fixture unchanged. Expected: `registry_only_change` (or
+   `ruleset_only_change`), causes of exactly one kind, 0 website mismatches, and the summary says
+   the website did not change. No notification.
+4. Mixed: dispatch `deploy-e2e-fixture.yml` with `baseline-regression`, Verify live → expected
+   `mixed_change` with `website` plus the release's cause; restore `standard` and confirm the
+   variant header.
+5. Scheduled path: with a paid QA grant, keep `baseline-regression` deployed across the domain's
+   next weekly sweep (03:00Z, at least 7 days after its last scan). Expect exactly one
+   `high_severity_policy_change`; a second sweep with the same file adds none. Restore `standard`
+   and revoke the grant.
+6. Record each step in this file and archive RISK-063.
+
+### Lightweight regression checks of completed work (read-only)
+
+- **Paddle (RISK-060 ARC-043, RISK-061 ARC-045):** Paddle API `GET /api-keys/apikey_01m9actny0srfh3akfjyhhn5fy`
+  (account `slr_01ky57mne8yysmrbbjvq65rf43`, 2026-12-14): active, exactly
+  `customer_portal_session.write`, `subscription.write`, `subscription.read`, `expires_at` null.
+  Natural `paddle_api_key_checks` ids 2–5 (2026-12-10…12-13, 03:00Z): all `ok=1`, HTTP 200,
+  `missing_permissions` `[]`; every `paddle_api_key_check` job run `completed`. The key was not
+  rotated; the replacement policy in `docs/deployment/PADDLE_LIVE_CONFIGURATION.md` stands.
+- **D1 (RISK-062 ARC-046):** rows read per day (GraphQL `d1AnalyticsAdaptiveGroups`): 12-10
+  7,498,383 (incident); 12-11 731,384; 12-12 21,239; 12-13 21,483; 12-14 to 02:40Z 222. The
+  12-03…12-07 range was 264,936–460,623. The production `EXPLAIN QUERY PLAN` for the rate-limit
+  lookup is `SEARCH security_events USING COVERING INDEX idx_security_events_rate_limit`. The
+  lookup read 31 rows in 19 calls (12-12) and 104 in 23 (12-13), ≤ 5 per call. Largest reader on
+  12-13: `select count(*) from findings` (27 calls, 10,800 rows, about 400 per call, an admin
+  count that grows with the table; small today). Workers default usage model `standard`. No
+  quota exhaustion since the fix.
+- **Errors (Workers observability, 2026-12-11T02:34Z → 12-14T02:40Z):** 5,060 events: 5,058
+  info, 1 warn (missing optional `/verticals/ai-crawlers` entry), 1 error. The error is the
+  billing processor's designed fail-safe ("Billing state is ambiguous/incomplete … entitlement
+  left unchanged") at 2026-12-11 ~02:57Z, while the owner's own account briefly had two active
+  Agency subscriptions. One was cancelled at 03:30Z, and the account is back to one active
+  subscription with an unchanged entitlement. No invocation errors (GraphQL
+  `workersInvocationsAdaptive`: all `success` or `clientDisconnected`).
+- **Scheduled jobs:** every 03:00Z job (`monitoring_sweep`, `notification_reconciliation`,
+  `data_retention_purge`, `growth_collection`, `paddle_api_key_check`, `scheduled_plan_changes`)
+  `completed` on 12-10, 12-11, 12-12 and 12-13.
+- **Lighthouse:** run 48699356924 (`028fad5`, 2026-12-11) remains the accepted production run;
+  no runtime change since, so it was not repeated.
+- **Four-tier production proof:** unchanged from 2026-12-10 (above).
+
+### Cleanup state
+
+- Fixture restored to `standard`: header `X-Fixture-Robots-Variant: standard`, SHA-256 prefix
+  `db6ba1e0ee2148f4`, identical to the long-standing content.
+- QA domain `75d23ec0…`, its baseline and scenario stay until the 2027-01-01 recovery Verify,
+  then are deleted by that run. No notifications were created.
+- Live share links: 0 scenario shares, 0 client links (production D1, 2026-12-14).
+- **Not cleaned up (owner action, passkey step-up):** temporary Solo grant `4e29a8b3…` on
+  `CrawlPact Internal QA` (`0c87b0d7…`, created 2026-12-10 03:40Z outside the documented
+  `— Free/Solo/Pro/Agency` set) is unrevoked, with expiry 2026-12-31. The account is not classified
+  internal, so analytics count it as external. It has no billing customer, so the classification
+  control accepts it. RISK-064.
+
+### Growth review
+
+The October 15 release's 60-day review is
+`docs/baseline/2026-10-15-seo-geo-aeo-program/REVIEW_60_DAY_2026-12-14.md`.
