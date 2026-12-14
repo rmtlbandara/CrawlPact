@@ -486,6 +486,12 @@ means `apps/e2e-fixture/src/worker.ts`'s `ROBOTS_TXT` constant is currently dead
 for real requests through the proxied domain. Left in place (harmless, and correct if AI Crawl
 Control is ever disabled for this zone) rather than removed, with this note as the explanation.
 
+**Superseded 2026-12-14:** the interception above no longer happens. The served `/robots.txt`,
+`/llms.txt` and `/` are byte-identical (SHA-256) to the Worker's own constants, so the fixture's
+robots.txt is live. The fixture now serves version-controlled robots.txt variants selected at
+deploy time by the guarded `deploy-e2e-fixture.yml` workflow (see
+`docs/deployment/CLOUDFLARE_CONFIGURATION.md`).
+
 Verified: 3 consecutive clean `pnpm verify:push` runs (35/35 e2e, 80/80 a11y) with the two tests
 now targeting the live fixture domain instead of `example.com`.
 

@@ -1,0 +1,80 @@
+name: Deploy e2e fixture
+
+# Deploys ONLY the standalone scan-target Worker `crawlpact-e2e-fixture`
+# (apps/e2e-fixture, e2e-fixture.crawlpact.com). It never touches the
+# production app Worker (`crawlpact-web`), its D1 database or its secrets.
+#
+# Used to switch the fixture's robots.txt between version-controlled variants
+# for a time-boxed production acceptance test of Policy Baseline & Verify
+# (website-regression outcome), and to restore it. Rollback: dispatch again
+# with variant "standard". Manual dispatch only, from main, with a typed
+# confirmation, the same pattern as deploy-production.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "robots.txt variant to serve"
+        required: true
+        type: choice
+        options:
+          - standard
+          - baseline-regression
+      confirm:
+        description: 'Type exactly "DEPLOY FIXTURE" to proceed'
+        required: true
+
+concurrency:
+  group: deploy-e2e-fixture
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy the e2e fixture Worker and verify the served variant
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      VARIANT: ${{ github.event.inputs.variant }}
+    steps:
+      - name: Require the exact typed confirmation and the main branch
+        if: github.event.inputs.confirm != 'DEPLOY FIXTURE' || github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::confirm must be exactly \"DEPLOY FIXTURE\" and the run must be from main — refusing to deploy."
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22.12.0"
+          cache: pnpm
+
+      - name: Install the fixture's dependencies only
+        run: pnpm install --frozen-lockfile --filter @crawlpact/e2e-fixture
+
+      - name: Deploy crawlpact-e2e-fixture
+        working-directory: apps/e2e-fixture
+        run: pnpm exec wrangler deploy --var "ROBOTS_VARIANT:${VARIANT}"
+
+      - name: Verify the served robots.txt variant
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            served=$(curl -sS -D - -o /dev/null https://e2e-fixture.crawlpact.com/robots.txt \
+              | tr -d '\r' | awk -F': ' 'tolower($1)=="x-fixture-robots-variant"{print $2}')
+            if [ "$served" = "$VARIANT" ]; then
+              echo "Serving variant '$served'."
+              curl -sS https://e2e-fixture.crawlpact.com/robots.txt
+              exit 0
+            fi
+            echo "Attempt $attempt: serving '${served:-unknown}', expected '$VARIANT'."
+            sleep 10
+          done
+          echo "::error::The fixture does not serve variant '$VARIANT'."
+          exit 1

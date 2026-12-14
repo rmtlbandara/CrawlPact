@@ -10,6 +10,10 @@
   // safe-fetch chokepoint does real DNS + real HTTP, on purpose). Never
   // referenced by, or given any special treatment in, the production app —
   // it's just an ordinary scan target that happens to be one CrawlPact
-  // itself owns, so its content is version-controlled and stable.
+  // itself owns, so its content is version-controlled and stable. Deployed only by the
+  // guarded .github/workflows/deploy-e2e-fixture.yml workflow.
   "routes": [{ "pattern": "e2e-fixture.crawlpact.com", "custom_domain": true }],
+  // Selects the robots.txt variant (src/worker.ts ROBOTS_VARIANTS). Only the
+  // guarded deploy-e2e-fixture.yml workflow overrides it, with --var.
+  "vars": { "ROBOTS_VARIANT": "standard" },
 }
