@@ -8,7 +8,7 @@ below rather than duplicated. Do not maintain a third active-risk list anywhere 
 
 Statuses: `open` · `mitigating` · `accepted` · `blocked` · `monitoring`.
 
-Last reviewed: 2026-10-05 (RISK-038 root cause found in CI failure traces — dev-server "hung request" cancellations; CI now restarts the dev server before the a11y suite). Prior review: 2026-10-04 (audience-page release: RISK-038 recurrence recorded — PR 5 attempts, `main` 6, control run on the pre-change commit also failing). Prior review: 2026-10-02 (next-four Insights release: added RISK-046, Content Signals check reads only the HTTP-header form; RISK-043 update for five new time-sensitive Insights). Prior review: 2026-10-01 (product-wide UI/UX overhaul live, `8e370d2`: closed RISK-041 shared reading styles and RISK-042 missing OG images — both moved to `RISK_ARCHIVE.md` as ARC-041/ARC-042; RISK-045 narrowed to the immutable research publication summary; RISK-038 recurrence recorded). Prior review: 2026-09-30 (Insights owner actions complete: RISK-039 Bing Site Scan now 87 / 0 / 87, still only the accepted decorative-alt reading; added RISK-045 over-long meta descriptions on 16 non-Insights pages. Earlier: Insights Phase 1 deployed, `dae55a9`: RISK-038 recurrence recorded; RISK-041/042/044 remain open and RISK-043 monitoring, all reviewed post-deploy — see each entry. Earlier the same day, Insights Phase 1: added RISK-041 inert `prose` styling on Markdown pages, RISK-042 missing `/og/platforms.png` and `/og/for.png`, RISK-043 Insights time-sensitive vendor claims, RISK-044 incomplete Google-Extended crawler reference). Earlier the same day (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
+Last reviewed: 2026-12-14 (targeted closure: RISK-064 archived as ARC-047; RISK-063 gained the scheduled mixed-change acceptance procedure; RISK-065 customer impact re-checked). Prior review: 2026-10-05 (RISK-038 root cause found in CI failure traces — dev-server "hung request" cancellations; CI now restarts the dev server before the a11y suite). Prior review: 2026-10-04 (audience-page release: RISK-038 recurrence recorded — PR 5 attempts, `main` 6, control run on the pre-change commit also failing). Prior review: 2026-10-02 (next-four Insights release: added RISK-046, Content Signals check reads only the HTTP-header form; RISK-043 update for five new time-sensitive Insights). Prior review: 2026-10-01 (product-wide UI/UX overhaul live, `8e370d2`: closed RISK-041 shared reading styles and RISK-042 missing OG images — both moved to `RISK_ARCHIVE.md` as ARC-041/ARC-042; RISK-045 narrowed to the immutable research publication summary; RISK-038 recurrence recorded). Prior review: 2026-09-30 (Insights owner actions complete: RISK-039 Bing Site Scan now 87 / 0 / 87, still only the accepted decorative-alt reading; added RISK-045 over-long meta descriptions on 16 non-Insights pages. Earlier: Insights Phase 1 deployed, `dae55a9`: RISK-038 recurrence recorded; RISK-041/042/044 remain open and RISK-043 monitoring, all reviewed post-deploy — see each entry. Earlier the same day, Insights Phase 1: added RISK-041 inert `prose` styling on Markdown pages, RISK-042 missing `/og/platforms.png` and `/og/for.png`, RISK-043 Insights time-sensitive vendor claims, RISK-044 incomplete Google-Extended crawler reference). Earlier the same day (owner actions complete: RISK-039 Clarity half confirmed; Bing re-scan 81 pages / 0 errors / 81 warnings, all the accepted decorative-alt mismatch). Prior review: 2026-09-29 (Bing Site Scan / Clarity remediation: added RISK-039 accepted Bing decorative-alt scanner mismatch plus owner-only Clarity settings, RISK-040 consent-v2 re-prompt measurement dip). Prior review: 2026-09-20 (Phase 2 closure: added RISK-037, RUM visitor-cohort limit). Prior review: 2026-09-10 (App-Subdomain Migration Phases 1–3 closure reconciliation). Updated
 RISK-036: severity reduced P2→P3, impact/mitigation corrected to reflect that origin-pinned
 WebAuthn, self-referential CSRF, and the Cloudflare host boundary are now implemented and
 live-attached (Phase 2/3), not merely designed — closure still gated on Phase 4's remaining live
@@ -962,29 +962,16 @@ summary through the research correction process, or record that an immutable pub
     registry-release approval (passkey step-up) → publish → Verify on a fixture baseline approved
     under 2026.09.1 → expect `registry_only_change`.
   - **Mixed via the scheduled path** (notification for a mixed change) remains integration-verified
-    only; the manual Verify above proves the attribution, not the notification.
+    only; the manual Verify above proves the attribution, not the notification. The current
+    schedule cannot produce it: replaying the two production baselines (exact stored
+    expectations) under 2026.12.2 changes 0 cells for both `standard` and `baseline-regression`
+    (`e2e-fixture-variants.test.ts`, "scheduled acceptance baselines…"), so the sweeps stay
+    `website_regression` and recovery stays `match`. **Acceptance procedure** for the next genuine
+    registry or ruleset release: keep a weekly-monitored fixture domain whose baseline predates the
+    release, schedule a `baseline-regression` window over its first post-release sweep (reviewed
+    PR to `robots-schedule.json`), and expect one scheduled `mixed_change` with exactly one
+    `baseline_verification` notification. Never publish a release only to run this.
 - **Owner**: Engineering · **Status**: monitoring — scheduled-notification result due 2027-01-06; registry-only after the held registry release.
-
-### RISK-064 — A QA account outside the documented set is unclassified and holds an active grant (found 2026-12-14)
-
-- **Category**: Data accuracy / access hygiene · **Severity**: P4
-- **Impact**: `CrawlPact Internal QA` (`0c87b0d7…`, created 2026-12-10T03:40Z through normal
-  sign-up) has `is_internal_test=0` and a temporary Solo grant (`4e29a8b3…`, reason "for testing",
-  expiry 2026-12-31) that was never revoked. Analytics count it as the only external account
-  created since the October release. Revenue figures are unaffected: they require a real Paddle
-  subscription, and this account has no billing customer.
-- **Origin (2026-12-14 reconciliation)**: this account opened a live Paddle checkout on 2026-12-10.
-  Paddle matched the typed email to the owner's existing Paddle customer, so the subscription
-  landed on the owner's account and this account got nothing. The temporary grant followed. The
-  attribution defect is fixed in #276, which also blocks internal test accounts from live
-  checkout.
-- **Owner action (Super Admin, passkey step-up, about 2 minutes)**: Users → classify the account as
-  internal test (reason required), then Entitlements → revoke `4e29a8b3…`. The grant also lapses
-  by itself on 2026-12-31. On 2026-12-14 the eligibility checks passed (active, non-admin, no
-  billing customer, no domains, name prefix matches). Automated execution was refused by the
-  agent's permission policy, and production D1 showed no classification, revocation or audit row
-  at 04:05Z. Archive only after `is_internal_test=1`, `revoked_at` set and both audit rows exist.
-- **Owner**: Owner · **Status**: open.
 
 ### RISK-065 — Ruleset 2026.12.2 changes scores and crawler results for new scans (found 2026-12-14)
 
@@ -1005,8 +992,11 @@ summary through the research correction process, or record that an immutable pub
   change attribution (`lib/change-attribution.ts`) compares resource content hashes and registry
   identity, so the same robots.txt under a new ruleset is `no_change`. The scan-history diff row
   (`scan_diffs`) is still written when crawler results differ and is labelled `website_drift`,
-  because `computeScanDrift` knows only registry drift. Cosmetic, history view only; fix if a
-  customer reports it.
+  because `computeScanDrift` knows only registry drift. **Customer-facing impact: none today.**
+  Re-checked 2026-12-14: nothing in `apps/` or `packages/` reads `scan_diffs` back (it is written by
+  `lib/monitoring.ts` only; no page, API, export or notification uses it). The customer-visible
+  timeline and notifications come from change attribution, which is correct here. Policy
+  evaluation is unaffected. Fix the label if `scan_diffs` is ever surfaced.
 - **Used for RISK-063**: this genuine ruleset publication verified the ruleset-only and mixed
   baseline outcomes in production on 2026-12-14 (PRODUCTION_RELEASE_EVIDENCE.md, "Final
   execution — 2026-12-14").

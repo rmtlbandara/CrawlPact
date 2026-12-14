@@ -20,8 +20,8 @@ production system, database or admin UI was touched.
 **A real registry release is warranted, but only a small one.**
 
 - None of the 24 registered crawlers has a changed token, purpose or lifecycle in its operator's
-  current documentation. That covers the 23 entries I could read. Bingbot is the 24th, and its
-  source still could not be read (see below).
+  current documentation. That first covered the 23 entries readable by plain retrieval. Bingbot's
+  JavaScript-rendered page was later read in a real browser and also matches (see the addendum).
 - Two crawlers that operators document themselves are missing, and both meet FR-REG-005:
   - **DuckAssistBot** (DuckDuckGo, a new operator), AI-assisted answers.
   - **Google-Agent** (Google), an agent fetcher. Google added it to its own docs on 2026-03-20.
@@ -119,8 +119,8 @@ rows. Every row was fetched on 2026-12-14.
 
 **Summary:**
 
-- 23/24 confirmed unchanged in token, purpose, lifecycle and robots claims.
-- 1/24 (Bingbot) not verifiable.
+- 24/24 confirmed unchanged in token, purpose, lifecycle and robots claims (Bingbot by the
+  rendered-page check in the addendum).
 - The 4 governed robots-compliance caveats (ChatGPT-User, Meta-ExternalFetcher, Amzn-User,
   Perplexity-User) are all still accurate word for word in substance.
 
@@ -306,7 +306,7 @@ in-the-moment approval.
 11. Update the docs:
     - `docs/status/CURRENT_STATE.md` (registry version and counts)
     - `CRAWLER_REGISTRY_GOVERNANCE.md` ("Current registry content")
-    - `SOURCE_VERIFICATION_POLICY.md` (new URLs; Bingbot exception still applies)
+    - `SOURCE_VERIFICATION_POLICY.md` (new URLs; the Bingbot exception can be retired, see the addendum)
     - this report (move it into `docs/registry/`)
 
 ### 6.4 Rollback plan
@@ -388,3 +388,33 @@ Discrepancies found. I changed none of them, because this pass is read-only.
 - **Google robots.txt spec page:** corrected on 2026-12-02 (429 handling, uncached 5xx, DNS
   errors). Google says crawler behaviour did not change, but the RFC 9309 error-handling semantics
   in `packages/policy` may be worth a check.
+
+---
+
+## Addendum: Bingbot verified from the rendered page (2026-12-14, about 10:10Z)
+
+Plain retrieval returns only a JavaScript shell for Bing's crawler page. This time it was opened
+in a real browser (Chrome) at the URL proposed in V5:
+`https://www.bing.com/webmasters/help/which-crawlers-does-bing-use-8c184ec0`. The rendered
+article, "Which Crawlers Does Bing Use?", says:
+
+- **Token:** Bingbot's user-agent strings contain `bingbot/2.0`. The registry token `bingbot`
+  matches.
+- **Purpose:** Bingbot is described as Bing's standard crawler, which "handles most of our
+  crawling needs". That matches `search`.
+- **Lifecycle:** it is listed as one of the crawlers Bing operates today. That matches `active`.
+- **robots.txt:** "Robots.txt files can be configured to tell Bing crawlers how to interact with
+  your website." That matches the registry's compliance claim, with no caveat needed.
+- **Other Bing crawlers on the page:** AdIdxBot (ads quality), BingPreview and MicrosoftPreview
+  (snapshots), and BingVideoPreview. None is an AI training, retrieval or agent crawler under
+  FR-REG-005, so none is proposed.
+
+**Effect on the release candidate:**
+
+- V6 now covers **all 24** entries: `lastVerifiedAt` → the publication-time re-fetch date for
+  every entry, Bingbot included.
+- The Bingbot exception in `SOURCE_VERIFICATION_POLICY.md` can be retired when the release is
+  published. A Bingbot crawler-reference page is no longer blocked by an unreadable source; it is
+  now an ordinary content gap, like Applebot's.
+- The "re-fetch first" rule in V6 still applies. A rendered-browser read is needed for Bing at
+  publication time too.
