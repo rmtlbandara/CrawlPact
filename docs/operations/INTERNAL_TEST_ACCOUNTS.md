@@ -87,5 +87,14 @@ billing activity.
 - **Only the documented accounts:** a QA account created outside the four names above must be
   classified straight away. `CrawlPact Internal QA` (`0c87b0d7…`, 2026-12-10) was not; see
   RISK-064.
-- **Fixture policy changes:** change `e2e-fixture.crawlpact.com`'s robots.txt only with the
-  `deploy-e2e-fixture.yml` workflow, and always restore the `standard` variant.
+- **Fixture policy changes:** change `e2e-fixture.crawlpact.com`'s robots.txt only through the
+  reviewed schedule (`apps/e2e-fixture/robots-schedule.json`, applied hourly by "Reconcile e2e
+  fixture") or, for a test of a few minutes, the manual `deploy-e2e-fixture.yml` workflow. The next
+  hourly reconcile returns a manual switch to the schedule, so keep manual tests short and confirm
+  the `standard` variant afterwards (see `docs/operations/RUNBOOK.md`, "Scheduled e2e fixture
+  variants").
+- **Free-plan quota for Verify:** Verify uses the manual-rescan allowance, counted per domain per
+  UTC month (Free: 2). A two-step check (approve + match, then the outcome under test) fits one
+  fresh Free domain; a three-step check does not. On 2026-12-14 the ruleset-only and mixed checks
+  therefore ran on two accounts (Agency QA and Pro QA, both on the Free plan, one fixture domain
+  each), and both domains and scenarios were deleted afterwards (history kept).

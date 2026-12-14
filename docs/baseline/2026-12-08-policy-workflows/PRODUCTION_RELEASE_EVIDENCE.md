@@ -973,3 +973,210 @@ observed, and records de-duplication as not observed.
 
 Never fabricate scheduled-job rows, notifications or timestamps. A manual Verify is never proof of a
 scheduled notification. The 2027-01-06 task writes the result into this file.
+
+## Final execution — 2026-12-14
+
+This supplement records the last pass of 2026-12-14. Status labels are as above. Commercial
+figures, Paddle identifiers and the owner's billing details stay out of this public repository.
+
+### Status
+
+| Item                                                        | Status                                                                | Evidence                                                                     |
+| ----------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Ruleset 2026.12.2 (RFC 9309 status, sitemap, Applebot, `$`) | DEPLOYED — PRODUCTION VERIFIED                                        | #280 `14898b5`; Worker `0c570dea`; migration 0050; smoke 43/43; below        |
+| Ruleset-only baseline outcome                               | PRODUCTION VERIFIED                                                   | Agency QA, verification `146e4384…`                                          |
+| Mixed baseline outcome                                      | PRODUCTION VERIFIED (attribution); notification path integration-only | Pro QA, verification `b2efe9fd…`                                             |
+| Registry-only baseline outcome                              | NOT VERIFIED — waits for the held registry release                    | Release candidate in `docs/registry/REGISTRY_REVERIFICATION_2026-12-14.md`   |
+| Scheduled notification + de-duplication                     | SCHEDULED — fixture now switched by GitHub Actions                    | #279; sweeps 12-22 and 12-29; result 2027-01-06                              |
+| January Free-account recovery                               | SCHEDULED                                                             | 2027-01-01T00:30Z, backup 01-02 (unchanged)                                  |
+| Registry source re-verification                             | COMPLETE — release warranted, publication held                        | 23 of 24 confirmed unchanged; Bingbot source unreadable                      |
+| Paddle test discount closed to new checkouts                | COMPLETE                                                              | Dashboard change 05:06Z; existing subscription unchanged                     |
+| Billing reconciliation                                      | COMPLETE (D1); Paddle side last read 05:06Z                           | Below                                                                        |
+| Held-subscription runbook                                   | COMPLETE                                                              | `docs/operations/RUNBOOK.md`, "Held subscription: checkout account mismatch" |
+| RISK-064 classify + revoke                                  | OPEN — owner passkey step-up                                          | Below                                                                        |
+| Growth review reminders (02-06, 02-12, 04-07)               | SCHEDULED                                                             | Three unbound T3 tasks                                                       |
+| Production health, security scripts                         | PASS                                                                  | Below                                                                        |
+
+**Verdict: DEPLOYED — VERIFICATION INCOMPLETE.** Everything that can be verified today is verified.
+What remains depends on future events (the scheduled sweeps and recovery), on a registry release
+that is deliberately held until those finish, and on one owner passkey action (RISK-064).
+
+### Ruleset 2026.12.2 release
+
+- **Why:** the 2026-12-14 RFC 9309 review of 2026.12.1 found four genuine defects. A 4xx
+  robots.txt body (for example an HTML 404 page, or a 403 body containing `Disallow: /`) was parsed
+  and scored as the site's policy, and a 429 counted as success (SRS FR-ROB-009, RFC 9309 §2.3.1.3).
+  A missing `/sitemap.xml` cost 20 resource points, contradicting `/scoring`. Applebot's documented
+  Googlebot fallback was not modelled. A trailing `$` did not count toward specificity.
+  Release note: `docs/registry/RULESET_2026_12_2_RELEASE.md`. Score impact: RISK-065.
+- **Replay:** behaviour is keyed to each scan's ruleset id. Before merge, a differential probe ran 14
+  inputs × 2 presets through `main` and the branch: all 84 outputs under 2026.07.2, 2026.10.1 and
+  2026.12.1 were byte-identical.
+- **Gates:** PR CI run 49241409401 (quality and browser smoke) passed; `main` CI run 49243745683
+  passed; Preview run 49246289411 passed, and Preview D1 then showed exactly one active ruleset,
+  `rules_2026_12_2`.
+- **Production:** `deploy-production.yml` run 49252309572 for `14898b5` (the one additional guarded
+  deploy authorised for this pass). Migration `0050_ruleset_2026_12_2.sql` applied (50/50). Worker
+  `0c570dea-b643-4f42-8dbc-8bf3b0861064` at 09:26:44Z. Bindings verified; smoke 43/43 on the first
+  attempt. Production D1: only `rules_2026_12_2` active. `/methodology/` shows 2026.12.2.
+- **Rollback:** roll the ruleset back to `rules_2026_12_1` with `rollbackRulesetVersion` **before**
+  any Worker rollback (target `f9d2a083`), because older code does not know `rules_2026_12_2`.
+- **Notifications:** a ruleset-only difference raises no policy-change notification, because change
+  attribution compares content hashes and registry identity (RISK-065).
+
+### Ruleset-only and mixed outcomes (RISK-063)
+
+**Setup:**
+
+- **Accounts:** the classified internal QA accounts `— Agency` and `— Pro`, both on the Free plan.
+  Each saved a fresh fixture domain, with monitoring off.
+- **Why two accounts:** Verify uses the manual-rescan quota (Free: 2 per domain per month).
+- **Intent:** the e2e fixture's `ruleset-fallback` variant (#278): `standard` plus
+  `User-agent: Googlebot` / `Disallow: /`, and no Applebot group. Apple documents that Applebot
+  follows Googlebot rules when robots.txt does not mention Applebot. Under 2026.12.1 Applebot reads
+  `*` (allowed); under 2026.12.2 it reads the Googlebot group (blocked). The website does not
+  change between the two readings.
+- **Tools:** the private Playwright QA harness, signing in through the real passkey sign-in with
+  each account's stored virtual passkey. Chrome was not used for this step: the extension stopped
+  responding at 07:47Z, before anything was applied.
+
+| Time (UTC) | Step                                                       | Result                                                                                                                                                                |
+| ---------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 07:43      | Fixture → `ruleset-fallback` (run 49237639245)             | Header `ruleset-fallback`; SHA-256 `7f04b0cdae566d40…`, equal to the intent text                                                                                      |
+| 07:48:07   | Agency QA: domain `a59ab775…`, baseline v1 `36e0b392…`     | Registry `8d192f1d…`, ruleset `rules_2026_12_1`. Verify `0a640080…` (scan `2f93d7dc…`, 2026.12.1): **match**, 25/25 checks                                            |
+| 07:48:35   | Pro QA: domain `360708a6…`, baseline v1 `dbadd55a…`        | Same registry and ruleset. Verify `3437733f…` (scan `59afc490…`): **match**                                                                                           |
+| 07:49      | Fixture → `standard` (run 49238454590)                     | `standard`, `db6ba1e0ee2148f4…`                                                                                                                                       |
+| 09:26      | Ruleset 2026.12.2 live (above)                             | —                                                                                                                                                                     |
+| 09:27      | Fixture → `ruleset-fallback` (run 49254432497)             | `ruleset-fallback`, `7f04b0cdae566d40…`                                                                                                                               |
+| 09:28:47   | Agency QA Verify `146e4384…` (scan `9cef74a5…`, 2026.12.2) | **`ruleset_only_change`**. Causes `[ruleset]`; 0 website mismatches; `cellsChangedBySemantics` 1 (Applebot); registry unchanged; 0 notifications                      |
+| 09:28      | Fixture → `ruleset-fallback-regression` (run 49254613973)  | `ruleset-fallback-regression`, `ffb99fdcd91b71e0…` (the GPTBot group removed)                                                                                         |
+| 09:29:45   | Pro QA Verify `b2efe9fd…` (scan `a79cf95b…`, 2026.12.2)    | **`mixed_change`**. Causes `[website, ruleset]`; 1 website mismatch (GPTBot, expected blocked, observed allowed); 1 ruleset cell; registry unchanged; 0 notifications |
+| 09:30:36   | Fixture → `standard` (run 49254785735)                     | `standard`, `db6ba1e0ee2148f4…`                                                                                                                                       |
+| 09:31      | Cleanup (app API, both accounts)                           | Domains soft-deleted, baselines retired, scenarios deleted (200). All 4 verification rows kept                                                                        |
+
+Production D1 confirms every row above:
+
+- the two 12.1 scans are labelled `rules_2026_12_1`, and the two later scans `rules_2026_12_2`;
+- neither QA account has any notification.
+
+**What this proves:**
+
+- **Unchanged website, approved ruleset change:** a genuine, approved ruleset transition with an
+  unchanged observed policy and an unchanged registry is attributed to the ruleset alone. It is
+  not reported as a website regression, and history is preserved.
+- **Website change plus ruleset change:** a controlled website change on top of it is attributed
+  to both causes, and only the website-caused cell is listed as a mismatch.
+
+**What it does not prove:** a manual Verify never sends a notification (by design), so the
+notification for a _scheduled_ mixed change stays integration-verified only.
+
+### Durable fixture scheduling (#279)
+
+- **Problem:** the scheduled-notification test needs the fixture switched on 2026-12-21 and
+  restored on 2026-12-30. Those switches had been T3 tasks on this Mac.
+- **Fix:** a reviewed schedule (`apps/e2e-fixture/robots-schedule.json`) and an hourly GitHub
+  Actions workflow, "Reconcile e2e fixture". The workflow compares the served variant header and
+  SHA-256 with the schedule, and deploys only the fixture Worker when they differ.
+- **Safety:**
+  - runs from `main` only;
+  - no dispatch inputs;
+  - an allowlist check before deploy;
+  - an invalid schedule fails safe to `standard`;
+  - shares the fixture deploy concurrency group.
+- **Proven:** manual run 49241185767 decided `standard` against a fixture serving `standard`, and
+  skipped the deploy.
+- **The four T3 fixture tasks were rewritten to collect evidence only**, with a manual fallback
+  that agrees with the schedule:
+  - "confirm regression live" on 2026-12-21 at 07:00Z and 18:00Z;
+  - "sweep 2 / de-duplication" on 2026-12-29 at 04:00Z;
+  - "de-duplication result + confirm restore" on 2026-12-30 at 08:00Z.
+- **Schedule for steps 3 and 7 above:** the `baseline-regression` window runs from 2026-12-21T06:00Z
+  to 2026-12-30T06:00Z. That covers sweeps 1 and 2 and the 12-30 retry. `standard` is restored
+  automatically at the 12-30 06:17Z run, before the 2027-01-01 recovery check.
+
+### Registry source re-verification and release decision
+
+Full report: `docs/registry/REGISTRY_REVERIFICATION_2026-12-14.md` (primary sources only, fetched
+2026-12-14).
+
+- **Existing entries:**
+  - 23 of the 24 crawlers have the same token, purpose, lifecycle and robots claims as their
+    operators' current documentation.
+  - Bingbot's page is rendered by JavaScript and could not be read, so its last-verified date must
+    not be refreshed.
+  - Four operators moved their source URLs; those are evidence-only updates.
+- **Warranted additions:**
+  - DuckAssistBot (DuckDuckGo; AI-assisted answers; DuckDuckGo states it is not used for training).
+  - Google-Agent, which first needs a robots.txt compliance caveat in code.
+- **Decision:** publication is **held** until the scheduled notification and recovery tests finish
+  (after 2027-01-06). A new registry version now would change their expected outcomes: sweep 1
+  would read mixed instead of a website regression, and the January recovery would read
+  registry-only instead of match. The addition is accurate but not urgent.
+- **Publishing:** it needs the owner's registry-release approval with a passkey step-up, following
+  `REGISTRY_RELEASE_PUBLICATION_RUNBOOK.md`. A Verify on a fixture baseline approved under
+  2026.09.1 then gives the registry-only acceptance check.
+
+### Billing and Paddle
+
+- **Test discount:** at 05:06Z the owner's 98% test discount was switched off for checkout in the
+  Paddle dashboard. The production API key lacks `discount.write` by design and was not widened.
+  The API then showed the code removed, and the discount still active and recurring.
+- **The one subscription that uses it:** its renewal terms, update time and next billing date are
+  unchanged. Renewals are not checkout redemptions. The two other high-percentage discounts have
+  already reached their usage limits.
+- **Reconciliation (production D1, read-only, about 07:30Z):**
+  - one active subscription, whose period end matches Paddle;
+  - no webhook since 2026-12-11;
+  - the 20 `failed` webhook rows all date from the 2026-07-28/29 launch window;
+  - alert `billing.ambiguous_subscription_state` resolved 2026-12-12;
+  - no `checkout_account_mismatch` hold has fired since #276.
+- **Paddle MCP:** the OAuth token expired later in the day (`invalid_access_token`), so Paddle was
+  not re-read after 05:06Z. It needs an interactive re-authorization.
+- **Catalog (D1):**
+  - production prices: Solo, Pro and Agency, monthly and annual, at the approved public amounts;
+  - legacy annual prices inactive for new checkout;
+  - `plans.annual_price_usd_cents` is the documented retired column, used only for sort order.
+
+### RISK-064
+
+- **Unchanged since 04:05Z:** not classified, grant not revoked.
+- **First attempt:** the classify action in the owner's admin session was refused server-side:
+  "re-verify your passkey" (`RECENT_AUTH_WINDOW_MS` = 5 minutes).
+- **The passkey requirement was preserved, not bypassed.** No database edit was used.
+- **Remaining owner step:** see the final report.
+
+### Production health and security (read-only)
+
+- **Paddle key check:** `ok=1` on 12-12, 12-13 and 12-14 at 03:00Z. Key active, no expiry, no
+  missing permissions.
+- **Scheduled jobs:** all six completed on 12-13 and 12-14.
+- **Operational alerts:** all resolved.
+- **Scripts (local, `main` + docs):**
+  - `repo-privacy:validate` PASSED;
+  - `secrets:scan` clean;
+  - `release:check` PASSED, with 1 warning (a 67-character Insight title);
+  - `docs:validate` PASSED.
+- **QA credential store:** the directory is 0700 and its files 0600. It holds only the four
+  classified QA accounts.
+
+### Search and growth data (read-only)
+
+- **Google Search Console, 28 days (11-15 → 12-12):**
+  - 6 clicks, 3.29K impressions, CTR 0.2%, average position 64.6;
+  - impressions are led by crawler-name queries (googlebot, gptbot, google-extended,
+    oai-searchbot);
+  - indexing: 88 indexed and 100 not indexed. Of those, 75 are "page with redirect", the expected
+    host and trailing-slash redirects;
+  - sitemap: 103 URLs read successfully, and every sitemap URL returns 200.
+- **Bing Webmaster Tools** (the owner's session was still signed in):
+  - 0 clicks and 82 impressions in 3 months; 22 AI citations; 57 URLs indexed;
+  - sitemap read on 12-11, 103 URLs;
+  - new Site Scan: 103 pages, 0 errors, 103 warnings. Every warning is the decorative BrandMark
+    `alt=""` reading, already accepted as RISK-039.
+- **GA4, same window:**
+  - 11 sessions, all Direct, none organic, while Search Console shows 6 clicks;
+  - collection has data on only 22 days since 2026-09-17;
+  - consent-gated analytics undercounts, so GA is not used as the traffic measure.
+- **Growth review reminders:** unbound T3 tasks for 2027-02-06 (December release, 60-day),
+  2027-02-12 (October release, 120-day) and 2027-04-07 (December release, 120-day). Each writes its
+  review here through a PR.
