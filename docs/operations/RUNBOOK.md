@@ -184,3 +184,51 @@ POST /api/admin/subscriptions/:subscriptionId/resync   { "reason": "..." }
 (`lib/admin/subscriptions.ts`'s `resyncSubscription` — makes a real Paddle API call via
 `getSubscription`, not a local-only guess; on failure it honestly records `syncError` rather than
 claiming success.)
+
+## Held subscription: checkout account mismatch
+
+Since #276 (2026-12-14). Paddle reuses an existing Paddle customer when the email typed into
+checkout already belongs to one. When a **new** subscription arrives whose checkout account
+(`custom_data.userId`) differs from the account that owns that Paddle customer, the webhook
+processor holds it (`lib/billing/webhook-processor.ts`, outcome `held_checkout_account_mismatch`):
+no subscription row is written and **neither** account's entitlement changes. The payment itself
+has still been taken by Paddle, so a held subscription always needs a human decision.
+
+**Detect.** A critical `billing.checkout_account_mismatch` alert on `/admin/operations` (it counts
+held events from the last 14 days). The matching `webhook_events` row has
+`status = 'permanently_failed'` and an `error` starting `checkout_account_mismatch:`; the
+`payload_redacted` column carries the Paddle subscription id and the checkout account id.
+
+**Confirm (read-only).**
+
+1. From the held event: the Paddle subscription id, the checkout account (`custom_data.userId`),
+   and `related_billing_customer_id` (the account that owns the Paddle customer).
+2. In the Paddle dashboard (Customers → Subscriptions), confirm the subscription's status, plan,
+   discount and next billing date, and the transaction that paid for it.
+3. In `/admin/users`, open both accounts. Note whether either is an internal test account and
+   whether the account owning the Paddle customer already has an active subscription.
+
+**Decide with the payer.** Support contacts the email on the **checkout account**. Do not reveal
+anything about the other account unless the payer has shown they control it (the usual case is
+one person with two CrawlPact accounts using the same email). Ask which account should hold the
+plan and whether they want to keep this subscription.
+
+**Resolve (owner-authorised actions only).**
+
+- **Payer does not want it, or it duplicates an existing subscription:** the owner cancels the
+  held subscription in the Paddle dashboard and, if a refund is due, refunds the transaction there.
+  Refunds and cancellations are owner decisions; never make them automatically.
+- **Payer wants the plan on the checkout account:** there is no in-app re-link tool. The owner
+  cancels the held subscription (and refunds if appropriate). The payer then checks out again from
+  the intended account, using an email that is not already a Paddle customer of another CrawlPact
+  account. As a stop-gap for the period already paid, an admin may grant a temporary entitlement
+  on `/admin/entitlements` (passkey step-up, with a reason that names this runbook).
+
+**Never:** insert or edit `subscriptions`, `billing_customers` or `webhook_events` rows by hand;
+replay the held event (the result is deterministic, so it is held again); edit the subscription's
+`custom_data` to make the event pass; or apply a plan to the account that owns the Paddle
+customer when that account did not pay.
+
+**Close.** Record the decision in the support thread and in `/admin/users` internal notes for
+both accounts. The alert clears by itself once no held event is younger than 14 days. If the hold
+fired for an account that is not internal, add a dated entry to `docs/status/ACTIVE_RISKS.md`.
