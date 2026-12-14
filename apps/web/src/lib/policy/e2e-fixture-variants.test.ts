@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { RULESET_2026_12_1, buildBaselineExpectations, compareBaseline } from "@crawlpact/policy";
-import type { BaselineForComparison, BaselineObservation } from "@crawlpact/policy";
+import type {
+  BaselineForComparison,
+  BaselineObservation,
+  RegistryCrawlerInput,
+} from "@crawlpact/policy";
 import { TEST_CRAWLERS } from "../../../../../packages/policy/src/test-fixtures";
 import fixture, { ROBOTS_VARIANTS, resolveRobotsVariant } from "../../../../e2e-fixture/src/worker";
 
@@ -11,31 +17,57 @@ import fixture, { ROBOTS_VARIANTS, resolveRobotsVariant } from "../../../../e2e-
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
+// The production registry governs Googlebot and Applebot; the shared test
+// crawler set does not, and the ruleset-fallback variants are about them.
+const CRAWLERS: RegistryCrawlerInput[] = [
+  ...TEST_CRAWLERS,
+  {
+    id: "c_googlebot",
+    name: "Googlebot",
+    operatorName: "Google",
+    userAgentToken: "Googlebot",
+    purpose: "search",
+    lifecycleStatus: "active",
+  },
+  {
+    id: "c_applebot",
+    name: "Applebot",
+    operatorName: "Apple",
+    userAgentToken: "Applebot",
+    purpose: "mixed",
+    lifecycleStatus: "active",
+  },
+];
+
 function observed(text: string): BaselineObservation {
   return {
     kind: "observed",
     robotsText: text,
     statusCode: 200,
     robotsHash: sha256(text),
-    registryCrawlers: TEST_CRAWLERS,
+    registryCrawlers: CRAWLERS,
     registryVersion: "2026.09.1",
     rulesetVersion: RULESET_2026_12_1,
   };
 }
 
-const baseline: BaselineForComparison = {
-  expectations: buildBaselineExpectations({
-    referenceText: ROBOTS_VARIANTS.standard,
-    crawlers: TEST_CRAWLERS,
-    paths: ["/"],
-    maxPaths: 3,
+function baselineFor(referenceText: string): BaselineForComparison {
+  return {
+    expectations: buildBaselineExpectations({
+      referenceText,
+      crawlers: CRAWLERS,
+      paths: ["/"],
+      maxPaths: 3,
+      rulesetVersion: RULESET_2026_12_1,
+    }),
+    registryVersion: "2026.09.1",
     rulesetVersion: RULESET_2026_12_1,
-  }),
-  registryVersion: "2026.09.1",
-  rulesetVersion: RULESET_2026_12_1,
-  referenceRobotsHash: sha256(ROBOTS_VARIANTS.standard),
-  preset: "allow_search_block_training",
-};
+    referenceRobotsHash: sha256(referenceText),
+    preset: "allow_search_block_training",
+  };
+}
+
+const baseline = baselineFor(ROBOTS_VARIANTS.standard);
 
 describe("e2e fixture robots.txt variants", () => {
   it("keeps the standard variant byte-identical to the long-standing fixture content", () => {
@@ -46,6 +78,20 @@ describe("e2e fixture robots.txt variants", () => {
     expect(resolveRobotsVariant(undefined)).toBe("standard");
     expect(resolveRobotsVariant("constructor")).toBe("standard");
     expect(resolveRobotsVariant("baseline-regression")).toBe("baseline-regression");
+    expect(resolveRobotsVariant("ruleset-fallback")).toBe("ruleset-fallback");
+    expect(resolveRobotsVariant("ruleset-fallback-regression")).toBe("ruleset-fallback-regression");
+  });
+
+  it("keeps the deploy workflow's variant choices identical to the served variants", () => {
+    const workflow = readFileSync(
+      fileURLToPath(
+        new URL("../../../../../.github/workflows/deploy-e2e-fixture.yml", import.meta.url),
+      ),
+      "utf8",
+    );
+    const options = /options:\n((?:\s+- .+\n)+)/.exec(workflow)?.[1] ?? "";
+    const choices = [...options.matchAll(/- (.+)/g)].map((m) => m[1]?.trim());
+    expect(choices).toEqual(Object.keys(ROBOTS_VARIANTS));
   });
 
   it("serves the deploy-time variant with a variant header", async () => {
@@ -71,5 +117,35 @@ describe("e2e fixture robots.txt variants", () => {
       expected: "blocked",
       observed: "allowed",
     });
+  });
+
+  // Under 2026.12.1 Applebot has no group of its own in either ruleset-fallback
+  // variant and falls back to `User-agent: *` (allowed). These tests pin the
+  // 12.1 reading the production baseline is approved under; the ruleset that
+  // models Apple's documented Googlebot fallback is tested with that ruleset.
+  it("reads the ruleset-fallback variant under 2026.12.1 without the Apple fallback", () => {
+    const fallback = baselineFor(ROBOTS_VARIANTS["ruleset-fallback"]);
+    // One path ("/"), so expected[i] is token i's cell: "A" allowed, "B" blocked.
+    const { tokens, expected } = fallback.expectations;
+    const cell = (token: string) => expected[tokens.findIndex((t) => t.token === token)];
+    expect(cell("Googlebot")).toBe("B");
+    expect(cell("Applebot")).toBe("A");
+    expect(cell("GPTBot")).toBe("B");
+
+    expect(
+      compareBaseline(fallback, observed(ROBOTS_VARIANTS["ruleset-fallback"]), []).outcome,
+    ).toBe("match");
+  });
+
+  it("classifies ruleset-fallback-regression as a website regression under one ruleset", () => {
+    const fallback = baselineFor(ROBOTS_VARIANTS["ruleset-fallback"]);
+    const regressed = compareBaseline(
+      fallback,
+      observed(ROBOTS_VARIANTS["ruleset-fallback-regression"]),
+      [{ outcome: "match", observedRobotsHash: sha256(ROBOTS_VARIANTS["ruleset-fallback"]) }],
+    );
+    expect(regressed.outcome).toBe("website_regression");
+    expect(regressed.details.causes).toEqual(["website"]);
+    expect(regressed.details.mismatches.map((m) => m.token)).toEqual(["GPTBot"]);
   });
 });

@@ -8,8 +8,9 @@
  * `deploy-e2e-fixture.yml` workflow). There is no runtime switch: changing
  * the variant is a new deploy, so nothing on the public internet can change
  * this file. `standard` is the long-standing content; the other variants exist
- * only for a time-boxed production acceptance test of Policy Baseline &
- * Verify (website-regression outcome) and are always restored to `standard`.
+ * only for time-boxed production acceptance tests of Policy Baseline & Verify
+ * (website-regression, ruleset-only and mixed outcomes) and are always
+ * restored to `standard`.
  */
 
 const ROBOTS_TXT = `User-agent: *
@@ -40,9 +41,35 @@ User-agent: Google-Extended
 Allow: /
 `;
 
+/**
+ * `standard` plus a Googlebot group and no Applebot group. Apple documents
+ * that Applebot follows Googlebot instructions when robots.txt does not
+ * mention Applebot (https://support.apple.com/en-us/119829). A ruleset that
+ * models that fallback evaluates Applebot as blocked here; one that does not
+ * falls back to `User-agent: *` (allowed). Nothing in the website changes
+ * between those two readings, so a baseline approved under the older ruleset
+ * sees a ruleset-only change once the newer ruleset is active.
+ */
+const ROBOTS_TXT_RULESET_FALLBACK = `${ROBOTS_TXT}
+User-agent: Googlebot
+Disallow: /
+`;
+
+/**
+ * `ruleset-fallback` with the GPTBot group removed: a website change (GPTBot
+ * becomes allowed) on top of the ruleset-only Applebot difference, i.e. a
+ * mixed change for a baseline approved against `ruleset-fallback`.
+ */
+const ROBOTS_TXT_RULESET_FALLBACK_REGRESSION = `${ROBOTS_TXT_BASELINE_REGRESSION}
+User-agent: Googlebot
+Disallow: /
+`;
+
 export const ROBOTS_VARIANTS = {
   standard: ROBOTS_TXT,
   "baseline-regression": ROBOTS_TXT_BASELINE_REGRESSION,
+  "ruleset-fallback": ROBOTS_TXT_RULESET_FALLBACK,
+  "ruleset-fallback-regression": ROBOTS_TXT_RULESET_FALLBACK_REGRESSION,
 } as const;
 
 export type RobotsVariant = keyof typeof ROBOTS_VARIANTS;

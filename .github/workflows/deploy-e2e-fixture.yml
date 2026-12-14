@@ -19,6 +19,8 @@ on:
         options:
           - standard
           - baseline-regression
+          - ruleset-fallback
+          - ruleset-fallback-regression
       confirm:
         description: 'Type exactly "DEPLOY FIXTURE" to proceed'
         required: true
