@@ -562,3 +562,42 @@ LCP 3000 ms, CLS 0.1. No page redirected. This run replaces the not-accepted run
 
 Every page passes every threshold with 0 console errors. The two best-practices 96 scores from
 the incident-affected run are gone, which confirms they came from the outage.
+
+### RISK-061 and RISK-062 closed — 2026-12-13
+
+These checks were read-only. Nothing was deployed, and no production row or Paddle object was
+changed. Production still serves Worker `e3a7f80b-9558-428d-b251-a34b8db46a80` (`028fad5`), the
+latest deployment (2026-12-11T02:34:02Z).
+
+**RISK-061 (Paddle key least privilege), archived as ARC-045.** The natural daily checks after the
+owner's 2026-12-10T05:22:14Z edit, from production D1:
+
+| `paddle_api_key_checks` | `checked_at`             | `ok` | HTTP | `key_status` | `missing_permissions` | `scheduled_job_runs` |
+| ----------------------- | ------------------------ | ---: | ---: | ------------ | --------------------- | -------------------- |
+| id 3                    | 2026-12-11T03:00:20.965Z |    1 |  200 | active       | `[]`                  | #616 `completed`     |
+| id 4                    | 2026-12-12T03:00:21.003Z |    1 |  200 | active       | `[]`                  | #623 `completed`     |
+| id 5                    | 2026-12-13T03:00:20.997Z |    1 |  200 | active       | `[]`                  | #630 `completed`     |
+
+All three rows are for account `slr_01ky57mne8yysmrbbjvq65rf43` and key
+`apikey_01m9actny0srfh3akfjyhhn5fy`, with `expires_at` and `exposed_at` null. Paddle API
+`GET /api-keys/apikey_01m9actny0srfh3akfjyhhn5fy` (2026-12-13, account
+`slr_01ky57mne8yysmrbbjvq65rf43`) shows status `active`, `updated_at` 2026-12-10T05:22:14Z and
+exactly `customer_portal_session.write`, `subscription.write` and `subscription.read`. The residual
+is the key's lack of expiry; see `docs/deployment/PADDLE_LIVE_CONFIGURATION.md`.
+
+**RISK-062 (D1 daily read limit), archived as ARC-046.** Cloudflare GraphQL
+`d1AnalyticsAdaptiveGroups` for the production database:
+
+| UTC date   | Rows read | Read queries | Note                                      |
+| ---------- | --------: | -----------: | ----------------------------------------- |
+| 2026-12-10 | 7,498,383 |        3,602 | Incident day; limit 5,000,000             |
+| 2026-12-11 |   731,384 |        1,935 | 2.5 h on the old code, plus deploy checks |
+| 2026-12-12 |    21,239 |          334 | First full day on the fix                 |
+| 2026-12-13 |    19,224 |          308 | Partial day, to about 03:30Z              |
+
+The 2026-12-10 total re-queried on 2026-12-13 is 7,498,383. The 7,312,410 recorded above was read
+before the day ended. `d1QueriesAdaptiveGroups` for 2026-12-12 attributes 31 rows read to the
+rate-limit lookup (`select "id" from "security_events" where … limit ?`) across 19 calls, which
+is 1.6 rows per call. On 2026-12-10 the lookup averaged about 8,500 rows per call. The largest
+reader on 2026-12-12 was the admin `scheduled_job_runs` list, with 9,805 rows across 35 calls. A
+full day now reads about 0.4% of the free-tier allowance.
