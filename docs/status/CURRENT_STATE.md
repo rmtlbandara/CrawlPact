@@ -1,7 +1,7 @@
 ---
 Document owner: Engineering owner
 Status: current-authoritative
-Last verified: 2026-12-14 (final execution: ruleset 2026.12.2 deployed and active (#280, Worker 0c570dea, migration 0050); ruleset-only and mixed baseline outcomes production-verified with internal QA accounts; e2e fixture switching moved to an hourly GitHub Actions reconciler (#279); registry source re-verification done, release candidate held until the scheduled tests finish; scheduled-notification acceptance still in progress in the owner's account (result due 2027-01-06); RISK-064 closed after a fresh owner passkey sign-in (ARC-047); the replayed production baselines show 2026.12.2 leaves the scheduled-test expectations unchanged; Bingbot's source verified from its rendered page. See docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md, "Final execution — 2026-12-14")
+Last verified: 2026-12-14 (final execution: ruleset 2026.12.2 deployed and active (#280, Worker 0c570dea, migration 0050); ruleset-only and mixed baseline outcomes production-verified with internal QA accounts; e2e fixture switching moved into the fixture Worker at request time (#283; the GitHub reconciler never fired and is now a read-only monitor); registry source re-verification done, release candidate held until the scheduled tests finish; scheduled-notification acceptance still in progress in the owner's account (result due 2027-01-06); RISK-064 closed after a fresh owner passkey sign-in (ARC-047); the replayed production baselines show 2026.12.2 leaves the scheduled-test expectations unchanged; Bingbot's source verified from its rendered page. See docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md, "Final execution — 2026-12-14")
 Repository commit: 14898b52e96790bb7605aa3f0ca4ce713b7cf83c is the production Worker's code (PR #280, ruleset 2026.12.2). Later main commits are docs and tests only
 Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains). Worker version 0c570dea-b643-4f42-8dbc-8bf3b0861064 (2026-12-14T09:26Z via deploy-production.yml run 49252309572, smoke 43/43). Rollback target f9d2a083 (ae4fcd6, same secrets) — roll the ruleset back to rules_2026_12_1 first (RISK-065)
 Database migration version: 0050_ruleset_2026_12_2.sql (50/50 applied to production). Active ruleset rules_2026_12_2 (2026.12.2, activated by migration 0050 on 2026-12-14 — docs/registry/RULESET_2026_12_2_RELEASE.md, RISK-065); rules_2026_12_1 and rules_2026_10_1 retained inactive
@@ -54,7 +54,9 @@ outcomes were also reproduced in production with internal QA accounts (both matc
 2026.12.1; then `ruleset_only_change` and `mixed_change` under 2026.12.2, 0 notifications). The
 registry-only outcome waits for the next genuine registry release, held until the scheduled tests
 finish (after 2027-01-06). The scheduled regression notification is in progress in the owner's
-account, with the fixture switched by the hourly "Reconcile e2e fixture" workflow (RISK-063).
+account. Since 2026-12-14 (#283) the e2e fixture switches itself: the Worker selects the robots.txt
+variant per request from its bundled, reviewed schedule, with no cron or deploy. A bounded
+override's automatic expiry was proven live (RISK-063; evidence "Self-restoring fixture").
 
 **Ruleset 2026.12.2, deployed 2026-12-14 (`14898b5`, Worker `0c570dea`):** RFC 9309 robots.txt
 status handling (a 4xx other than 429 is "no robots.txt file"; 429 is unreachable), a missing

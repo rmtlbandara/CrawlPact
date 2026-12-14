@@ -952,10 +952,13 @@ summary through the research correction process, or record that an immutable pub
 - **Still open:**
   - **Scheduled regression notification and de-duplication** — in progress in the owner's account
     (domain `de1936d0…`): sweeps 2026-12-22 and 2026-12-29, recovery about 2027-01-05, result
-    written on 2027-01-06. The fixture is switched by the hourly "Reconcile e2e fixture" GitHub
-    Actions workflow (#279, `apps/e2e-fixture/robots-schedule.json`), so it no longer depends on
-    a laptop being awake; the dated T3 tasks only record evidence.
-  - **Registry-only** — needs a genuine registry release. The 2026-12-14 source re-verification
+    written on 2027-01-06. The fixture Worker switches itself: it selects the variant on each
+    request from its bundled `apps/e2e-fixture/robots-schedule.json` (#283). There is no cron and
+    no deploy; it fails safe to `standard`, and a bounded override's automatic expiry was proven
+    live on 2026-12-14. The dated T3 tasks only record evidence. (The earlier GitHub Actions
+    reconciler, #279, never fired a scheduled run and is now a read-only monitor.)
+  - **Registry-only** — needs a genuine registry release; prepared procedure and rollback in
+    `docs/registry/REGISTRY_RELEASE_CANDIDATE_2026_12.md` (draft PRs hold the caveat and pages). The 2026-12-14 source re-verification
     (`docs/registry/REGISTRY_REVERIFICATION_2026-12-14.md`) found one warranted: add DuckAssistBot
     (and Google-Agent once its robots caveat ships). It is held until the scheduled tests above
     finish, because a new registry version would change their expected outcomes. Then: owner
