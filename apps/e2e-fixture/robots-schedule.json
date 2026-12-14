@@ -1,5 +1,5 @@
 {
-  "$comment": "Which robots.txt variant e2e-fixture.crawlpact.com must serve, and when. Read twice an hour by .github/workflows/reconcile-e2e-fixture.yml, which deploys the fixture whenever the served variant or its SHA-256 differs from this file. Outside every window the fixture serves `default` (always standard). Changing this file is the only way to schedule a variant: it needs a reviewed PR to main. Windows are UTC, half-open [from, to), never overlap and last at most 14 days. See docs/operations/RUNBOOK.md, 'Scheduled e2e fixture variants'.",
+  "$comment": "Which robots.txt variant e2e-fixture.crawlpact.com serves, and when. Bundled into the fixture Worker (apps/e2e-fixture/src/worker.ts), which applies it to every robots.txt request at request time, so switching and restoring need no deploy, cron or laptop. Outside every window the fixture serves `default` (always standard). Changing this file is the only way to schedule a variant: it needs a reviewed PR to main, and the merge deploys the fixture through deploy-e2e-fixture.yml. Windows are UTC, half-open [from, to), never overlap and last at most 14 days. Past windows are kept as history. See docs/operations/RUNBOOK.md, 'Scheduled e2e fixture variants'.",
   "default": "standard",
   "variantSha256": {
     "standard": "db6ba1e0ee2148f4de6b7cc51d55d7c1e58e1e0204371277ca1c21efa2bab29e",
@@ -8,6 +8,12 @@
     "ruleset-fallback-regression": "ffb99fdcd91b71e00f8cb1c8a8b3abbdf992fdc2e3bf5b903da00e7bc7eae08f"
   },
   "windows": [
+    {
+      "from": "2026-12-14T13:00:00.000Z",
+      "to": "2026-12-14T13:15:00.000Z",
+      "variant": "baseline-regression",
+      "purpose": "Deployed proof of request-time switching and automatic restoration (writing-block-49 section 5). No monitored baseline is scanned in this window: the owner's fixture domain is next due 2026-12-21 and the Free QA domain is paused."
+    },
     {
       "from": "2026-12-21T06:00:00.000Z",
       "to": "2026-12-30T06:00:00.000Z",

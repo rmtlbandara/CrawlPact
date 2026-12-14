@@ -21,6 +21,7 @@ async function served() {
       return {
         status: res.status,
         header: res.headers.get("x-fixture-robots-variant"),
+        source: res.headers.get("x-fixture-robots-source"),
         sha256: res.ok ? createHash("sha256").update(body).digest("hex") : null,
       };
     } catch (error) {
@@ -42,7 +43,9 @@ const now = process.env.RECONCILE_NOW ? new Date(process.env.RECONCILE_NOW) : ne
 const desired = desiredVariant(schedule, now);
 for (const problem of desired.problems) console.log(`::warning::schedule: ${problem}`);
 const current = await served();
-const deploy = needsDeploy(desired, current);
+// The Worker now applies the schedule itself at request time (src/worker.ts), so a mismatch means
+// stale fixture code; a bounded manual override is left to expire on its own.
+const deploy = current.source !== "override" && needsDeploy(desired, current);
 
 console.log(
   JSON.stringify(
@@ -52,6 +55,7 @@ console.log(
       desiredSha256: desired.sha256?.slice(0, 16) ?? null,
       reason: desired.reason,
       served: current.header,
+      servedSource: current.source ?? null,
       servedSha256: current.sha256?.slice(0, 16) ?? null,
       servedStatus: current.status,
       deploy,

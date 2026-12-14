@@ -11,9 +11,9 @@
   // referenced by, or given any special treatment in, the production app —
   // it's just an ordinary scan target that happens to be one CrawlPact
   // itself owns, so its content is version-controlled and stable. Deployed only by the
-  // guarded .github/workflows/deploy-e2e-fixture.yml workflow.
+  // guarded .github/workflows/deploy-e2e-fixture.yml workflow (on a merge to main that changes
+  // the fixture, or a manual dispatch).
   "routes": [{ "pattern": "e2e-fixture.crawlpact.com", "custom_domain": true }],
-  // Selects the robots.txt variant (src/worker.ts ROBOTS_VARIANTS). Only the
-  // guarded deploy-e2e-fixture.yml workflow overrides it, with --var.
-  "vars": { "ROBOTS_VARIANT": "standard" },
+  // No vars: the robots.txt variant comes from the bundled robots-schedule.json at request time.
+  // Only deploy-e2e-fixture.yml adds the bounded ROBOTS_OVERRIDE_* vars, with --var.
 }
