@@ -63,3 +63,11 @@ billing activity.
   It is never committed, shared or stored in docs.
 - **Cleanup:** revoke temporary grants and share links after each verification. Keep the
   classified accounts for reuse, or delete them through the normal account deletion flow.
+- **Passkey counters:** a virtual authenticator must keep its signature counter between sessions.
+  The server refuses an assertion whose counter is not higher than the stored one (clone
+  protection), so save the authenticator's credential state after every sign-in.
+- **Only the documented accounts:** a QA account created outside the four names above must be
+  classified straight away. `CrawlPact Internal QA` (`0c87b0d7…`, 2026-12-10) was not; see
+  RISK-064.
+- **Fixture policy changes:** change `e2e-fixture.crawlpact.com`'s robots.txt only with the
+  `deploy-e2e-fixture.yml` workflow, and always restore the `standard` variant.

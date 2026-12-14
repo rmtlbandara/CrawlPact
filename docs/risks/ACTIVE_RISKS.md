@@ -117,6 +117,11 @@ extended platform guides), RISK-032 (no Search Console property connected), and 
 - **Impact**: `MAX_DOMAINS_PER_SWEEP=20`'s monitoring batch and per-scan CPU cost are modeled to exceed the 10ms/invocation ceiling well below the commercial target.
 - **Evidence**: `docs/operations/SCAN_CAPACITY_BUDGET.md`, `docs/operations/MONITORING_CAPACITY_PLAN.md`, `docs/operations/CLOUDFLARE_UPGRADE_TRIGGERS.md`, `docs/operations/PHASE_11_CLOUDFLARE_PLAN_DECISION.md`
 - **Current mitigation**: Phase 11 shipped the concrete tightening measures this risk's acceptance criteria named: D1 write batching (`db.batch()`, ~33:1 statement reduction), findings cap, RSL/sitemap size bounds, `html_meta`/`sitemap` storage reduction (RISK-007), and a monitoring-sweep fairness fix. Re-modeled in `docs/operations/PHASE_11_CLOUDFLARE_PLAN_DECISION.md`: real measured usage sits far below every Free-plan threshold, and a growth projection using the post-fix per-scan storage cost does not identify an imminent need to upgrade even at the SRS's commercial target. Still an accepted tradeoff, not a resolved risk — the underlying structural exposure at true commercial scale remains real.
+- **D1 daily read ceiling (2026-12-14, after ARC-046)**: the Workers Free D1 allowance (5,000,000
+  rows read per day, account-wide, shared with Preview) is a hard cut-off with no alert before it
+  is reached. After the RISK-062 fix, production reads about 21,000 rows a day (0.4%). No usage
+  alert is configured. A Workers Paid upgrade would remove the cut-off; that purchase is the
+  owner's decision and has not been made.
 - **Owner**: Operations owner · **Trigger**: Real customer volume approaching modeled thresholds (see `CLOUDFLARE_UPGRADE_TRIGGERS.md`)
 - **Review date**: Phase 11 (re-modeled) · **Target phase**: Every material volume increase
 - **Status**: monitoring
@@ -931,6 +936,36 @@ summary through the research correction process, or record that an immutable pub
   2026-12-08) and states the gap as a limitation; every recipe ends with "open /robots.txt and run
   Verify live". Re-check sources by 2027-03-31.
 - **Owner**: Product · **Status**: open.
+
+### RISK-063 — Registry-only, ruleset-only, mixed and scheduled-notification baseline outcomes are not production-verified (found 2026-12-14)
+
+- **Category**: Release verification · **Severity**: P3
+- **Impact**: Policy Baseline & Verify's website-regression outcome is production-verified
+  (2026-12-14). The registry-only, ruleset-only and mixed outcomes, and the scheduled regression
+  notification with deduplication, are verified only against real D1 in integration tests
+  (`baseline-version-attribution.integration.test.ts`, `policy-workflows.integration.test.ts`). A
+  deployment-specific defect in those paths would not be caught before a customer sees it.
+- **Why it cannot be closed now**: Approval and Verify read the globally active registry and
+  ruleset. Producing these outcomes in production for QA would need a fabricated global release
+  or a live ruleset flip. Preview has no admin account, and creating one needs a direct database
+  write. The scheduled notification needs a paid QA grant (owner passkey step-up) and a weekly sweep.
+- **Closure**: run the acceptance procedure in
+  `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md` ("Final production
+  acceptance — 2026-12-14") at the next genuine registry release or ruleset publication.
+- **Owner**: Engineering · **Status**: monitoring — awaiting the next genuine release.
+
+### RISK-064 — A QA account outside the documented set is unclassified and holds an active grant (found 2026-12-14)
+
+- **Category**: Data accuracy / access hygiene · **Severity**: P4
+- **Impact**: `CrawlPact Internal QA` (`0c87b0d7…`, created 2026-12-10T03:40Z through normal
+  sign-up) has `is_internal_test=0` and a temporary Solo grant (`4e29a8b3…`, reason "for testing",
+  expiry 2026-12-31) that was never revoked. Analytics count it as the only external account
+  created since the October release. Revenue figures are unaffected: they require a real Paddle
+  subscription, and this account has no billing customer.
+- **Owner action (Super Admin, passkey step-up, about 2 minutes)**: Users → classify the account as
+  internal test (reason required), then Entitlements → revoke `4e29a8b3…`. The grant also lapses
+  by itself on 2026-12-31.
+- **Owner**: Owner · **Status**: open.
 
 ## How to update this document
 
