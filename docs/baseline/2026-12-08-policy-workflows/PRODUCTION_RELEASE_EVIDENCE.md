@@ -733,3 +733,243 @@ Run this when a real registry release or ruleset is next published. Do not creat
 
 The October 15 release's 60-day review is
 `docs/baseline/2026-10-15-seo-geo-aeo-program/REVIEW_60_DAY_2026-12-14.md`.
+
+## Operational closure — 2026-12-14
+
+This supplement records the operational-closure pass that followed the final acceptance. It uses
+the same status labels, plus **SCHEDULED** (a dated, configured follow-up that has not run yet) and
+**FAILED**. Commercial figures and Paddle identifiers that belong to the owner's own billing account
+are kept out of this public repository; the owner has them in the closure report.
+
+### Duplicate Agency subscription (2026-12-10 → 12-11): reconciliation
+
+Read-only reconciliation from Paddle (live account, transactions, subscriptions, adjustments,
+discounts), production D1 (`webhook_events`, `transactions`, `subscriptions`,
+`billing_customers`, `temporary_entitlements`, `admin_audit_logs`) and the webhook processor.
+
+- **Origin:**
+  - 2026-12-10 03:40:42Z: `CrawlPact Internal QA` (`0c87b0d7…`) was created through normal
+    sign-up.
+  - About 03:41Z: it opened a live Agency checkout, with `custom_data.userId` = `0c87b0d7…`.
+  - The email typed into checkout matched the owner's existing Paddle customer, so Paddle
+    attached the purchase to that customer.
+  - `findOrCreateBillingCustomer` resolved the billing customer by Paddle customer id alone, so
+    the new subscription and its plan landed on the **owner's** account.
+  - The QA account got nothing; the owner then gave it a temporary Solo grant ("for testing",
+    03:50Z).
+  - The owner's account briefly held two active Agency subscriptions. The billing processor's
+    ambiguous-state safety stop fired once (2026-12-11 ~02:57Z) and left the entitlement
+    unchanged, as designed.
+- **Earlier occurrence:** the same pattern happened on 2026-09-11. A subscription opened by a
+  second owner-held account (`custom_data.userId` `d651231b…`) landed on the owner's customer.
+- **Cause:** a product defect (cross-account attribution), triggered by internal QA activity with
+  an email that already belonged to another account. An ordinary customer can reproduce it by
+  checking out from a second CrawlPact account with an email that already has a Paddle customer,
+  or by typing another person's email.
+  - The effect is misattribution: the other account receives the plan and the payer receives
+    nothing.
+  - It is not privilege escalation: the payer gains no access to the other account.
+- **Payments:** the subscription that the 12-10 checkout created was paid **once**, at a deep test
+  discount the owner applied at checkout.
+  - The older Agency subscription's renewal due on 12-11 was **cancelled before any charge**. Its
+    renewal transaction went to `canceled`, and the subscription was cancelled at its period end,
+    03:30:22Z.
+  - Its previous (November) renewal had already been **refunded** on 2026-11-19 by an
+    approved Paddle adjustment.
+  - Cancellation was therefore not the whole story: Paddle shows exactly one collected payment for
+    the overlapping period, and no second charge.
+- **Refund:** none recommended. There is no duplicate charge to reverse, and the single small
+  charge was the owner's own deliberate test purchase. Nothing was refunded or adjusted in this
+  pass.
+- **Current state:** exactly one active subscription on the owner's customer, the one the 12-10
+  checkout created. It is recorded locally on the owner's account; its next renewal date and amount
+  are in the owner's closure report. No other live subscription exists.
+- **Correction (#276):**
+  - A **new** subscription whose checkout account differs from the account that owns the Paddle
+    customer is now held: outcome `held_checkout_account_mismatch`, `webhook_events`
+    `permanently_failed`, no entitlement change for either account.
+  - Holding it raises a new critical alert, `billing.checkout_account_mismatch`.
+  - Existing subscriptions keep processing unchanged. The ambiguous-state safety stop is
+    unchanged.
+  - Internal test accounts can no longer open a live (production-environment) checkout.
+  - Tests: `checkout-account-mismatch.integration.test.ts` (real D1, through the real signed
+    webhook route) and `checkout-eligibility-guard` (403 in production, 200 in sandbox).
+- **Sandbox reproduction:** not performed. A sandbox checkout needs either a browser checkout with
+  test cards on a hosted environment, which this agent's safety rules don't allow, or sandbox
+  webhooks delivered to a local server through a tunnel. The defect is instead reproduced
+  deterministically in the integration test with Paddle-shaped signed events, and the live
+  production data above shows it happening twice.
+
+### Weekly monitoring ran every 8 days (found and fixed 2026-12-14)
+
+Production `scans` show weekly domains rescanned on 10-28, 11-05, 11-13, 11-21, 11-29 and 12-07,
+eight days apart. The SRS (§526, §4693) says weekly.
+
+- The next due time was set to the scan's completion (03:00:2x) + 7 days.
+- A week later, the 03:00 sweep's claim, made at about 03:00:21, still found it seconds in the
+  future, so the domain waited for the next day.
+- #276 now schedules from the sweep start minus a 1-hour tolerance: weekly is 7 days and monthly
+  is 30.
+- Test: `monitoring.integration.test.ts`.
+
+### #276 production deploy (2026-12-14)
+
+- **Commit:** `ae4fcd686b576526690567a1b00596ef4d013eb1` (merge of #276). CI run 49210762922 passed
+  on that exact commit.
+- **Deploy:** `deploy-production.yml` run 49212144897, authorized by the owner for this fix. Worker
+  version `f9d2a083-49e0-482c-aaac-23a8bcfd6f7c` at 100%, deployed 2026-12-14T04:34:43Z. Rollback
+  target `e3a7f80b` (`028fad5`, same secrets). No migration.
+- **Smoke:** the workflow's production smoke test passed 43/43.
+- **Independent checks after the deploy:**
+  - marketing pages (`/`, `/pricing/`, `/status/`, `/insights/`, `/compare/`) and the app's
+    `/sign-in/` returned 200;
+  - `/app/` and `/admin/` on the marketing host returned 308 to the app host; `/pricing/` on the
+    app host returned 308 to the marketing host; signed-out `/app/` returned 302 to sign-in;
+  - Workers observability showed no errors from 04:34:40Z to 04:50Z;
+  - no open operational alerts; the fixture still serves `standard`.
+- **Lighthouse:** not re-run. #276 changes only server-side billing and monitoring code, not page
+  output, so the accepted run (48699356924) still applies.
+- **Not yet observed in production:** a held mismatch. No such checkout has happened since the
+  deploy, and none will be staged with a real payment. The held path is verified in integration
+  against real D1 through the signed webhook route.
+
+### Closure status
+
+| Item                                              | Status                                                           | Evidence                                                                           |
+| ------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Cross-account checkout attribution fix (#276)     | DEPLOYED — integration-verified; no production hold observed yet | Worker `f9d2a083`, deploy run 49212144897, smoke 43/43                             |
+| Internal test accounts blocked from live checkout | DEPLOYED — integration-verified                                  | `checkout-eligibility-guard.integration.test.ts`; same deploy                      |
+| Weekly cadence 8 → 7 days                         | DEPLOYED — first scheduled observation 2026-12-21/22             | `monitoring.integration.test.ts`; the 12-22 sweep check records the next due time  |
+| Duplicate subscription reconciliation             | COMPLETE (read-only)                                             | Section above; no refund, no subscription change                                   |
+| RISK-064 classify + revoke                        | OPEN — owner action                                              | D1 re-checked ~04:30Z: `is_internal_test=0`, grant unrevoked, no audit row         |
+| Scheduled notification + de-duplication           | SCHEDULED                                                        | Procedure below; result due 2027-01-06                                             |
+| January Free-account recovery                     | SCHEDULED                                                        | 2027-01-01T00:30Z, backup 01-02                                                    |
+| RISK-063 registry/ruleset/mixed                   | NOT VERIFIED — waits for a genuine release                       | Re-verification due from 2026-12-28                                                |
+| QA credential store                               | SECURED                                                          | Below                                                                              |
+| Production health (read-only)                     | PASS                                                             | Below                                                                              |
+| 90-day growth backlog                             | COMPLETE                                                         | `docs/baseline/2026-10-15-seo-geo-aeo-program/GROWTH_BACKLOG_90_DAY_2026-12-14.md` |
+| Bing Webmaster restore                            | NOT DONE — needs the owner's Microsoft sign-in                   | Owner action                                                                       |
+
+**Verdict: DEPLOYED — VERIFICATION INCOMPLETE.** RISK-063 and RISK-064 stay open. The scheduled
+notification and the January recovery are dated runs that have not happened yet.
+
+### Production health (read-only, 2026-12-14, before the #276 deploy)
+
+- **Paddle:** the production key is active with exactly its three intended permissions. Health
+  checks 4–6 recorded `ok=1`, including 2026-12-14 03:00Z. The key was not rotated.
+- **D1 rows read:** 2026-12-12 ≈ 21k and 2026-12-13 ≈ 21k, far below the 5M/day limit after the
+  RISK-062 fix.
+- **Scheduled jobs:** all six jobs completed every day. No open operational alerts.
+- **Errors:** no Worker invocation errors in Workers observability.
+- **Hostnames:** marketing pages 200 on `crawlpact.com`; `/app/` and `/admin/` 308 to the app
+  host; `/pricing/` on the app host 308 to the marketing host. The fixture serves `standard`
+  (SHA-256 `db6ba1e0ee2148f4…`).
+
+### January recovery task: scheduling reliability
+
+- **Finding:** the three earlier one-shot follow-up tasks were created bound to the working thread
+  (RISK-061 archive check 12-11 03:20Z, RISK-062 deploy 12-11 00:07Z, RISK-062 read check 12-13
+  00:45Z). **All three were recorded `failed` and never delivered their prompt.** The work was
+  done by hand later.
+- **Probe:** a harmless unbound, fresh-session task was scheduled for 2026-12-14T04:05:00Z. It
+  started at 04:05:04Z in its own worktree and answered at 04:05:14Z, so that configuration
+  works.
+- **Result:** the original thread-bound 2027-01-01 task was deleted and replaced by two unbound,
+  fresh-session tasks with the same idempotent prompt:
+  - **primary**, 2027-01-01T00:30Z (06:00 Asia/Colombo);
+  - **backup**, 2027-01-02T00:30Z.
+- **What each run does:**
+  - checks production D1 first and stops if phase C already completed;
+  - stops without touching the fixture if it isn't `standard`;
+  - runs Verify at most once, because the Free quota is 2 per month.
+- **What the runs need:**
+  - the T3 app running, and this Mac awake and online, at the run time;
+  - the Cloudflare API and GitHub CLI sessions still authorized;
+  - the private QA passkey store (below).
+- **If both runs are missed:** the QA Free account's January quota stays available. Anyone can run
+  the same prompt by hand in January. The baseline, its verification history and the domain are
+  kept until recovery is confirmed.
+- **Status:** **SCHEDULED**.
+
+### QA credential store
+
+- **Contents:** one local directory outside the repository and iCloud-synced folders (0700, files
+  0600). It holds only the four classified `CrawlPact Internal QA — Free/Solo/Pro/Agency`
+  accounts' virtual passkeys and the harness. No owner or administrator credential.
+- **No other copies:** nothing is tracked in git (`git ls-files`, `git log --all`), and the
+  in-repo harness path is git-excluded. The temporary scratchpad copy was removed once it was
+  confirmed byte-identical, so the harness now reads and writes the single store directly.
+- **Backups:** Time Machine has no destination configured.
+- **Lifecycle:** keep the store until the January runs and the scheduled-notification test finish.
+  Then delete it, or delete the accounts' passkeys, and record which here
+  (`docs/operations/INTERNAL_TEST_ACCOUNTS.md`).
+
+### RISK-063 and RISK-064 status
+
+- **RISK-064:** eligibility checks passed (active, non-admin, no billing customer, no domains, name
+  prefix). The classification dialog was opened, then cancelled unsaved: the agent's permission
+  policy refused to submit an administrative change in the owner's console. Production D1 at
+  ~04:05Z showed `is_internal_test=0`, grant `4e29a8b3…` unrevoked, and no audit row. **Owner
+  action; still open.**
+- **RISK-063:** the registry-only, ruleset-only and mixed procedures are unchanged, and no
+  artificial release was made.
+  - **A genuine release is warranted soon.** The 180-day source re-verification falls due from
+    2026-12-28 for the crawlers last verified 2026-07-01. DuckAssistBot has an official DuckDuckGo
+    help page and is a candidate addition; it needs source verification through registry
+    governance before publication.
+  - **Scheduled notification:** in progress in the owner's own account; sweep 1 is due 2026-12-22
+    (see below).
+
+### Scheduled regression notification and de-duplication (RISK-063): in progress
+
+**Setup, 2026-12-14.** The owner asked that their own account be used for all testing. The account
+already has a monitoring plan (Agency, weekly), so no QA plan grant was needed. Steps 1–2 are done:
+
+- The account saved the CrawlPact-owned fixture `e2e-fixture.crawlpact.com` (domain `de1936d0…`) and
+  the standard-text scenario (`d6ebf588…`).
+- It approved baseline v1 (`5e903242…`; registry `8d192f1d…`, ruleset `rules_2026_12_1`).
+- Verify at 04:21:14Z returned `match` (manual trigger, scan `946e985a…`, verification
+  `ba704939…`, 0 mismatches), with 0 notifications, as expected for a manual check.
+- Production D1 shows `next_scan_at = 2026-12-21T04:21:13Z`, so the first scheduled scan is the
+  **2026-12-22 03:00Z** sweep.
+
+**How the sweep schedules work** (code `apps/web/src/lib/monitoring.ts`):
+
+- The `monitoring_sweep` cron runs daily at 03:00Z. It claims active domains whose `next_scan_at`
+  is at or before the claim time, about 03:00:21Z.
+- A manual scan or Verify sets `next_scan_at` to now + 7 days.
+- After a scheduled scan, `next_scan_at` is the sweep start − 1 hour + 7 days (#276; before #276 it
+  was completion + 7 days, which gave an 8-day weekly cadence).
+- Nothing else uses the fixture in production. The other fixture domains in D1 are soft-deleted or
+  the Free QA domain `75d23ec0…`, which has no monitoring. CI's E2E tests assert only generic
+  results.
+
+**Schedule.** Steps 3–8 are unbound, fresh-session T3 tasks with idempotent prompts and backups. They
+append to a private log next to the QA credential store.
+
+| Step                                                             | When                                               | Expected evidence                                                                                                                                                                                                                           |
+| ---------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3. Deploy `baseline-regression` with `deploy-e2e-fixture.yml`    | 2026-12-21 06:00Z (backup 18:00Z)                  | Header `baseline-regression`; SHA-256 differs from `db6ba1e0…`                                                                                                                                                                              |
+| 4. Scheduled sweep 1                                             | 2026-12-22 03:00Z (checked 04:00Z)                 | `baseline_verifications` row with trigger `scheduled` and outcome `website_regression`. Exactly 1 notification with `source_type='baseline_verification'`. Any separate scan-to-scan policy-change notification is recorded on its own line |
+| 5. Leave the regression in place                                 | Until sweep 2                                      | —                                                                                                                                                                                                                                           |
+| 6. Scheduled sweep 2                                             | 2026-12-29 03:00Z (checked 04:00Z; 12-30 fallback) | A second scheduled `website_regression` for the same file; **still exactly 1 `baseline_verification` notification**                                                                                                                         |
+| 7. Restore `standard` with the workflow and check the hash       | Right after sweep 2; by 12-30 at the latest        | Header `standard`; SHA-256 prefix `db6ba1e0ee2148f4`                                                                                                                                                                                        |
+| 8. Scheduled recovery sweep                                      | About 2027-01-05 03:00Z (checked 01-06)            | `match`; no new regression notification                                                                                                                                                                                                     |
+| 9. Cleanup: the owner deletes the domain and scenario in the app | After step 8                                       | Domain soft-deleted; scenario deleted                                                                                                                                                                                                       |
+
+**Fixture conflict with the Free account's January recovery.** That task needs the `standard`
+fixture at 2027-01-01T00:30Z. The 12-30 run restores the fixture even if sweep 2 has not been
+observed, and records de-duplication as not observed.
+
+**Contingencies:**
+
+- **A sweep fails or doesn't run.** The `scheduled_job_runs` row shows it, and the
+  `scheduler.missed` and `scheduler.stuck` alerts fire. The domain stays due, so wait for the next
+  daily sweep. Never insert rows or change `next_scan_at` by hand.
+- **A fixture deploy fails.** Re-dispatch the workflow. Its post-deploy check fails the run if the
+  variant header doesn't match.
+- **The scheduled tasks don't run** (Mac asleep or T3 closed). Run the same prompts by hand. The
+  evidence stays in D1, and there's no time limit on reading it.
+
+Never fabricate scheduled-job rows, notifications or timestamps. A manual Verify is never proof of a
+scheduled notification. The 2027-01-06 task writes the result into this file.
