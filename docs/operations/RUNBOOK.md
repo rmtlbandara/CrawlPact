@@ -149,6 +149,29 @@ immutable per FR-REG-007). Use `/admin/registry/releases` (or `/rulesets`) in th
 shows `compareRegistryVersions`'s diff and lets you run `getAffectedDomains`/
 `scheduleReEvaluation` to force a fresh re-scan of every domain the bad release affected.
 
+## Scheduled e2e fixture variants
+
+The e2e fixture (`e2e-fixture.crawlpact.com`, Worker `crawlpact-e2e-fixture`) is a
+CrawlPact-owned scan target. Production acceptance tests of Policy Baseline & Verify (RISK-063)
+switch its robots.txt between version-controlled variants (`apps/e2e-fixture/src/worker.ts`).
+
+- **Schedule:** `apps/e2e-fixture/robots-schedule.json` lists UTC windows `[from, to)` with a
+  variant and a purpose. Outside every window the fixture serves `standard`. Windows may not
+  overlap or last more than 14 days. The file also pins each variant's SHA-256, and a unit test
+  keeps those hashes equal to the served content.
+- **Reconciler:** `.github/workflows/reconcile-e2e-fixture.yml` runs hourly (minute 17) from
+  `main`. `scripts/e2e-fixture-reconcile.mjs` compares the scheduled variant with the served
+  `X-Fixture-Robots-Variant` header and SHA-256, and the workflow deploys only the fixture Worker
+  when they differ, then verifies both. An invalid schedule fails safe to `standard`. A missed run
+  is corrected on the next hour. It does not depend on any laptop being online.
+- **Changing the schedule** needs a reviewed PR to `main`. Dry-run a time locally with
+  `RECONCILE_NOW=2026-12-22T00:00:00Z node scripts/e2e-fixture-reconcile.mjs`.
+- **Manual switch:** `deploy-e2e-fixture.yml` (typed `DEPLOY FIXTURE`, `main` only) shares the
+  `deploy-e2e-fixture` concurrency group. The next hourly reconcile returns the fixture to the
+  schedule, so for a manual test longer than a few minutes, add a window instead.
+- **Emergency stop:** disable the "Reconcile e2e fixture" workflow in GitHub Actions, then
+  dispatch `deploy-e2e-fixture.yml` with `standard`.
+
 ## Reconciling a subscription against Paddle
 
 Since Part 3 Step 4. If `/admin/subscriptions` shows an `entitlementMismatch` (local `plan_id`

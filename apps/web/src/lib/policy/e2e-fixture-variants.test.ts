@@ -82,6 +82,26 @@ describe("e2e fixture robots.txt variants", () => {
     expect(resolveRobotsVariant("ruleset-fallback-regression")).toBe("ruleset-fallback-regression");
   });
 
+  it("keeps the reconciler schedule's hashes and allowlist identical to the served variants", () => {
+    const schedule = JSON.parse(
+      readFileSync(
+        fileURLToPath(new URL("../../../../e2e-fixture/robots-schedule.json", import.meta.url)),
+        "utf8",
+      ),
+    ) as { variantSha256: Record<string, string> };
+    expect(schedule.variantSha256).toEqual(
+      Object.fromEntries(Object.entries(ROBOTS_VARIANTS).map(([k, v]) => [k, sha256(v)])),
+    );
+    const workflow = readFileSync(
+      fileURLToPath(
+        new URL("../../../../../.github/workflows/reconcile-e2e-fixture.yml", import.meta.url),
+      ),
+      "utf8",
+    );
+    const allowlist = /case "\$VARIANT" in\n\s+([^)]+)\)/.exec(workflow)?.[1]?.split("|");
+    expect(allowlist).toEqual(Object.keys(ROBOTS_VARIANTS));
+  });
+
   it("keeps the deploy workflow's variant choices identical to the served variants", () => {
     const workflow = readFileSync(
       fileURLToPath(
