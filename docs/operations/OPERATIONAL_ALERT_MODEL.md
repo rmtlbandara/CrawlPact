@@ -55,6 +55,8 @@ Runs once per day, from the same `scheduled()` invocation as the other daily job
 | `scheduler.long_execution.<job>`         | warning            | A run took longer than 5 minutes                                                                     |
 | `scheduler.excessive_failure_rate.<job>` | warning            | >30% of the last 20 runs failed                                                                      |
 | `billing.webhook_processing_failures`    | warning            | ≥3 webhook failures in the last hour                                                                 |
+| `billing.ambiguous_subscription_state`   | critical           | A billing customer has more than one active-like subscription row, or one missing required data      |
+| `billing.checkout_account_mismatch`      | critical           | A new subscription was held in the last 14 days: the checkout's account differs from the customer's  |
 | `auth.failure_spike`                     | critical           | >50 authentication failures in the last hour                                                         |
 | `retention.job_degraded`                 | warning            | Last retention run `failed` or `completed_with_errors`                                               |
 | `monitoring.backlog_critical`            | critical           | ≥1 active domain significantly overdue for monitoring                                                |

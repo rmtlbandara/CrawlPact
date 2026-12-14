@@ -5,6 +5,7 @@ import { detectSchedulerAnomalies } from "./scheduler";
 import {
   getComponentHealth,
   getRecentAuthFailureCount,
+  getRecentHeldCheckoutMismatchCount,
   getRecentWebhookFailureCount,
 } from "./health";
 import { getOperationalCapacitySnapshot } from "./capacity";
@@ -55,6 +56,7 @@ export async function computeAlertCandidates(
     authFailureCount,
     problematicBillingAccounts,
     paddleKeyCheck,
+    heldCheckoutMismatchCount,
   ] = await Promise.all([
     detectSchedulerAnomalies(db),
     getComponentHealth(db),
@@ -63,6 +65,7 @@ export async function computeAlertCandidates(
     getRecentAuthFailureCount(db),
     findProblematicBillingAccounts(db),
     latestPaddleKeyCheck(db).catch(() => null),
+    getRecentHeldCheckoutMismatchCount(db),
   ]);
 
   // RISK-060 follow-up: the Worker's own Paddle API key (expiry, revocation, missing
@@ -119,6 +122,18 @@ export async function computeAlertCandidates(
         `incomplete subscription state (${ambiguousCount} ambiguous, ${incompleteCount} ` +
         `incomplete) — new checkout, plan-change and entitlement reconciliation are all refused ` +
         `for these accounts until resolved. See /admin/subscriptions.`,
+    });
+  }
+
+  if (heldCheckoutMismatchCount > 0) {
+    candidates.push({
+      alertKey: "billing.checkout_account_mismatch",
+      severity: "critical",
+      source: "webhook_events (checkout_account_mismatch, last 14 days)",
+      detail:
+        `${heldCheckoutMismatchCount} subscription webhook event(s) were held because the ` +
+        `checkout's account differs from the account that owns the Paddle customer. Nobody ` +
+        `received the plan; reconcile in Paddle (refund or re-link) and with the customer.`,
     });
   }
 

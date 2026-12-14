@@ -100,7 +100,11 @@ export type ProcessOutcome =
   | "ignored_out_of_order"
   | "ignored_unhandled_type"
   | "ignored_no_customer_yet"
+  | "held_checkout_account_mismatch"
   | "failed";
+
+/** `webhook_events.error` prefix for a held cross-account checkout (see handleSubscriptionEvent). */
+export const CHECKOUT_ACCOUNT_MISMATCH_ERROR_PREFIX = "checkout_account_mismatch";
 
 async function findOrCreateBillingCustomer(
   db: Database,
@@ -278,6 +282,24 @@ async function handleSubscriptionEvent(
     .from(schema.subscriptions)
     .where(eq(schema.subscriptions.paddleSubscriptionId, paddleSubscriptionId))
     .limit(1);
+
+  // 2026-12-14 (duplicate Agency subscription reconciliation): Paddle reuses an existing customer
+  // when the email typed into checkout already belongs to one, so a checkout opened by account B
+  // can arrive on account A's Paddle customer. Resolving the billing customer by Paddle customer
+  // id alone then silently attached B's new subscription — and its entitlement — to A, while B,
+  // who paid, received nothing (seen live on 2026-09-11 and 2026-12-10). A *new* subscription
+  // whose checkout account differs from the billing customer's account is now held for manual
+  // reconciliation instead: no row, no entitlement change for either account. Subscriptions
+  // already recorded locally keep processing exactly as before, so existing customers are
+  // unaffected.
+  if (
+    !existingSub &&
+    customData?.userId &&
+    billingCustomer.userId &&
+    customData.userId !== billingCustomer.userId
+  ) {
+    return { outcome: "held_checkout_account_mismatch", billingCustomerId };
+  }
 
   const now = new Date().toISOString();
   const resolvedPlanId = resolvedPrice?.planId ?? existingSub?.planId ?? "free";
@@ -577,6 +599,20 @@ export async function processPaddleWebhookEvent(
       })
       .where(eq(schema.webhookEvents.id, webhookEventRowId));
     return "failed";
+  }
+
+  if (result.outcome === "held_checkout_account_mismatch") {
+    // Retrying cannot resolve this, so it is final at once; it still counts as a webhook failure
+    // and raises its own operational alert (operational-alerts.ts) for manual reconciliation.
+    await db
+      .update(schema.webhookEvents)
+      .set({
+        status: "permanently_failed",
+        error: `${CHECKOUT_ACCOUNT_MISMATCH_ERROR_PREFIX}: the checkout's account differs from the account that owns this Paddle customer; held for manual reconciliation, no entitlement applied.`,
+        relatedBillingCustomerId: result.billingCustomerId ?? null,
+      })
+      .where(eq(schema.webhookEvents.id, webhookEventRowId));
+    return result.outcome;
   }
 
   if (result.outcome === "failed") {

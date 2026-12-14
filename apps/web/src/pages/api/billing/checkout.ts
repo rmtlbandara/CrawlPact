@@ -56,6 +56,16 @@ export const POST: APIRoute = async ({ request }) => {
       throw new ApiError("SERVICE_UNAVAILABLE", "Billing is not available in this environment.");
     }
 
+    // 2026-12-14: internal QA accounts never open a live Paddle checkout. On 2026-12-10 one did,
+    // and the resulting real subscription landed on the owner's Paddle customer. QA plans come
+    // from Super Admin temporary grants instead (docs/operations/INTERNAL_TEST_ACCOUNTS.md).
+    if (user.isInternalTest && getEnv().PADDLE_ENVIRONMENT === "production") {
+      throw new ApiError(
+        "FORBIDDEN",
+        "Internal test accounts can't start a live checkout. Use a temporary plan grant instead.",
+      );
+    }
+
     const billingState = await resolveCanonicalBillingStateForUser(db, user.id);
     if (billingState.kind === "single") {
       throw new ApiError(

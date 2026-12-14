@@ -232,6 +232,34 @@ describe("scheduled monitoring sweep (real D1)", () => {
     expect(secondSweep.domainsSelected).toBe(0);
   });
 
+  it("keeps weekly monitoring on a 7-day cadence: next week's sweep at the same time finds the domain due", async () => {
+    // 2026-12-14: weekly domains were rescanned every 8 days in production, because the next scan
+    // was scheduled from the scan's *completion* time and was still seconds in the future when
+    // the following week's 03:00 sweep claimed due domains.
+    const { domainId } = await insertTestUserAndDomain(db, {
+      monitoringFrequency: "weekly",
+      nextScanAt: null,
+    });
+    const sweepStartedAt = Date.now();
+    await runMonitoringSweep(
+      db,
+      queueRunAudit([
+        fakeAuditResult({ status: "completed", score: 88, crawlerResult: "allowed" }),
+      ]),
+    );
+    const [domain] = await db
+      .select()
+      .from(schema.domains)
+      .where(eq(schema.domains.id, domainId))
+      .limit(1);
+    const next = new Date(domain!.nextScanAt!).getTime();
+    const sevenDays = 7 * 24 * 60 * 60 * 1000;
+    // Due no later than the same wall-clock time seven days on (so a sweep starting then claims it)...
+    expect(next).toBeLessThanOrEqual(sweepStartedAt + sevenDays);
+    // ...and never more than the documented one-hour alignment tolerance early.
+    expect(next).toBeGreaterThanOrEqual(sweepStartedAt + sevenDays - 60 * 60 * 1000 - 1000);
+  });
+
   it("detects semantic drift between scans and creates a notification", async () => {
     const { userId, domainId } = await insertTestUserAndDomain(db, {
       monitoringFrequency: "weekly",
