@@ -69,7 +69,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           VARIANT: ${{ steps.decide.outputs.variant }}
-        run: pnpm exec wrangler deploy --var "ROBOTS_VARIANT:${VARIANT}"
+        # Redeploys the current fixture code; the Worker applies the bundled schedule itself.
+        run: pnpm exec wrangler deploy
 
       - name: Verify the served variant and its SHA-256
         if: steps.decide.outputs.deploy == 'true'

@@ -4,23 +4,38 @@ name: Deploy e2e fixture
 # (apps/e2e-fixture, e2e-fixture.crawlpact.com). It never touches the
 # production app Worker (`crawlpact-web`), its D1 database or its secrets.
 #
-# Used to switch the fixture's robots.txt between version-controlled variants
-# for a time-boxed production acceptance test of Policy Baseline & Verify
-# (website-regression outcome), and to restore it. Rollback: dispatch again
-# with variant "standard". Manual dispatch only, from main, with a typed
-# confirmation, the same pattern as deploy-production.yml.
+# The Worker chooses its robots.txt variant at request time from the reviewed
+# schedule bundled into it (apps/e2e-fixture/robots-schedule.json), so a
+# scheduled switch or restore needs no deploy. This workflow ships a new
+# schedule or fixture code after a reviewed merge to main (push trigger), and
+# can set a bounded manual override for a short controlled test (dispatch,
+# typed confirmation). An override lasts at most 240 minutes, expires by
+# itself, is ignored while a schedule window is active, and is recorded in
+# this run's log and summary. Rollback: dispatch with override "none", or
+# revert the merge (the revert's merge deploys again).
 on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/e2e-fixture/**"
+      - "scripts/e2e-fixture-check.mjs"
+      - ".github/workflows/deploy-e2e-fixture.yml"
   workflow_dispatch:
     inputs:
-      variant:
-        description: "robots.txt variant to serve"
+      override_variant:
+        description: 'Temporary robots.txt override ("none" = schedule only)'
         required: true
+        default: "none"
         type: choice
         options:
-          - standard
+          - none
           - baseline-regression
           - ruleset-fallback
           - ruleset-fallback-regression
+      override_minutes:
+        description: "Override length in minutes (1-240); ignored for none"
+        required: true
+        default: "30"
       confirm:
         description: 'Type exactly "DEPLOY FIXTURE" to proceed'
         required: true
@@ -39,13 +54,34 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      VARIANT: ${{ github.event.inputs.variant }}
+      OVERRIDE: ${{ github.event.inputs.override_variant || 'none' }}
+      OVERRIDE_MINUTES: ${{ github.event.inputs.override_minutes || '0' }}
     steps:
-      - name: Require the exact typed confirmation and the main branch
-        if: github.event.inputs.confirm != 'DEPLOY FIXTURE' || github.ref != 'refs/heads/main'
+      - name: Require main, and the exact typed confirmation for a manual run
+        if: github.ref != 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.confirm != 'DEPLOY FIXTURE')
         run: |
-          echo "::error::confirm must be exactly \"DEPLOY FIXTURE\" and the run must be from main — refusing to deploy."
+          echo "::error::The run must be from main, and a manual run needs confirm exactly \"DEPLOY FIXTURE\" — refusing to deploy."
           exit 1
+
+      - name: Validate and record the override
+        id: override
+        run: |
+          case "$OVERRIDE" in
+            none|baseline-regression|ruleset-fallback|ruleset-fallback-regression) ;;
+            *) echo "::error::Override '$OVERRIDE' is not allowlisted."; exit 1 ;;
+          esac
+          if [ "$OVERRIDE" = "none" ]; then
+            echo "args=" >> "$GITHUB_OUTPUT"
+            echo "No override: the Worker serves the bundled schedule." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! printf '%s' "$OVERRIDE_MINUTES" | grep -Eq '^[0-9]{1,3}$' || [ "$OVERRIDE_MINUTES" -lt 1 ] || [ "$OVERRIDE_MINUTES" -gt 240 ]; then
+            echo "::error::override_minutes must be a whole number from 1 to 240."; exit 1
+          fi
+          from=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          until=$(date -u -d "+${OVERRIDE_MINUTES} minutes" +%Y-%m-%dT%H:%M:%SZ)
+          echo "args=--var ROBOTS_OVERRIDE_VARIANT:${OVERRIDE} --var ROBOTS_OVERRIDE_FROM:${from} --var ROBOTS_OVERRIDE_UNTIL:${until}" >> "$GITHUB_OUTPUT"
+          echo "Override **${OVERRIDE}** from ${from} until ${until} (requested by ${GITHUB_ACTOR}). It is ignored while a schedule window is active and expires by itself." | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -61,22 +97,17 @@ jobs:
       - name: Install the fixture's dependencies only
         run: pnpm install --frozen-lockfile --filter @crawlpact/e2e-fixture
 
+      - name: Check the schedule before shipping it
+        run: node -e "import('./scripts/lib/e2e-fixture-schedule.mjs').then(m=>{const p=m.validateSchedule(JSON.parse(require('fs').readFileSync('apps/e2e-fixture/robots-schedule.json','utf8')));if(p.length){console.log('::error::'+p.join('; '));process.exit(1)}console.log('schedule valid')})"
+
       - name: Deploy crawlpact-e2e-fixture
         working-directory: apps/e2e-fixture
-        run: pnpm exec wrangler deploy --var "ROBOTS_VARIANT:${VARIANT}"
+        env:
+          OVERRIDE_ARGS: ${{ steps.override.outputs.args }}
+        # OVERRIDE_ARGS is built only from allowlisted values above.
+        run: pnpm exec wrangler deploy $OVERRIDE_ARGS
 
-      - name: Verify the served robots.txt variant
-        run: |
-          for attempt in 1 2 3 4 5 6; do
-            served=$(curl -sS -D - -o /dev/null https://e2e-fixture.crawlpact.com/robots.txt \
-              | tr -d '\r' | awk -F': ' 'tolower($1)=="x-fixture-robots-variant"{print $2}')
-            if [ "$served" = "$VARIANT" ]; then
-              echo "Serving variant '$served'."
-              curl -sS https://e2e-fixture.crawlpact.com/robots.txt
-              exit 0
-            fi
-            echo "Attempt $attempt: serving '${served:-unknown}', expected '$VARIANT'."
-            sleep 10
-          done
-          echo "::error::The fixture does not serve variant '$VARIANT'."
-          exit 1
+      - name: Verify the served robots.txt against the schedule (GET and HEAD, hash, cache header)
+        env:
+          EXPECT_OVERRIDE: ${{ env.OVERRIDE }}
+        run: node scripts/e2e-fixture-check.mjs

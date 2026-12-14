@@ -4,14 +4,30 @@
  * own product code ever references.
  *
  * The robots.txt served is one of a fixed set of version-controlled
- * variants, chosen by the `ROBOTS_VARIANT` var at deploy time (the guarded
- * `deploy-e2e-fixture.yml` workflow). There is no runtime switch: changing
- * the variant is a new deploy, so nothing on the public internet can change
- * this file. `standard` is the long-standing content; the other variants exist
- * only for time-boxed production acceptance tests of Policy Baseline & Verify
- * (website-regression, ruleset-only and mixed outcomes) and are always
- * restored to `standard`.
+ * variants. Which one is decided on every request from the request's UTC time
+ * and the reviewed schedule bundled into this Worker
+ * (../robots-schedule.json, logic in ./schedule.mjs): inside a scheduled
+ * window its variant, otherwise `standard`. Switching and restoring therefore
+ * need no deploy, cron, laptop or manual step; the schedule itself changes
+ * only through a reviewed PR, which the guarded deploy-e2e-fixture.yml
+ * workflow ships. Nothing in a request (query, header, cookie, method) can
+ * change the choice, and no endpoint reads or writes configuration.
+ *
+ * A manual override (deploy-time vars from that workflow) is bounded: at most
+ * MAX_OVERRIDE_MS long, ignored outside its approved interval, and ignored
+ * while a schedule window is active, so it can neither outlive its approval
+ * nor defeat a scheduled test or its restoration.
+ *
+ * `standard` is the long-standing content; the other variants exist only for
+ * time-boxed production acceptance tests of Policy Baseline & Verify
+ * (website-regression, ruleset-only and mixed outcomes).
+ *
+ * Workers freeze `Date.now()` during execution and advance it on I/O; at the
+ * start of `fetch` it is the request's arrival time, which is what the
+ * schedule is evaluated against.
  */
+import ROBOTS_SCHEDULE from "../robots-schedule.json";
+import { FAILSAFE_VARIANT, activeOverride, desiredVariant } from "./schedule.mjs";
 
 const ROBOTS_TXT = `User-agent: *
 Allow: /
@@ -81,6 +97,47 @@ export function resolveRobotsVariant(value: string | undefined): RobotsVariant {
     : "standard";
 }
 
+/** Why a variant is served, sent as `X-Fixture-Robots-Source`. */
+export type RobotsSource = "schedule" | "default" | "override" | "failsafe";
+
+type Env = {
+  ROBOTS_OVERRIDE_VARIANT?: string;
+  ROBOTS_OVERRIDE_FROM?: string;
+  ROBOTS_OVERRIDE_UNTIL?: string;
+};
+
+/**
+ * The variant to serve at `nowMs`. Pure and deterministic, so tests inject
+ * the time; the Worker passes the request time.
+ */
+export function selectRobotsVariant(
+  nowMs: number,
+  env: Env = {},
+  schedule: unknown = ROBOTS_SCHEDULE,
+): { variant: RobotsVariant; source: RobotsSource } {
+  const desired = desiredVariant(schedule, new Date(nowMs));
+  if (desired.problems.length > 0) return { variant: "standard", source: "failsafe" };
+  if (desired.variant !== FAILSAFE_VARIANT) {
+    const variant = resolveRobotsVariant(desired.variant);
+    // A scheduled variant this build does not serve fails safe too.
+    return variant === desired.variant
+      ? { variant, source: "schedule" }
+      : { variant: "standard", source: "failsafe" };
+  }
+  const override = activeOverride(
+    {
+      variant: env.ROBOTS_OVERRIDE_VARIANT,
+      from: env.ROBOTS_OVERRIDE_FROM,
+      until: env.ROBOTS_OVERRIDE_UNTIL,
+    },
+    nowMs,
+    Object.keys(ROBOTS_VARIANTS),
+  );
+  return override
+    ? { variant: resolveRobotsVariant(override), source: "override" }
+    : { variant: "standard", source: "default" };
+}
+
 const LLMS_TXT = `# CrawlPact E2E Fixture
 
 > A minimal, version-controlled test fixture site used by CrawlPact's own
@@ -108,18 +165,20 @@ const HOMEPAGE_HTML = `<!doctype html>
 </html>
 `;
 
-type Env = { ROBOTS_VARIANT?: string };
-
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
 
     if (pathname === "/robots.txt") {
-      const variant = resolveRobotsVariant(env.ROBOTS_VARIANT);
-      return new Response(ROBOTS_VARIANTS[variant], {
+      const { variant, source } = selectRobotsVariant(Date.now(), env);
+      // no-store: a scheduled variant must never be served from a cache after
+      // its window ends.
+      return new Response(request.method === "HEAD" ? null : ROBOTS_VARIANTS[variant], {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store",
           "X-Fixture-Robots-Variant": variant,
+          "X-Fixture-Robots-Source": source,
         },
       });
     }

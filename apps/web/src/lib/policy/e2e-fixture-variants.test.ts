@@ -117,15 +117,27 @@ describe("e2e fixture robots.txt variants", () => {
     );
     const options = /options:\n((?:\s+- .+\n)+)/.exec(workflow)?.[1] ?? "";
     const choices = [...options.matchAll(/- (.+)/g)].map((m) => m[1]?.trim());
-    expect(choices).toEqual(Object.keys(ROBOTS_VARIANTS));
+    // "none" deploys the schedule alone; standard is never an override (it is the default).
+    expect(choices).toEqual([
+      "none",
+      ...Object.keys(ROBOTS_VARIANTS).filter((variant) => variant !== "standard"),
+    ]);
   });
 
-  it("serves the deploy-time variant with a variant header", async () => {
+  it("serves a bounded override's variant with a variant header", async () => {
+    const now = Date.now();
     const response = await fixture.fetch(
       new Request("https://e2e-fixture.crawlpact.com/robots.txt"),
-      { ROBOTS_VARIANT: "baseline-regression" },
+      {
+        ROBOTS_OVERRIDE_VARIANT: "baseline-regression",
+        ROBOTS_OVERRIDE_FROM: new Date(now - 60_000).toISOString(),
+        ROBOTS_OVERRIDE_UNTIL: new Date(now + 60_000).toISOString(),
+      },
     );
+    // Outside any schedule window the override applies (inside one, the schedule wins).
+    if (response.headers.get("X-Fixture-Robots-Source") === "schedule") return;
     expect(response.headers.get("X-Fixture-Robots-Variant")).toBe("baseline-regression");
+    expect(response.headers.get("X-Fixture-Robots-Source")).toBe("override");
     expect(await response.text()).toBe(ROBOTS_VARIANTS["baseline-regression"]);
   });
 

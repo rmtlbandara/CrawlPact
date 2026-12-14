@@ -158,22 +158,47 @@ switch its robots.txt between version-controlled variants (`apps/e2e-fixture/src
 - **Schedule:** `apps/e2e-fixture/robots-schedule.json` lists UTC windows `[from, to)` with a
   variant and a purpose. Outside every window the fixture serves `standard`. Windows may not
   overlap or last more than 14 days. The file also pins each variant's SHA-256, and a unit test
-  keeps those hashes equal to the served content.
-- **Reconciler:** `.github/workflows/reconcile-e2e-fixture.yml` runs twice an hour (minutes 17 and 47) from
-  `main`. `scripts/e2e-fixture-reconcile.mjs` compares the scheduled variant with the served
-  `X-Fixture-Robots-Variant` header and SHA-256, and the workflow deploys only the fixture Worker
-  when they differ, then verifies both. An invalid schedule fails safe to `standard`. A missed run
-  is corrected on the next run. It does not depend on any laptop being online. GitHub's
-  scheduler is best-effort: it fired no run at all in the first three hours after the workflow was
-  added (2026-12-14), so check `gh run list --workflow reconcile-e2e-fixture.yml --event schedule`
-  before relying on it, and keep a dated fallback check for any switch a test depends on.
-- **Changing the schedule** needs a reviewed PR to `main`. Dry-run a time locally with
-  `RECONCILE_NOW=2026-12-22T00:00:00Z node scripts/e2e-fixture-reconcile.mjs`.
-- **Manual switch:** `deploy-e2e-fixture.yml` (typed `DEPLOY FIXTURE`, `main` only) shares the
-  `deploy-e2e-fixture` concurrency group. The next scheduled reconcile returns the fixture to the
-  schedule, so for a manual test longer than a few minutes, add a window instead.
-- **Emergency stop:** disable the "Reconcile e2e fixture" workflow in GitHub Actions, then
-  dispatch `deploy-e2e-fixture.yml` with `standard`.
+  keeps those hashes equal to the served content. Past windows stay in the file as history.
+- **Request-time switching (since 2026-12-14):**
+  - The schedule is bundled into the fixture Worker, which evaluates it on every robots.txt
+    request against the request's UTC time (`selectRobotsVariant`, logic in
+    `apps/e2e-fixture/src/schedule.mjs`).
+  - Switching into a window and restoring `standard` at its end need no deploy, cron, laptop or
+    manual step.
+  - Anything invalid fails safe to `standard`: the schedule, the clock, or a variant this build
+    lacks.
+  - Responses carry `Cache-Control: no-store`, `X-Fixture-Robots-Variant`, and
+    `X-Fixture-Robots-Source` (`schedule`, `default`, `override` or `failsafe`).
+  - Nothing in a request can change the choice: query, header, cookie and method are all ignored.
+- **Changing the schedule** needs a reviewed PR to `main`. The merge deploys the fixture through
+  `deploy-e2e-fixture.yml` (push trigger, fixture paths only). That run verifies the live response
+  against the schedule (GET and HEAD, SHA-256, cache header) with `scripts/e2e-fixture-check.mjs`.
+  Preview what the schedule says at any time with
+  `CHECK_NOW=2026-12-22T03:00:00Z node scripts/e2e-fixture-check.mjs`.
+- **Check the live fixture any time:** `node scripts/e2e-fixture-check.mjs`. It is read-only and
+  exits 1 on a mismatch.
+- **Manual override:** dispatch `deploy-e2e-fixture.yml` from `main`, with:
+  - the typed confirmation `DEPLOY FIXTURE`;
+  - an allowlisted `override_variant`;
+  - `override_minutes` from 1 to 240.
+
+  The override:
+  - is written as deploy-time vars with its approved `[from, until)`;
+  - is recorded in the run's summary (who and when);
+  - expires by itself;
+  - is ignored while a schedule window is active, so it cannot hold up a scheduled test or its
+    restoration.
+
+  Dispatching with `none` redeploys the schedule alone, which ends any override immediately.
+
+- **Reconciler:** `.github/workflows/reconcile-e2e-fixture.yml` (minutes 17 and 47). It redeploys
+  the current fixture code only when the served file differs from the schedule and no override is
+  live. It is now a safety net, not the switching mechanism. GitHub's scheduler is best-effort: it
+  fired no run at all in the workflow's first hours (2026-12-14).
+- **Emergency stop:** revert the schedule change (the revert's merge redeploys), or dispatch
+  `deploy-e2e-fixture.yml` with `none` after a schedule PR removes the window. The previous
+  fixture version can also be restored with `wrangler rollback` for `crawlpact-e2e-fixture` only.
+  Never touch `crawlpact-web`.
 
 ## Reconciling a subscription against Paddle
 
