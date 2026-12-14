@@ -227,7 +227,13 @@ production; `app.crawlpact.com` → the same `crawlpact-web` Worker, since Phase
   (`apps/e2e-fixture/`), **not** the main `crawlpact-web` app. Test infrastructure only: a real,
   CrawlPact-controlled scan target for two required e2e tests (`auth-and-account.spec.ts`) that
   need a genuine, publicly-resolvable HTTP origin — see `docs/status/KNOWN_RISKS.md`'s "SSRF-safe
-  deterministic scanner test target" entry. Never referenced by production app code.
+  deterministic scanner test target" entry. Never referenced by production app code. Its
+  robots.txt is one of a fixed set of version-controlled variants (`ROBOTS_VARIANTS` in
+  `apps/e2e-fixture/src/worker.ts`; `standard` is the long-standing content), chosen at deploy time
+  by the `ROBOTS_VARIANT` var and reported in the `X-Fixture-Robots-Variant` response header. It is
+  deployed only by the manual `deploy-e2e-fixture.yml` workflow (from `main`, typed confirmation
+  `DEPLOY FIXTURE`), which touches nothing but this Worker. Rollback: dispatch it again with
+  variant `standard`.
 - `preview.crawlpact.com` — ~~the CrawlPact-owned Custom Domain preview is migrating to... it is
   not yet provisioned in Cloudflare...~~ **Live, confirmed 2026-09-10** — attached to the
   `crawlpact-web-preview` Worker (domain id `18bdcde0ffbbda79ef37fe35748a3455b20317e8`), enabled.
