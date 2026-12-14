@@ -2,8 +2,14 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { RULESET_2026_12_1, buildBaselineExpectations, compareBaseline } from "@crawlpact/policy";
+import {
+  RULESET_2026_12_1,
+  RULESET_2026_12_2,
+  buildBaselineExpectations,
+  compareBaseline,
+} from "@crawlpact/policy";
 import type {
+  BaselineExpectations,
   BaselineForComparison,
   BaselineObservation,
   RegistryCrawlerInput,
@@ -167,5 +173,158 @@ describe("e2e fixture robots.txt variants", () => {
     expect(regressed.outcome).toBe("website_regression");
     expect(regressed.details.causes).toEqual(["website"]);
     expect(regressed.details.mismatches.map((m) => m.token)).toEqual(["GPTBot"]);
+  });
+});
+
+// The two production baselines behind the scheduled acceptance tests (the
+// owner's weekly-monitored domain for the notification/de-duplication sweeps
+// and recovery, and the Free QA domain for the January recovery) were approved
+// under 2026.12.1 against `standard`, before 2026.12.2 went live. Both store
+// exactly these expectations (25 tokens, path "/", CCBot and GPTBot blocked).
+// These tests replay them under 2026.12.2 so the scheduled plan's expected
+// outcomes are pinned by the real classifier, not by a version-id comparison.
+const PRODUCTION_TOKENS: [string, string][] = [
+  ["Amazonbot", "mixed"],
+  ["Amzn-SearchBot", "search"],
+  ["Amzn-User", "user_triggered"],
+  ["Applebot", "mixed"],
+  ["Applebot-Extended", "training"],
+  ["bingbot", "search"],
+  ["CCBot", "research"],
+  ["ChatGPT-User", "user_triggered"],
+  ["Claude-SearchBot", "search"],
+  ["Claude-User", "user_triggered"],
+  ["ClaudeBot", "training"],
+  ["Google-CloudVertexBot", "agent"],
+  ["Google-Extended", "training"],
+  ["Googlebot", "search"],
+  ["GoogleOther", "unknown"],
+  ["GPTBot", "training"],
+  ["Meta-ExternalAds", "advertising_validation"],
+  ["Meta-ExternalAgent", "training"],
+  ["Meta-ExternalFetcher", "agent"],
+  ["Meta-WebIndexer", "search"],
+  ["OAI-AdsBot", "advertising_validation"],
+  ["OAI-SearchBot", "search"],
+  ["Perplexity-User", "user_triggered"],
+  ["PerplexityBot", "search"],
+];
+const crawlerId = (token: string) => `crw_${token.toLowerCase().replace(/-/g, "_")}`;
+const PRODUCTION_EXPECTATIONS = {
+  schemaVersion: 1,
+  tokens: [
+    ...PRODUCTION_TOKENS.map(([token, purpose]) => ({
+      token,
+      crawlerId: crawlerId(token),
+      purpose,
+      source: "registry",
+    })),
+    { token: "*", crawlerId: null, purpose: "unknown", source: "wildcard_fallback" },
+  ],
+  paths: ["/"],
+  expected: "AAAAAABAAAAAAAABAAAAAAAAA",
+} as unknown as BaselineExpectations;
+const PRODUCTION_REGISTRY = "8d192f1d-3c44-4f83-9cea-32e56fc54092";
+const PRODUCTION_CRAWLERS = PRODUCTION_TOKENS.map(([token, purpose]) => ({
+  id: crawlerId(token),
+  name: token,
+  operatorName: "registry",
+  userAgentToken: token,
+  purpose,
+  lifecycleStatus: "active",
+})) as RegistryCrawlerInput[];
+
+const scheduledBaseline: BaselineForComparison = {
+  expectations: PRODUCTION_EXPECTATIONS,
+  registryVersion: PRODUCTION_REGISTRY,
+  rulesetVersion: RULESET_2026_12_1,
+  referenceRobotsHash: sha256(ROBOTS_VARIANTS.standard),
+  preset: "maximum_ai_visibility",
+};
+const observedUnder = (text: string, rulesetVersion: string): BaselineObservation => ({
+  kind: "observed",
+  robotsText: text,
+  statusCode: 200,
+  robotsHash: sha256(text),
+  registryCrawlers: PRODUCTION_CRAWLERS,
+  registryVersion: PRODUCTION_REGISTRY,
+  rulesetVersion,
+});
+const STANDARD = ROBOTS_VARIANTS.standard;
+const REGRESSION = ROBOTS_VARIANTS["baseline-regression"];
+const manualMatch = { outcome: "match" as const, observedRobotsHash: sha256(STANDARD) };
+const regressed = {
+  outcome: "website_regression" as const,
+  observedRobotsHash: sha256(REGRESSION),
+};
+
+describe("scheduled acceptance baselines (approved under 2026.12.1) replayed under 2026.12.2", () => {
+  it("reconstructs the stored expectations from the fixture under 2026.12.1", () => {
+    const rebuilt = buildBaselineExpectations({
+      referenceText: STANDARD,
+      crawlers: PRODUCTION_CRAWLERS,
+      paths: ["/"],
+      maxPaths: 3,
+      rulesetVersion: RULESET_2026_12_1,
+    });
+    expect(rebuilt.expected).toBe(PRODUCTION_EXPECTATIONS.expected);
+    expect(rebuilt.tokens.map((t) => t.token)).toEqual(
+      PRODUCTION_EXPECTATIONS.tokens.map((t) => t.token),
+    );
+  });
+
+  it.each([
+    ["standard", STANDARD],
+    ["baseline-regression", REGRESSION],
+  ])("reads %s identically under both rulesets on every stored cell", (_name, text) => {
+    for (const prior of [[], [manualMatch]]) {
+      const result = compareBaseline(
+        scheduledBaseline,
+        observedUnder(text, RULESET_2026_12_2),
+        prior,
+      );
+      expect(result.details.ruleset.cellsChangedBySemantics).toBe(0);
+      expect(result.details.causes).not.toContain("ruleset");
+    }
+  });
+
+  it("sweep 1: the regression is a website regression, not a mixed change", () => {
+    const sweep1 = compareBaseline(
+      scheduledBaseline,
+      observedUnder(REGRESSION, RULESET_2026_12_2),
+      [manualMatch],
+    );
+    expect(sweep1.outcome).toBe("website_regression");
+    expect(sweep1.details.causes).toEqual(["website"]);
+    expect(sweep1.details.mismatches.map((m) => m.token)).toEqual(["GPTBot"]);
+  });
+
+  it("sweep 2: the same file is the same outcome and hash, so the notification de-dupes", () => {
+    const sweep2 = compareBaseline(
+      scheduledBaseline,
+      observedUnder(REGRESSION, RULESET_2026_12_2),
+      [regressed, manualMatch],
+    );
+    expect(sweep2.outcome).toBe("website_regression");
+    expect(sweep2.details.observedHashChangedSincePrevious).toBe(false);
+  });
+
+  it("recovery: restoring standard is a match, not a ruleset-only change", () => {
+    for (const prior of [
+      [regressed, regressed, manualMatch],
+      [regressed, manualMatch],
+    ]) {
+      const recovery = compareBaseline(
+        scheduledBaseline,
+        observedUnder(STANDARD, RULESET_2026_12_2),
+        prior,
+      );
+      expect(recovery.outcome).toBe("match");
+      expect(recovery.details.ruleset).toMatchObject({
+        baselineVersion: RULESET_2026_12_1,
+        observedVersion: RULESET_2026_12_2,
+        cellsChangedBySemantics: 0,
+      });
+    }
   });
 });

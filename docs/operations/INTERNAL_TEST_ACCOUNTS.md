@@ -85,8 +85,18 @@ billing activity.
   The server refuses an assertion whose counter is not higher than the stored one (clone
   protection), so save the authenticator's credential state after every sign-in.
 - **Only the documented accounts:** a QA account created outside the four names above must be
-  classified straight away. `CrawlPact Internal QA` (`0c87b0d7…`, 2026-12-10) was not; see
-  RISK-064.
+  classified straight away. `CrawlPact Internal QA` (`0c87b0d7…`, 2026-12-10) was not until
+  2026-12-14 (RISK-064, archived as ARC-047). It is now classified and its grant revoked.
+- **Unclassified accounts reviewed 2026-12-14 (left as they are):**
+  - `d651231b…` (created 2026-09-07, Free, one saved domain, regular sign-ins). The 2026-12-10
+    billing reconciliation describes it as a second owner-held account whose 2026-09-11 checkout
+    landed on the owner's Paddle customer. It is not a dedicated QA account: its name does not
+    start with `CrawlPact Internal QA` and it has billing history, so the classification rule
+    forbids it. If the owner confirms it is theirs, it stays counted as an ordinary account or is
+    closed through the normal deletion flow; it is not reclassified.
+  - `5bbc368f…` (created 2026-09-11, Free, no domains, one session, no grants or admin history).
+    Nothing establishes who owns it, so it is treated as a genuine external account.
+    Low activity or no subscription is never a reason to classify an account.
 - **Fixture policy changes:** change `e2e-fixture.crawlpact.com`'s robots.txt only through the
   reviewed schedule (`apps/e2e-fixture/robots-schedule.json`, applied hourly by "Reconcile e2e
   fixture") or, for a test of a few minutes, the manual `deploy-e2e-fixture.yml` workflow. The next

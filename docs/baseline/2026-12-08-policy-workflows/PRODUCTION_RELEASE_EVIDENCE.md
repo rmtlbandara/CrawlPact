@@ -1180,3 +1180,132 @@ Full report: `docs/registry/REGISTRY_REVERIFICATION_2026-12-14.md` (primary sour
 - **Growth review reminders:** unbound T3 tasks for 2027-02-06 (December release, 60-day),
   2027-02-12 (October release, 120-day) and 2027-04-07 (December release, 120-day). Each writes its
   review here through a PR.
+
+## Targeted closure — 2026-12-14
+
+Follow-up pass the same morning, after the final execution above. Nothing here redeployed
+production; production still serves Worker `0c570dea` (`14898b5`).
+
+### RISK-064 closed (ARC-047)
+
+- **Before:** the owner reported the change as done, but production showed no classification, no
+  revocation and no audit row (newest audit entry 2026-12-10). No admin write had reached the
+  production Worker since 08:00Z. The owner's admin session dated from 02:32Z.
+- **First attempt (Chrome, app.crawlpact.com, labelled "Production"):** the classify action was
+  refused server-side: "This action requires you to re-verify your passkey". That is the 5-minute
+  recent-authentication rule.
+- **Re-verification:** the session was signed out, and a passkey sign-in was started. The owner
+  approved it with Touch ID, which created a new admin session at 10:03:22Z. No authentication
+  step was bypassed, and nothing was written to the database directly.
+- **Actions (Super Admin UI):**
+  - Users → `0c87b0d7…` → Classify as internal test, with the documented reason. The page
+    confirmed "Classified as an internal test account".
+  - Entitlements → the only active grant (CrawlPact Internal QA, solo, "for testing", expiring
+    2026-12-31 03:50Z; checked against D1 as `4e29a8b3-5403-…` before acting) → Revoke. The page
+    confirmed "Entitlement revoked".
+- **Independent check (production D1, read-only):**
+  - `is_internal_test=1`, and the plan is back to `free`;
+  - `revoked_at` 2026-12-14T10:04:25Z, and no unrevoked grant remains;
+  - audit id 15, `user.classify_internal_test`, at 10:03:52Z;
+  - audit id 16, `entitlement.revoke`, at 10:04:25Z;
+  - still one active subscription, and 8 internal-test accounts in total.
+- **Metrics:** product analytics and admin revenue queries exclude `is_internal_test` accounts
+  (`lib/admin/product-analytics.ts`, `lib/admin/revenue.ts`).
+
+### Other unclassified accounts
+
+- **Decision:** `d651231b…` and `5bbc368f…` were reviewed and left unclassified.
+  `INTERNAL_TEST_ACCOUNTS.md` has the reasons.
+- **Why not classify them:** neither name starts with `CrawlPact Internal QA`, which the
+  classification rule requires.
+- **`d651231b…`:** has billing history.
+- **`5bbc368f…`:** nothing establishes who owns it.
+
+### Scheduled tests under ruleset 2026.12.2
+
+**Baselines replayed.** These are the two production baselines behind the scheduled tests, read
+from D1:
+
+- the owner's `5e903242…` (notification sweeps and Agency recovery);
+- the Free QA `b5d65ea1…` (January recovery).
+
+Both were approved under 2026.12.1 with identical expectations: 25 tokens, path `/`, CCBot and
+GPTBot blocked. A new test, "scheduled acceptance baselines…" in `e2e-fixture-variants.test.ts`,
+replays those exact expectations under 2026.12.2 with the real classifier. For both `standard` and
+`baseline-regression`, `cellsChangedBySemantics` is 0: neither file has a Googlebot group or a `$`
+rule.
+
+**Expected outcomes, unchanged:**
+
+| Step                          | Expected                                                                     |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| Sweep 1 (2026-12-22)          | `website_regression`, cause `website`, GPTBot the only mismatch              |
+| Sweep 2 (2026-12-29)          | `website_regression`, same file hash, so the notification dedupe key repeats |
+| De-duplication                | still exactly 1 `baseline_verification` notification                         |
+| Agency recovery (about 01-05) | `match`, not `ruleset_only_change`                                           |
+| Free January recovery (01-01) | `match`                                                                      |
+
+**Plan changes:**
+
+- No baseline, timestamp or due date was changed.
+- The 2027-01-06 evidence task now states these expectations, and treats any other production
+  outcome as a finding.
+
+**Scheduled mixed-change notification:** the existing schedule cannot produce one, because the
+ruleset change does not touch these cells. The acceptance procedure for the next genuine registry
+or ruleset release is in RISK-063.
+
+### Paddle connector restored and re-checked
+
+- **Connection:** the Paddle connector answered again (seller `slr_01ky57…`, CrawlPact). No
+  re-authorization was needed.
+- **One active subscription:** next billing 2027-01-10. No scheduled change. Last updated
+  2026-12-10, so it is unchanged since before this pass.
+- **Test discount:** no code, `enabled_for_checkout` false, still attached to that subscription.
+  The two other 98% codes have reached their usage limit (2/2).
+- **No duplicate charge:** the only completed transaction since 2026-11-11 is the 2026-12-10
+  checkout. The 12-11 `ready` row is a zero-charge payment-method-change transaction.
+- **Webhooks:** none since 12-11 (6 processed, 1 ignored). No checkout-account mismatch hold.
+- **Key health:** `ok=1` daily on 12-12, 12-13 and 12-14, with no missing permissions. The key
+  keeps its restricted permission set (ARC-045).
+- **Changes:** nothing was changed in Paddle.
+
+### Registry candidate preparation
+
+- **Bingbot:** its JavaScript-rendered source page was read in Chrome and matches the registry:
+  token `bingbot`, the standard crawler (`search`), active, and it honours robots.txt. All 24
+  entries are now verified. See the addendum in `docs/registry/REGISTRY_REVERIFICATION_2026-12-14.md`.
+- **Google-Agent robots caveat:** not shipped yet. The caveat consistency test requires a crawler
+  page alongside it, and that page cannot go live before the crawler is in the active registry. So
+  the caveat, its page and the DuckAssistBot page belong in the release-candidate PR.
+- **Next step:** an unbound T3 task on 2027-01-07 (`d2beafdc`) checks that the scheduled tests have
+  finished, re-fetches every source, and opens that PR without automerge. Publication stays an
+  owner action with a passkey step-up.
+
+### RISK-065 re-checked
+
+`scan_diffs`, the only place a ruleset-only difference is labelled `website_drift`, is only
+written, never read:
+
+- no page, API, export or notification uses it;
+- the customer-visible timeline and notifications come from change attribution, which is correct
+  for ruleset-only changes;
+- policy evaluation is unaffected.
+
+Customer-facing impact today: none. No runtime change was made.
+
+### Health (read-only, about 10:00Z)
+
+- **Alerts and jobs:** no open alerts. All six 03:00Z jobs completed on 12-13 and 12-14:
+  - `monitoring_sweep` selected 0 domains (the owner's fixture domain is next due 2026-12-21
+    04:21Z);
+  - growth collection: `gsc=ok`.
+- **Database:** migrations 50/50, the only active ruleset is `rules_2026_12_2`, the active
+  registry is still 2026.09.1.
+- **Hosts and headers:**
+  - `crawlpact.com/app` returns 308 to `app.crawlpact.com/app`;
+  - an anonymous request to `/admin/` returns 302 to `/sign-in`;
+  - both hosts send HSTS with preload, CSP, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy and
+    Permissions-Policy.
+- **Bing Webmaster Tools:** the session is still signed in: 0 clicks and 82 impressions over
+  3 months, unchanged from the morning's evidence.
