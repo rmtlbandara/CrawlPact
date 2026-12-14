@@ -1,0 +1,18 @@
+{
+  "$comment": "Which robots.txt variant e2e-fixture.crawlpact.com must serve, and when. Read hourly by .github/workflows/reconcile-e2e-fixture.yml, which deploys the fixture whenever the served variant or its SHA-256 differs from this file. Outside every window the fixture serves `default` (always standard). Changing this file is the only way to schedule a variant: it needs a reviewed PR to main. Windows are UTC, half-open [from, to), never overlap and last at most 14 days. See docs/operations/RUNBOOK.md, 'Scheduled e2e fixture variants'.",
+  "default": "standard",
+  "variantSha256": {
+    "standard": "db6ba1e0ee2148f4de6b7cc51d55d7c1e58e1e0204371277ca1c21efa2bab29e",
+    "baseline-regression": "5cd89f22b53768350499230430f9402033e0ecc985b89d3552ea1573fa1ac372",
+    "ruleset-fallback": "7f04b0cdae566d4018bb55977d5b38ce9b7d501511453c565265648d5787f957",
+    "ruleset-fallback-regression": "ffb99fdcd91b71e00f8cb1c8a8b3abbdf992fdc2e3bf5b903da00e7bc7eae08f"
+  },
+  "windows": [
+    {
+      "from": "2026-12-21T06:00:00.000Z",
+      "to": "2026-12-30T06:00:00.000Z",
+      "variant": "baseline-regression",
+      "purpose": "RISK-063 scheduled notification acceptance: the owner-account fixture baseline is regressed for the 2026-12-22 and 2026-12-29 monitoring sweeps (2026-12-30 retry), then restored before the 2027-01-01 recovery checks."
+    }
+  ]
+}
