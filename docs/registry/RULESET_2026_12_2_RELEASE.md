@@ -6,9 +6,11 @@ Last verified: 2026-12-14
 
 # Ruleset 2026.12.2 (`rules_2026_12_2`) — release note
 
-**Date:** 2026-12-14. **State:** code and migration merged-pending; **not yet deployed**. Migration
-`0050_ruleset_2026_12_2.sql` publishes and activates the ruleset when it is applied by the next
-production deploy, exactly like 0045 (2026.10.1) and 0046 (2026.12.1).
+**Date:** 2026-12-14. **State:** **deployed and active in production** since 2026-12-14T09:26Z (PR
+#280, commit `14898b5`, Worker `0c570dea`, deploy run 49252309572, smoke 43/43). Migration
+`0050_ruleset_2026_12_2.sql` published and activated it, exactly like 0045 (2026.10.1) and 0046
+(2026.12.1); production D1 shows exactly one active ruleset, `rules_2026_12_2`. Preview applied the
+same migration first (deploy-preview run 49246289411).
 
 **Why:** the 2026-12-14 ruleset correctness review of 2026.12.1 found four genuine defects (D1–D4).
 Each one changes results or scores, so under the replay rule (below) they ship as a new ruleset,

@@ -937,30 +937,33 @@ summary through the research correction process, or record that an immutable pub
   Verify live". Re-check sources by 2027-03-31.
 - **Owner**: Product · **Status**: open.
 
-### RISK-063 — Registry-only, ruleset-only, mixed and scheduled-notification baseline outcomes are not production-verified (found 2026-12-14)
+### RISK-063 — Registry-only baseline outcome and the scheduled regression notification are not yet production-verified (found 2026-12-14; narrowed 2026-12-14)
 
 - **Category**: Release verification · **Severity**: P3
-- **Impact**: Policy Baseline & Verify's website-regression outcome is production-verified
-  (2026-12-14). The registry-only, ruleset-only and mixed outcomes, and the scheduled regression
-  notification with deduplication, are verified only against real D1 in integration tests
-  (`baseline-version-attribution.integration.test.ts`, `policy-workflows.integration.test.ts`). A
-  deployment-specific defect in those paths would not be caught before a customer sees it.
-- **Why it cannot be closed now**: Approval and Verify read the globally active registry and
-  ruleset. Producing these outcomes in production for QA would need a fabricated global release
-  or a live ruleset flip. Preview has no admin account, and creating one needs a direct database
-  write. The scheduled notification needs an account with monitoring and two real weekly sweeps.
-- **Closure**: run the acceptance procedure in
-  `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md` ("Final production
-  acceptance — 2026-12-14") at the next genuine registry release or ruleset publication. The
-  scheduled-notification part has its own dated procedure ("Operational closure — 2026-12-14"). It
-  is **in progress** in the owner's own account (Agency, weekly; the owner asked for it to be used
-  for testing), so no QA plan grant is needed. Baseline approved and Verify `match` on 2026-12-14.
-  Regression fixture 2026-12-21, sweep 1 2026-12-22, sweep 2 2026-12-29, restore by 12-30,
-  recovery about 2027-01-05. Each step is a scheduled task.
-- **Next genuine release (2026-12-14 research)**: the 180-day source re-verification falls due from
-  2026-12-28 for the crawlers last verified 2026-07-01. DuckAssistBot (DuckDuckGo) has an official
-  help page and is a candidate addition. Publish only through registry governance, never for QA.
-- **Owner**: Engineering · **Status**: monitoring — scheduled-notification run in progress (result due 2027-01-06); other outcomes await the next genuine release.
+- **Production-verified on 2026-12-14** (`docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md`):
+  - `website_regression` (final acceptance, Free QA account);
+  - `ruleset_only_change` and `mixed_change`, using the genuine ruleset 2026.12.2 publication
+    (#280, Worker `0c570dea`). The baselines were approved under 2026.12.1 against the CrawlPact-owned
+    fixture's `ruleset-fallback` variant and matched before the deploy; after the deploy the
+    Agency QA account read `ruleset_only_change` (cause `ruleset`, 1 cell, 0 website mismatches) and
+    the Pro QA account, with the fixture's `ruleset-fallback-regression` variant, read
+    `mixed_change` (causes `website` + `ruleset`; GPTBot the only website mismatch). Registry
+    unchanged throughout; 0 notifications (manual Verify never notifies).
+- **Still open:**
+  - **Scheduled regression notification and de-duplication** — in progress in the owner's account
+    (domain `de1936d0…`): sweeps 2026-12-22 and 2026-12-29, recovery about 2027-01-05, result
+    written on 2027-01-06. The fixture is switched by the hourly "Reconcile e2e fixture" GitHub
+    Actions workflow (#279, `apps/e2e-fixture/robots-schedule.json`), so it no longer depends on
+    a laptop being awake; the dated T3 tasks only record evidence.
+  - **Registry-only** — needs a genuine registry release. The 2026-12-14 source re-verification
+    (`docs/registry/REGISTRY_REVERIFICATION_2026-12-14.md`) found one warranted: add DuckAssistBot
+    (and Google-Agent once its robots caveat ships). It is held until the scheduled tests above
+    finish, because a new registry version would change their expected outcomes. Then: owner
+    registry-release approval (passkey step-up) → publish → Verify on a fixture baseline approved
+    under 2026.09.1 → expect `registry_only_change`.
+  - **Mixed via the scheduled path** (notification for a mixed change) remains integration-verified
+    only; the manual Verify above proves the attribution, not the notification.
+- **Owner**: Engineering · **Status**: monitoring — scheduled-notification result due 2027-01-06; registry-only after the held registry release.
 
 ### RISK-064 — A QA account outside the documented set is unclassified and holds an active grant (found 2026-12-14)
 
@@ -986,7 +989,7 @@ summary through the research correction process, or record that an immutable pub
 ### RISK-065 — Ruleset 2026.12.2 changes scores and crawler results for new scans (found 2026-12-14)
 
 - **Category**: Product behaviour / monitoring · **Severity**: P3
-- **Impact**: once migration 0050 is applied, new scans use ruleset 2026.12.2
+- **Impact**: since 2026-12-14T09:26Z (migration 0050 applied, Worker `0c570dea`), new scans use ruleset 2026.12.2
   (`docs/registry/RULESET_2026_12_2_RELEASE.md`). A site with a 4xx robots.txt is scored on an
   empty policy instead of the error page, a 429 robots.txt becomes incomplete, a site without
   `/sitemap.xml` gains about 3 points, and Applebot's result changes on any file that names
@@ -998,9 +1001,16 @@ summary through the research correction process, or record that an immutable pub
   `ruleset.test.ts` and a differential probe against origin/main before merge). Findings and
   reports name their ruleset version; rollback via `rollbackRulesetVersion` to `rules_2026_12_1`
   restores the old behaviour for new scans. Roll the ruleset back **before** any Worker rollback.
-- **Opportunity**: this is a genuine ruleset publication, so the ruleset-only baseline outcome in
-  RISK-063 can be verified on it without fabricating a release.
-- **Owner**: Engineering · **Review date**: 2027-01-15 · **Status**: open (pending deploy).
+- **Notifications**: a ruleset-only difference does not trigger a policy-change notification:
+  change attribution (`lib/change-attribution.ts`) compares resource content hashes and registry
+  identity, so the same robots.txt under a new ruleset is `no_change`. The scan-history diff row
+  (`scan_diffs`) is still written when crawler results differ and is labelled `website_drift`,
+  because `computeScanDrift` knows only registry drift. Cosmetic, history view only; fix if a
+  customer reports it.
+- **Used for RISK-063**: this genuine ruleset publication verified the ruleset-only and mixed
+  baseline outcomes in production on 2026-12-14 (PRODUCTION_RELEASE_EVIDENCE.md, "Final
+  execution — 2026-12-14").
+- **Owner**: Engineering · **Review date**: 2027-01-15 · **Status**: monitoring (deployed 2026-12-14).
 
 ## How to update this document
 

@@ -1,10 +1,10 @@
 ---
 Document owner: Engineering owner
 Status: current-authoritative
-Last verified: 2026-12-14 (operational closure: duplicate Agency subscription reconciled read-only — no duplicate charge, no refund; cross-account checkout attribution and the 8-day weekly cadence fixed and deployed (#276); internal test accounts blocked from live checkout; scheduled-notification acceptance in progress in the owner's account (result due 2027-01-06); RISK-063 and RISK-064 still open. Earlier the same day: final production acceptance. See docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md, "Operational closure — 2026-12-14")
-Repository commit: ae4fcd686b576526690567a1b00596ef4d013eb1 is the production Worker's code (PR #276). Later main commits are docs only
-Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains). Worker version f9d2a083-49e0-482c-aaac-23a8bcfd6f7c (2026-12-14T04:34Z via deploy-production.yml run 49212144897, smoke 43/43). Rollback target e3a7f80b (028fad5, same secrets)
-Database migration version: 0049_security_events_rate_limit_index.sql (49/49 applied to production). Active ruleset rules_2026_12_1 (2026.12.1); rules_2026_10_1 retained inactive. Pending, not deployed: migration 0050 publishes and activates rules_2026_12_2 (2026.12.2) on the next production deploy — docs/registry/RULESET_2026_12_2_RELEASE.md, RISK-065
+Last verified: 2026-12-14 (final execution: ruleset 2026.12.2 deployed and active (#280, Worker 0c570dea, migration 0050); ruleset-only and mixed baseline outcomes production-verified with internal QA accounts; e2e fixture switching moved to an hourly GitHub Actions reconciler (#279); registry source re-verification done, release candidate held until the scheduled tests finish; scheduled-notification acceptance still in progress in the owner's account (result due 2027-01-06); RISK-064 still needs the owner's passkey. See docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md, "Final execution — 2026-12-14")
+Repository commit: 14898b52e96790bb7605aa3f0ca4ce713b7cf83c is the production Worker's code (PR #280, ruleset 2026.12.2). Later main commits are docs only
+Production deployment identifier: crawlpact-web (Cloudflare Worker), https://crawlpact.com and https://app.crawlpact.com (same Worker, two Custom Domains). Worker version 0c570dea-b643-4f42-8dbc-8bf3b0861064 (2026-12-14T09:26Z via deploy-production.yml run 49252309572, smoke 43/43). Rollback target f9d2a083 (ae4fcd6, same secrets) — roll the ruleset back to rules_2026_12_1 first (RISK-065)
+Database migration version: 0050_ruleset_2026_12_2.sql (50/50 applied to production). Active ruleset rules_2026_12_2 (2026.12.2, activated by migration 0050 on 2026-12-14 — docs/registry/RULESET_2026_12_2_RELEASE.md, RISK-065); rules_2026_12_1 and rules_2026_10_1 retained inactive
 Crawler registry version: 2026.09.1 (active release, published 2026-09-20 via /admin/registry/releases — 24 crawlers across 9 operators, Applebot included; confirmed live 2026-09-21 by a real audit reporting `registryVersion: 2026.09.1` with 24 crawler rows and independently by a D1 count of `registry_version_entries`). First research publication live: `/research/ai-crawler-registry-landscape-september-2026/`.
 Phase 0 baseline reference: docs/baseline/2026-08-03/ (superseded on billing/migration facts by Phases 5–6; superseded on production-parity/search-foundation facts by docs/baseline/2026-09-07-phase20/)
 Review frequency: Every release, or monthly
@@ -49,8 +49,18 @@ Signed-in per-tier production proof is done for Free, Solo, Pro and Agency, and 
 archived (ARC-044). On 2026-12-14 the website-regression outcome was reproduced in production
 (match at 02:34Z, `website_regression` at 02:49Z after the e2e fixture served a regressed
 robots.txt, fixture restored). The recovery Verify runs on 2027-01-01, when the QA account's Free
-rescan quota resets. Registry-only, ruleset-only and mixed outcomes, and the scheduled regression
-notification, are integration-verified only: they need a genuine global release (RISK-063).
+rescan quota resets. On the same day, after ruleset 2026.12.2 went live, the ruleset-only and mixed
+outcomes were also reproduced in production with internal QA accounts (both matched under
+2026.12.1; then `ruleset_only_change` and `mixed_change` under 2026.12.2, 0 notifications). The
+registry-only outcome waits for the next genuine registry release, held until the scheduled tests
+finish (after 2027-01-06). The scheduled regression notification is in progress in the owner's
+account, with the fixture switched by the hourly "Reconcile e2e fixture" workflow (RISK-063).
+
+**Ruleset 2026.12.2, deployed 2026-12-14 (`14898b5`, Worker `0c570dea`):** RFC 9309 robots.txt
+status handling (a 4xx other than 429 is "no robots.txt file"; 429 is unreachable), a missing
+default sitemap no longer costs points, Applebot follows a Googlebot group when no group names it
+(Apple-documented), and a trailing `$` counts toward rule specificity. Scans recorded under older
+rulesets replay unchanged. Details: `docs/registry/RULESET_2026_12_2_RELEASE.md`, RISK-065.
 
 **Incident RISK-062 (2026-12-10), fixed 2026-12-11 (`028fad5`, Worker `e3a7f80b`), archived
 2026-12-13 (ARC-046).** Production D1 used up its free-tier daily read allowance: 7.5M rows read
