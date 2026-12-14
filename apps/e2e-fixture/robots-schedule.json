@@ -1,5 +1,5 @@
 {
-  "$comment": "Which robots.txt variant e2e-fixture.crawlpact.com must serve, and when. Read hourly by .github/workflows/reconcile-e2e-fixture.yml, which deploys the fixture whenever the served variant or its SHA-256 differs from this file. Outside every window the fixture serves `default` (always standard). Changing this file is the only way to schedule a variant: it needs a reviewed PR to main. Windows are UTC, half-open [from, to), never overlap and last at most 14 days. See docs/operations/RUNBOOK.md, 'Scheduled e2e fixture variants'.",
+  "$comment": "Which robots.txt variant e2e-fixture.crawlpact.com must serve, and when. Read twice an hour by .github/workflows/reconcile-e2e-fixture.yml, which deploys the fixture whenever the served variant or its SHA-256 differs from this file. Outside every window the fixture serves `default` (always standard). Changing this file is the only way to schedule a variant: it needs a reviewed PR to main. Windows are UTC, half-open [from, to), never overlap and last at most 14 days. See docs/operations/RUNBOOK.md, 'Scheduled e2e fixture variants'.",
   "default": "standard",
   "variantSha256": {
     "standard": "db6ba1e0ee2148f4de6b7cc51d55d7c1e58e1e0204371277ca1c21efa2bab29e",

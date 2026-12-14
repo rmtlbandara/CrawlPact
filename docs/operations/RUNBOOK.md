@@ -159,15 +159,18 @@ switch its robots.txt between version-controlled variants (`apps/e2e-fixture/src
   variant and a purpose. Outside every window the fixture serves `standard`. Windows may not
   overlap or last more than 14 days. The file also pins each variant's SHA-256, and a unit test
   keeps those hashes equal to the served content.
-- **Reconciler:** `.github/workflows/reconcile-e2e-fixture.yml` runs hourly (minute 17) from
+- **Reconciler:** `.github/workflows/reconcile-e2e-fixture.yml` runs twice an hour (minutes 17 and 47) from
   `main`. `scripts/e2e-fixture-reconcile.mjs` compares the scheduled variant with the served
   `X-Fixture-Robots-Variant` header and SHA-256, and the workflow deploys only the fixture Worker
   when they differ, then verifies both. An invalid schedule fails safe to `standard`. A missed run
-  is corrected on the next hour. It does not depend on any laptop being online.
+  is corrected on the next run. It does not depend on any laptop being online. GitHub's
+  scheduler is best-effort: it fired no run at all in the first three hours after the workflow was
+  added (2026-12-14), so check `gh run list --workflow reconcile-e2e-fixture.yml --event schedule`
+  before relying on it, and keep a dated fallback check for any switch a test depends on.
 - **Changing the schedule** needs a reviewed PR to `main`. Dry-run a time locally with
   `RECONCILE_NOW=2026-12-22T00:00:00Z node scripts/e2e-fixture-reconcile.mjs`.
 - **Manual switch:** `deploy-e2e-fixture.yml` (typed `DEPLOY FIXTURE`, `main` only) shares the
-  `deploy-e2e-fixture` concurrency group. The next hourly reconcile returns the fixture to the
+  `deploy-e2e-fixture` concurrency group. The next scheduled reconcile returns the fixture to the
   schedule, so for a manual test longer than a few minutes, add a window instead.
 - **Emergency stop:** disable the "Reconcile e2e fixture" workflow in GitHub Actions, then
   dispatch `deploy-e2e-fixture.yml` with `standard`.

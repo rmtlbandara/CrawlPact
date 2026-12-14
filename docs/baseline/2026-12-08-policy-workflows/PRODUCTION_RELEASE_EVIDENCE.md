@@ -1294,6 +1294,30 @@ written, never read:
 
 Customer-facing impact today: none. No runtime change was made.
 
+### Fixture reconciler: the GitHub schedule had not fired yet
+
+- **Checked:**
+  - workflow "Reconcile e2e fixture" is active on `main`;
+  - Actions is enabled;
+  - the trigger config is correct;
+  - the fixture serves `standard` (`db6ba1e0…`), which matches the schedule.
+- **Problem:** GitHub created no scheduled run at 08:17, 09:17 or 10:17Z. Polled until 10:57Z. The
+  only run is the manual dispatch 49241185767. GitHub's scheduler is best-effort, and newly added
+  schedules can start late. Nothing has failed yet, because no switch is due before 2026-12-21
+  06:00Z.
+- **Change (this PR, CI workflow only, no app deploy):**
+  - the cron is now `17,47 * * * *`, which re-registers the schedule and adds a second run each
+    hour; a run deploys only when the served file differs;
+  - the runbook now says to confirm scheduled runs exist before relying on them.
+- **Fallbacks kept:**
+  - the T3 tasks on 2026-12-21 at 07:00Z and 18:00Z deploy `baseline-regression` through the
+    manual workflow if the reconciler has not;
+  - the 2026-12-30 08:00Z task restores `standard`.
+    Those fallbacks run on the owner's Mac. They are the only remaining local dependency for fixture
+    switching, and they apply only if GitHub's schedule keeps failing.
+- **Check scheduled:** an unbound T3 task on 2026-12-16 06:00Z reports whether scheduled runs have
+  started. It changes nothing.
+
 ### Health (read-only, about 10:00Z)
 
 - **Alerts and jobs:** no open alerts. All six 03:00Z jobs completed on 12-13 and 12-14:

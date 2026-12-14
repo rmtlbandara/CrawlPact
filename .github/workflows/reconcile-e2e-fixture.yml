@@ -8,11 +8,15 @@ name: Reconcile e2e fixture
 # Why: time-boxed production acceptance tests (RISK-063) need the fixture switched at fixed times
 # that must not depend on anyone's laptop being awake. The schedule is the only input, changing
 # it needs a reviewed PR to main, and anything invalid fails safe to "standard". Missed runs
-# self-correct on the next hour. Manual switching (deploy-e2e-fixture.yml) shares this
-# concurrency group; the next hourly run returns the fixture to the schedule.
+# self-correct on the next run. Manual switching (deploy-e2e-fixture.yml) shares this
+# concurrency group; the next scheduled run returns the fixture to the schedule.
+#
+# Two runs an hour (:17 and :47): GitHub's scheduler is best-effort and skips runs, and it fired
+# none in the first three hours after this workflow was added (2026-12-14). A run deploys only
+# when the served variant or hash differs, so the extra run is a no-op when nothing is due.
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17,47 * * * *"
   workflow_dispatch:
 
 concurrency:
