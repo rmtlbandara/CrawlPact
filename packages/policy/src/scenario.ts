@@ -1,6 +1,6 @@
 import {
   evaluateRobots,
-  findApplicableGroups,
+  selectApplicableGroups,
   parseRobotsTxt,
   utf8ByteLength,
 } from "@crawlpact/robots";
@@ -339,31 +339,40 @@ const UNKNOWN_CELL: OutcomeCell = {
 };
 
 /**
- * Per-policy memo. A cell's outcome depends only on the set of groups that
- * apply to the token and the path (RFC 9309 §2.2.1 group selection, then
- * longest match), so every token that falls through to the same group —
- * typically `User-agent: *` — shares one evaluation per path. The only
- * token-specific explanation is the "no applicable group" case, which is
- * cheap and never cached. Weakly keyed, so nothing outlives the request.
+ * Per-policy memo. A cell's outcome depends only on the semantics, the set
+ * of groups that apply to the token and the path (RFC 9309 §2.2.1 group
+ * selection, then longest match), so every token that falls through to the
+ * same group — typically `User-agent: *` — shares one evaluation per path.
+ * Two cases are token-specific and never shared: the "no applicable group"
+ * explanation (cheap, never cached), and a group reached through an
+ * operator-documented User-agent fallback (ruleset 2026.12.2, e.g. Applebot
+ * following a Googlebot group), whose explanation names the fallback — its
+ * key carries the crawler token, so Googlebot's own cell and Applebot's
+ * fallback cell are always separate. Group selection itself depends on the
+ * semantics, so the token → group-key memo is keyed by semantics too.
+ * Weakly keyed, so nothing outlives the request.
  */
 const cellMemo = new WeakMap<
   ParsedRobots,
   { groupKeyByToken: Map<string, string>; cells: Map<string, OutcomeCell> }
 >();
 
-function groupKeyFor(parsed: ParsedRobots, token: string): string {
+function groupKeyFor(parsed: ParsedRobots, token: string, semantics: RobotsSemantics): string {
   let memo = cellMemo.get(parsed);
   if (!memo) {
     memo = { groupKeyByToken: new Map(), cells: new Map() };
     cellMemo.set(parsed, memo);
   }
-  const lower = token.toLowerCase();
-  let key = memo.groupKeyByToken.get(lower);
+  const tokenKey = `${semantics}\u0000${token}`;
+  let key = memo.groupKeyByToken.get(tokenKey);
   if (key === undefined) {
-    key = findApplicableGroups(parsed.groups, token)
-      .map((group) => parsed.groups.indexOf(group))
-      .join(",");
-    memo.groupKeyByToken.set(lower, key);
+    const selection = selectApplicableGroups(parsed.groups, token, semantics);
+    const indexes = selection.groups.map((group) => parsed.groups.indexOf(group)).join(",");
+    key =
+      selection.via === "fallback" && indexes !== ""
+        ? `fallback:${token}\u0001${indexes}`
+        : indexes;
+    memo.groupKeyByToken.set(tokenKey, key);
   }
   return key;
 }
@@ -375,7 +384,7 @@ export function evaluateCell(
   semantics: RobotsSemantics,
 ): OutcomeCell {
   if (!parsed) return UNKNOWN_CELL;
-  const groupKey = groupKeyFor(parsed, token);
+  const groupKey = groupKeyFor(parsed, token, semantics);
   if (groupKey === "") return computeCell(parsed, token, path, semantics);
   const memo = cellMemo.get(parsed)!;
   const cacheKey = `${semantics}\u0000${groupKey}\u0000${path}`;

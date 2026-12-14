@@ -46,7 +46,20 @@ export type SignalBundle = {
   rsl10?: { discovery: RslDiscovery; validation: RslValidation | null; retrieved: boolean } | null;
   html: HtmlSignals | null;
   sitemap: SitemapValidation | null;
+  /** Where the sitemap came from and how its fetch ended (ruleset 2026.12.2+
+   * scoring, `sitemapAbsenceNeutral`). `declared`: a valid `Sitemap:` line in
+   * the effective robots.txt named it; otherwise the default `/sitemap.xml`
+   * was tried. Optional so older callers still compile; without it the
+   * 2026.12.1 sitemap rule applies. */
+  sitemapResolution?: SitemapResolution | null;
   xRobotsTag: string[];
+};
+
+export type SitemapResolution = {
+  declared: boolean;
+  /** `found_2xx`: a 2xx response; `non_2xx`: a completed non-2xx response;
+   * `failed`: the request did not complete; `not_attempted`: never sent. */
+  outcome: "found_2xx" | "non_2xx" | "failed" | "not_attempted";
 };
 
 export type PolicyEvaluationInput = {

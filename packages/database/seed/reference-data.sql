@@ -241,7 +241,7 @@ VALUES (
   NULL, '2026-07-28T00:00:00.000Z', 1
 );
 
--- rules_2026_07_2 and rules_2026_10_1 are inserted inactive (2026.12.1 below is active). Both are
+-- rules_2026_07_2, rules_2026_10_1 and rules_2026_12_1 are inserted inactive (2026.12.2 below is active). All are
 -- INSERT OR IGNORE, so on an existing database (Preview, Production) this
 -- never changes which ruleset is active: there, migration 0045 published
 -- 2026.10.1 exactly once, and an admin rollback must survive later seed
@@ -260,13 +260,21 @@ VALUES (
   NULL, '2026-10-15T00:00:00.000Z', 0
 );
 
--- rules_2026_12_1 (migration 0046) is the active ruleset on a fresh database. On an existing
--- database INSERT OR IGNORE never changes which ruleset is active (0046 did that once).
+-- rules_2026_12_1 (migration 0046) is inactive on a fresh database since 2026.12.2.
 INSERT OR IGNORE INTO ruleset_versions (id, version_label, description, published_by_user_id, published_at, is_active)
 VALUES (
   'rules_2026_12_1', '2026.12.1',
   'RFC 9309 path matching: an empty Allow or Disallow value matches nothing, and paths and patterns are percent-encoding-normalised before comparison. Bounded, non-regex wildcard matching. Content Signals resolved per crawler token with an explicit ambiguous scope. Scoring and findings otherwise unchanged from 2026.10.1.',
-  NULL, '2026-12-08T00:00:00.000Z', 1
+  NULL, '2026-12-08T00:00:00.000Z', 0
+);
+
+-- rules_2026_12_2 (migration 0050) is the active ruleset on a fresh database. On an existing
+-- database INSERT OR IGNORE never changes which ruleset is active (0050 did that once).
+INSERT OR IGNORE INTO ruleset_versions (id, version_label, description, published_by_user_id, published_at, is_active)
+VALUES (
+  'rules_2026_12_2', '2026.12.2',
+  'RFC 9309 robots.txt status handling: a 4xx response other than 429 means there is no robots.txt file, so the audit is scored against an empty policy and the error page is never parsed, scored or used for the proposed file. A 429 is treated like a 5xx (incomplete, unscored). A missing default /sitemap.xml no longer costs points. Only a sitemap declared in robots.txt that cannot be retrieved or is not a sitemap, or a /sitemap.xml that returns a page that is not a sitemap, does. Applebot follows a Googlebot group when no group names Applebot, as Apple documents (support.apple.com/en-us/119829). A trailing $ counts toward rule specificity, as in Google''s parser. Otherwise unchanged from 2026.12.1.',
+  NULL, '2026-12-14T00:00:00.000Z', 1
 );
 
 -- RISK-018 fix (Phase 0-18 final release, 2026-08-14): membership of an

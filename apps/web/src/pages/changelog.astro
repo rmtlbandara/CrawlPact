@@ -56,6 +56,11 @@ const productEntries = [
     title: "Grouped baseline review, Agency client links, and policy data export",
     body: "Pro and Agency accounts can review every domain's policy baseline in one place, filtered by client group, outcome, and stale evidence. Agency accounts can share an expiring, revocable, optionally branded client view of selected domains in a group, with a print-friendly layout. Every account can download its scenarios, Fix Packs, baselines, and verification results as JSON or CSV. Shared-link pages that no longer exist now return a real 404 and never send their link as a referrer.",
   },
+  {
+    date: "2026-12-14",
+    title: "Ruleset 2026.12.2: robots.txt status handling, sitemap scoring, and Applebot",
+    body: "New scans treat a robots.txt that returns a 4xx error (other than 429) as no robots.txt file, as RFC 9309 requires, instead of scoring the error page; a 429 makes the audit incomplete. A site without a sitemap no longer loses points. Applebot follows a Googlebot group when no group names Applebot, as Apple documents, and a trailing $ counts toward a rule's length, as in Google's parser. Earlier scans keep their results.",
+  },
 ];
 ---
 

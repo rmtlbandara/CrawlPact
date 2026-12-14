@@ -250,7 +250,7 @@ export function ScenarioResultView({ result }: { result: PresentedScenario }) {
 
       <p className="text-supporting text-neutral-500">
         Engine {result.engineVersion} ·{" "}
-        {result.semantics === "rfc9309_2026_12" ? "RFC 9309 semantics" : "legacy semantics"} ·
+        {result.semantics === "legacy_2026_07" ? "legacy semantics" : "RFC 9309 semantics"} ·
         registry {result.registryVersionLabel ?? result.registryVersion} · ruleset{" "}
         {result.rulesetVersionLabel ?? result.rulesetVersion} · input{" "}
         {result.inputHash.slice(0, 12)}

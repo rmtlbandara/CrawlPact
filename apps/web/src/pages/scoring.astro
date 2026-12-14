@@ -83,11 +83,23 @@ const labels = [
       not syntax problems. The score never rewards adding a directive you don't need. Scans evaluated
       under ruleset 2026.07.2 keep the scores they were given.
     </p>
+    <p class="mt-3 text-body text-neutral-700">
+      Since ruleset 2026.12.2 (14 December 2026), a sitemap costs points only when robots.txt
+      declares one with a <code>Sitemap:</code> line and it cannot be retrieved or is not a sitemap, or
+      when
+      <code>/sitemap.xml</code> returns a page that is not a sitemap. A site with no
+      <code>/sitemap.xml</code> at all loses nothing; under rulesets 2026.10.1 and 2026.12.1 a missing
+      <code>/sitemap.xml</code> was wrongly counted as a broken sitemap. A robots.txt that returns a 4xx
+      status other than 429 means there is no robots.txt file: the audit is scored against an empty policy,
+      and the error page is not counted as syntax problems.
+    </p>
 
     <h2 class="mt-8 text-h2 text-neutral-950">When there is not enough evidence</h2>
     <p class="mt-3 text-body text-neutral-700">
       When a scan cannot retrieve enough policy resources to evaluate confidently, CrawlPact shows
-      "Incomplete" rather than a misleading number — never a gauge that implies false precision.
+      "Incomplete" rather than a misleading number — never a gauge that implies false precision. A
+      robots.txt that answers with a 5xx error, or (since ruleset 2026.12.2) a 429 "too many
+      requests", is unreachable, so the audit is incomplete.
     </p>
 
     <h2 class="mt-8 text-h2 text-neutral-950">Reproducibility and comparisons</h2>

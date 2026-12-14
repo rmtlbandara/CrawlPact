@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { parseRobotsTxt } from "@crawlpact/robots";
 import { evaluateRobotsContentSignals } from "@crawlpact/scanner";
-import { RULESET_2026_07_2, RULESET_2026_10_1 } from "./ruleset";
+import type { SitemapValidation } from "@crawlpact/scanner";
+import {
+  RULESET_2026_07_2,
+  RULESET_2026_10_1,
+  RULESET_2026_12_1,
+  RULESET_2026_12_2,
+} from "./ruleset";
 import { computePolicyHealthScore } from "./scoring";
 import { detectConflicts } from "./conflicts";
 import type { CrawlerEvaluation, PolicyEvaluationInput, SignalBundle } from "./types";
@@ -170,5 +176,81 @@ describe("computePolicyHealthScore — optional signals by ruleset", () => {
       robotsContentSignals: evaluateRobotsContentSignals(robots),
     };
     expect(breakdown(RULESET_2026_10_1, signals).resource_availability).toBe(85);
+  });
+});
+
+describe("computePolicyHealthScore — sitemap neutrality (ruleset 2026.12.2)", () => {
+  const notASitemap: SitemapValidation = {
+    looksLikeSitemap: false,
+    isIndex: false,
+    sampledUrls: [],
+    issues: [],
+    truncated: false,
+  };
+  const validSitemap: SitemapValidation = {
+    looksLikeSitemap: true,
+    isIndex: false,
+    sampledUrls: ["https://example.com/"],
+    issues: [],
+    truncated: false,
+  };
+
+  function resource(
+    rulesetVersion: string,
+    sitemap: SignalBundle["sitemap"],
+    sitemapResolution?: SignalBundle["sitemapResolution"],
+  ): number {
+    const signals: SignalBundle = { ...emptySignals(), sitemap, sitemapResolution };
+    const result = computePolicyHealthScore(input({ rulesetVersion, signals }), [], true);
+    if (result.state !== "scored") throw new Error("expected a score");
+    return result.categoryBreakdown.resource_availability;
+  }
+
+  it("a 404 default /sitemap.xml costs nothing under 2026.12.2", () => {
+    expect(resource(RULESET_2026_12_2, notASitemap, { declared: false, outcome: "non_2xx" })).toBe(
+      100,
+    );
+  });
+
+  it("a 404 default /sitemap.xml keeps its 20-point penalty under 2026.12.1 (replay)", () => {
+    expect(resource(RULESET_2026_12_1, notASitemap, { declared: false, outcome: "non_2xx" })).toBe(
+      80,
+    );
+    expect(resource(RULESET_2026_12_1, notASitemap)).toBe(80);
+    expect(resource(RULESET_2026_10_1, notASitemap)).toBe(80);
+  });
+
+  it("a default /sitemap.xml that returns 2xx with a non-sitemap body is still broken", () => {
+    expect(
+      resource(RULESET_2026_12_2, notASitemap, { declared: false, outcome: "found_2xx" }),
+    ).toBe(80);
+  });
+
+  it("a declared sitemap that is not retrievable or not a sitemap is broken", () => {
+    expect(resource(RULESET_2026_12_2, notASitemap, { declared: true, outcome: "non_2xx" })).toBe(
+      80,
+    );
+    expect(resource(RULESET_2026_12_2, null, { declared: true, outcome: "failed" })).toBe(80);
+    expect(resource(RULESET_2026_12_2, notASitemap, { declared: true, outcome: "found_2xx" })).toBe(
+      80,
+    );
+  });
+
+  it("a valid sitemap, a failed default fetch, or a fetch never attempted costs nothing", () => {
+    expect(
+      resource(RULESET_2026_12_2, validSitemap, { declared: true, outcome: "found_2xx" }),
+    ).toBe(100);
+    expect(
+      resource(RULESET_2026_12_2, validSitemap, { declared: false, outcome: "found_2xx" }),
+    ).toBe(100);
+    expect(resource(RULESET_2026_12_2, null, { declared: false, outcome: "failed" })).toBe(100);
+    expect(resource(RULESET_2026_12_2, null, { declared: true, outcome: "not_attempted" })).toBe(
+      100,
+    );
+  });
+
+  it("without a sitemap resolution the 2026.12.1 rule applies (older callers)", () => {
+    expect(resource(RULESET_2026_12_2, notASitemap)).toBe(80);
+    expect(resource(RULESET_2026_12_2, null)).toBe(100);
   });
 });

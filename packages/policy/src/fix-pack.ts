@@ -1,4 +1,4 @@
-import { parseRobotsTxt, patternMatches } from "@crawlpact/robots";
+import { parseRobotsTxt, patternMatches, selectApplicableGroups } from "@crawlpact/robots";
 import type { ParsedRobots, RobotsGroup, RobotsSemantics } from "@crawlpact/robots";
 import type { CrawlerPurpose } from "@crawlpact/registry";
 import { evaluateAlignment, expectationFor } from "./presets";
@@ -223,10 +223,6 @@ function exactGroupIndexes(parsed: ParsedRobots, token: string): number[] {
     .map(({ index }) => index);
 }
 
-function wildcardGroups(parsed: ParsedRobots): RobotsGroup[] {
-  return parsed.groups.filter((group) => group.userAgents.some((agent) => agent.trim() === "*"));
-}
-
 function userAgentLineNumbers(parsed: ParsedRobots, group: RobotsGroup): number[] {
   return parsed.lines
     .filter(
@@ -240,7 +236,7 @@ function userAgentLineNumbers(parsed: ParsedRobots, group: RobotsGroup): number[
 }
 
 function ruleMatchesRoot(rule: { pattern: string; anchored: boolean }, semantics: RobotsSemantics) {
-  if (semantics === "rfc9309_2026_12" && rule.pattern.length === 0 && !rule.anchored) return false;
+  if (semantics !== "legacy_2026_07" && rule.pattern.length === 0 && !rule.anchored) return false;
   return patternMatches(rule.pattern, rule.anchored, "/");
 }
 
@@ -361,7 +357,11 @@ function planTargetEdit(
       }
     }
   } else {
-    inheritedRules = wildcardGroups(parsed).flatMap((group) => group.rules);
+    // No group names the token: it currently follows a documented fallback
+    // group (rfc9309_2026_12b only) or `*`, so the new group starts from those rules.
+    inheritedRules = selectApplicableGroups(parsed.groups, target.token, semantics).groups.flatMap(
+      (group) => group.rules,
+    );
   }
   touched.push(...deletions);
 
@@ -374,7 +374,7 @@ function planTargetEdit(
     );
     const seenRules = new Set<string>();
     for (const rule of kept) {
-      if (semantics === "rfc9309_2026_12" && rule.pattern.length === 0 && !rule.anchored) continue;
+      if (semantics !== "legacy_2026_07" && rule.pattern.length === 0 && !rule.anchored) continue;
       const line = ruleText(rule);
       if (seenRules.has(line)) continue;
       seenRules.add(line);
@@ -411,11 +411,7 @@ function intendedAllowed(
   if (isAccessAllowed(before)) return true;
   // Blocked now: only lift what the root-blocking rule caused. A more
   // specific restriction that does not match "/" stays.
-  const lower = target.token.toLowerCase();
-  const applicable = current.groups.filter((group) =>
-    group.userAgents.some((agent) => agent.toLowerCase() === lower),
-  );
-  const groups = applicable.length > 0 ? applicable : wildcardGroups(current);
+  const groups = selectApplicableGroups(current.groups, target.token, semantics).groups;
   void path;
   const matched = groups
     .flatMap((group) => group.rules)

@@ -51,6 +51,17 @@ const DEFAULT_TOTAL_SCAN_TIMEOUT_MS = 30_000;
 
 export type RunScanOptions = SafeFetchOptions & {
   totalTimeoutMs?: number;
+  /**
+   * Parse robots.txt only from a 2xx response (RFC 9309 §2.3.1). When set, a
+   * 4xx/429/3xx body is never parsed, so nothing derived from it — the
+   * `Sitemap:` URL to fetch, robots.txt Content-Signal lines, an RSL
+   * `License:` association — reaches the scan; the default `/sitemap.xml` and
+   * the other discovery methods are used instead. The caller decides (the
+   * audit sets it from the scan's ruleset — ruleset 2026.12.2+); the default
+   * (false) keeps the historical behaviour: any completed non-5xx body is
+   * parsed. The fetches themselves still go through safe-fetch only.
+   */
+  parseRobotsOnly2xx?: boolean;
 };
 
 /**
@@ -83,9 +94,15 @@ export async function runScan(
 
   const robotsFetch = await attempt(new URL("/robots.txt", canonicalOrigin).toString());
   // A 5xx response means robots.txt is unreachable (RFC 9309 §2.3.1.4) — its body is an error
-  // page, never robots.txt, so it is not parsed. 4xx handling is unchanged.
+  // page, never robots.txt, so it is not parsed. With `parseRobotsOnly2xx` only a 2xx body is
+  // robots.txt (a 4xx means "no robots.txt file", RFC 9309 §2.3.1.3); without it, a 4xx body is
+  // still parsed (historical behaviour, kept so earlier rulesets behave exactly as before).
+  const robotsStatus = robotsFetch?.ok ? robotsFetch.statusCode : null;
+  const robotsBodyIsPolicy =
+    robotsStatus !== null &&
+    (options.parseRobotsOnly2xx ? robotsStatus >= 200 && robotsStatus < 300 : robotsStatus < 500);
   const robotsParsed =
-    robotsFetch?.ok && robotsFetch.statusCode < 500 ? parseRobotsTxt(robotsFetch.body) : null;
+    robotsFetch?.ok && robotsBodyIsPolicy ? parseRobotsTxt(robotsFetch.body) : null;
 
   const robotsTxt: ResourceOutcome<ParsedRobots> = {
     attempted: robotsFetch !== null,
