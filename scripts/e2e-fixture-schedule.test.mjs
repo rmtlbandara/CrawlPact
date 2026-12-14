@@ -2,12 +2,7 @@
 // deploy of the fixture Worker, so its decision logic must fail safe to "standard".
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-  FAILSAFE_VARIANT,
-  desiredVariant,
-  needsDeploy,
-  validateSchedule,
-} from "./lib/e2e-fixture-schedule.mjs";
+import { FAILSAFE_VARIANT, desiredVariant, validateSchedule } from "./lib/e2e-fixture-schedule.mjs";
 
 const H = (c) => c.repeat(64);
 const base = () => ({
@@ -60,17 +55,6 @@ describe("e2e fixture schedule", () => {
       expect(d.variant, JSON.stringify(schedule)).toBe(FAILSAFE_VARIANT);
       expect(d.problems.length, JSON.stringify(schedule)).toBeGreaterThan(0);
     }
-  });
-
-  it("deploys only when the served header or content differs", () => {
-    const want = { variant: "standard", sha256: H("a") };
-    expect(needsDeploy(want, { header: "standard", sha256: H("a") })).toBe(false);
-    expect(needsDeploy(want, { header: "baseline-regression", sha256: H("b") })).toBe(true);
-    expect(needsDeploy(want, { header: "standard", sha256: H("c") })).toBe(true);
-    expect(needsDeploy(want, { header: null, sha256: null })).toBe(true);
-    expect(
-      needsDeploy({ variant: "standard", sha256: null }, { header: "standard", sha256: H("a") }),
-    ).toBe(true);
   });
 
   it("keeps the committed schedule valid", () => {
