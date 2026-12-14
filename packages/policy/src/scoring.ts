@@ -56,6 +56,31 @@ export function scoreLabelFor(score: number): string {
   return "Critical";
 }
 
+/**
+ * Whether the sitemap counts as a broken declaration. Ruleset 2026.12.2+
+ * (`sitemapAbsenceNeutral`): only (a) a sitemap declared by a valid
+ * `Sitemap:` line in the effective robots.txt whose fetch did not return 2xx
+ * or whose body is not a sitemap, or (b) a default `/sitemap.xml` that
+ * returned 2xx with a body that is not a sitemap. A non-2xx default
+ * `/sitemap.xml` is absence and costs nothing. Ruleset 2026.10.1/2026.12.1
+ * (kept for replay): any retrieved body that is not a sitemap, whatever its
+ * status — so a 404 page counted as broken.
+ */
+function sitemapIsBroken(input: PolicyEvaluationInput): boolean {
+  const { sitemap, sitemapResolution } = input.signals;
+  const capabilities = rulesetCapabilities(input.rulesetVersion);
+  if (!capabilities.sitemapAbsenceNeutral || !sitemapResolution) {
+    return sitemap !== null && !sitemap.looksLikeSitemap;
+  }
+  const notASitemap = sitemap === null || !sitemap.looksLikeSitemap;
+  if (sitemapResolution.declared) {
+    if (sitemapResolution.outcome === "not_attempted") return false;
+    if (sitemapResolution.outcome !== "found_2xx") return true;
+    return notASitemap;
+  }
+  return sitemapResolution.outcome === "found_2xx" && notASitemap;
+}
+
 const SEVERITY_PENALTY: Record<Conflict["confidence"], number> = { high: 15, medium: 8, low: 3 };
 
 /**
@@ -86,7 +111,7 @@ export function computePolicyHealthScore(
     // publishing a directive the publisher does not need. Only a
     // declaration that is present but broken costs points.
     let penalty = 0;
-    if (signals.sitemap && !signals.sitemap.looksLikeSitemap) penalty += 20;
+    if (sitemapIsBroken(input)) penalty += 20;
     const rsl10 = signals.rsl10 ?? null;
     const rslSelected = rsl10?.discovery.selected ?? null;
     if (rsl10 && rslSelected && rslSelected.method !== "legacy_well_known") {

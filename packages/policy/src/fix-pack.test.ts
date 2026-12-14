@@ -4,7 +4,7 @@ import { buildFixPack, buildCoveragePaths, isFixPackStale } from "./fix-pack";
 import type { FixPackInput } from "./fix-pack";
 import { generateRecommendations } from "./recommendations";
 import { fullProposedText } from "./diff";
-import { RULESET_2026_12_1 } from "./ruleset";
+import { RULESET_2026_12_1, RULESET_2026_12_2 } from "./ruleset";
 import { TEST_CRAWLERS } from "./test-fixtures";
 
 const rfc = { semantics: "rfc9309_2026_12" } as const;
@@ -209,5 +209,43 @@ describe("buildFixPack", () => {
     const a = await pack("User-agent: *\nDisallow: /private/\n");
     const b = await pack("User-agent: *\nDisallow: /private/\n");
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+});
+
+describe("buildFixPack — Applebot's documented Googlebot fallback (ruleset 2026.12.2)", () => {
+  const applebotOnly = [
+    {
+      id: "c_applebot",
+      name: "Applebot",
+      operatorName: "Apple",
+      userAgentToken: "Applebot",
+      purpose: "search" as const,
+      lifecycleStatus: "active" as const,
+    },
+  ];
+  const current = "User-agent: Googlebot\nDisallow: /\n\nUser-agent: *\nAllow: /\n";
+
+  it("targets Applebot because it follows the Googlebot group, and leaves Googlebot alone", async () => {
+    const result = await pack(current, {
+      preset: "maximum_ai_visibility",
+      crawlers: applebotOnly,
+      rulesetVersion: RULESET_2026_12_2,
+    });
+    expect(result.semantics).toBe("rfc9309_2026_12b");
+    expect(result.targets.map((target) => target.token)).toEqual(["Applebot"]);
+    const proposed = result.proposal!.proposedText;
+    const b = { semantics: "rfc9309_2026_12b" } as const;
+    expect(evaluateRobots(parseRobotsTxt(proposed), "Applebot", "/", b).result).toBe("allowed");
+    expect(evaluateRobots(parseRobotsTxt(proposed), "Googlebot", "/", b).result).toBe("blocked");
+  });
+
+  it("under 2026.12.1 Applebot follows * and needs no change (replay)", async () => {
+    const result = await pack(current, {
+      preset: "maximum_ai_visibility",
+      crawlers: applebotOnly,
+      rulesetVersion: RULESET_2026_12_1,
+    });
+    expect(result.semantics).toBe("rfc9309_2026_12");
+    expect(result.targets).toEqual([]);
   });
 });

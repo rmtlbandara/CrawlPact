@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { evaluateScenario, normalizeScenarioPaths, ScenarioInputError } from "./scenario";
+import { parseRobotsTxt } from "@crawlpact/robots";
+import {
+  evaluateCell,
+  evaluateScenario,
+  normalizeScenarioPaths,
+  ScenarioInputError,
+} from "./scenario";
 import type { ScenarioInput } from "./scenario";
-import { RULESET_2026_10_1, RULESET_2026_12_1 } from "./ruleset";
+import { RULESET_2026_10_1, RULESET_2026_12_1, RULESET_2026_12_2 } from "./ruleset";
 import { TEST_CRAWLERS } from "./test-fixtures";
 
 function input(overrides: Partial<ScenarioInput> = {}): ScenarioInput {
@@ -233,5 +239,81 @@ describe("evaluateScenario", () => {
     const elapsed = performance.now() - started;
     expect(result.rows.length).toBe(31 * 50);
     expect(elapsed).toBeLessThan(5_000);
+  });
+});
+
+describe("evaluateCell memo — documented User-agent fallback (ruleset 2026.12.2)", () => {
+  const A = "rfc9309_2026_12" as const;
+  const B = "rfc9309_2026_12b" as const;
+
+  it("never shares a cell between Applebot's fallback and Googlebot's own group", () => {
+    const parsed = parseRobotsTxt(
+      "User-agent: Googlebot\nDisallow: /\n\nUser-agent: *\nAllow: /\n",
+    );
+    const google = evaluateCell(parsed, "Googlebot", "/", B);
+    const apple = evaluateCell(parsed, "Applebot", "/", B);
+    expect(google.result).toBe("blocked");
+    expect(apple.result).toBe("blocked");
+    expect(google.explanation).not.toContain("fallback");
+    expect(apple.explanation).toMatch(/^Applebot follows the Googlebot group/);
+    expect(apple).not.toBe(google);
+    // Evaluated in the other order on a fresh policy, Googlebot still gets its own explanation.
+    const fresh = parseRobotsTxt("User-agent: Googlebot\nDisallow: /\n\nUser-agent: *\nAllow: /\n");
+    expect(evaluateCell(fresh, "Applebot", "/", B).explanation).toContain("fallback");
+    expect(evaluateCell(fresh, "Googlebot", "/", B).explanation).not.toContain("fallback");
+  });
+
+  it("two tokens falling through to * still share a cell, but not with Applebot's fallback", () => {
+    const parsed = parseRobotsTxt(
+      "User-agent: Googlebot\nDisallow: /\n\nUser-agent: *\nAllow: /\n",
+    );
+    const gpt = evaluateCell(parsed, "GPTBot", "/", B);
+    const claude = evaluateCell(parsed, "ClaudeBot", "/", B);
+    expect(gpt).toBe(claude);
+    expect(gpt.result).toBe("allowed");
+    expect(evaluateCell(parsed, "Applebot", "/", B)).not.toBe(gpt);
+  });
+
+  it("keys group selection by semantics, so a 2026.12.1 evaluation never leaks into 2026.12.2", () => {
+    const parsed = parseRobotsTxt(
+      "User-agent: Googlebot\nDisallow: /\n\nUser-agent: *\nAllow: /\n",
+    );
+    const before = evaluateCell(parsed, "Applebot", "/", A);
+    const after = evaluateCell(parsed, "Applebot", "/", B);
+    expect(before.result).toBe("allowed");
+    expect(before.groupUserAgents).toEqual(["*"]);
+    expect(after.result).toBe("blocked");
+    expect(after.groupUserAgents).toEqual(["Googlebot"]);
+    // And back again: the 2026.12.1 cell is unchanged.
+    expect(evaluateCell(parsed, "Applebot", "/", A)).toEqual(before);
+  });
+
+  it("evaluateScenario applies the fallback under 2026.12.2 only", async () => {
+    const crawlers = [
+      {
+        id: "c_applebot",
+        name: "Applebot",
+        operatorName: "Apple",
+        userAgentToken: "Applebot",
+        purpose: "mixed" as const,
+        lifecycleStatus: "active" as const,
+      },
+    ];
+    const text = "User-agent: Googlebot\nAllow: /\n\nUser-agent: *\nDisallow: /\n";
+    const scenario = (rulesetVersion: string) =>
+      evaluateScenario(
+        input({
+          current: { text, label: "user_supplied" },
+          candidate: { text },
+          crawlers,
+          rulesetVersion,
+          paths: [],
+        }),
+      );
+    const v12 = cell(await scenario(RULESET_2026_12_1), "Applebot", "/");
+    const v122 = cell(await scenario(RULESET_2026_12_2), "Applebot", "/");
+    expect(v12.current.result).toBe("blocked");
+    expect(v122.current.result).toBe("allowed");
+    expect(v122.current.explanation).toMatch(/^Applebot follows the Googlebot group/);
   });
 });

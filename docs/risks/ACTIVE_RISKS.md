@@ -983,6 +983,25 @@ summary through the research correction process, or record that an immutable pub
   at 04:05Z. Archive only after `is_internal_test=1`, `revoked_at` set and both audit rows exist.
 - **Owner**: Owner · **Status**: open.
 
+### RISK-065 — Ruleset 2026.12.2 changes scores and crawler results for new scans (found 2026-12-14)
+
+- **Category**: Product behaviour / monitoring · **Severity**: P3
+- **Impact**: once migration 0050 is applied, new scans use ruleset 2026.12.2
+  (`docs/registry/RULESET_2026_12_2_RELEASE.md`). A site with a 4xx robots.txt is scored on an
+  empty policy instead of the error page, a 429 robots.txt becomes incomplete, a site without
+  `/sitemap.xml` gains about 3 points, and Applebot's result changes on any file that names
+  Googlebot but not Applebot. A monitored domain's first scan under 2026.12.2 can therefore score
+  differently from its previous scan with no website change, and a policy baseline can report a
+  ruleset-only change.
+- **Mitigation**: behaviour is keyed to each scan's ruleset id (`packages/policy/src/ruleset.ts`);
+  scans recorded under 2026.07.2, 2026.10.1 and 2026.12.1 replay unchanged (pinned by
+  `ruleset.test.ts` and a differential probe against origin/main before merge). Findings and
+  reports name their ruleset version; rollback via `rollbackRulesetVersion` to `rules_2026_12_1`
+  restores the old behaviour for new scans. Roll the ruleset back **before** any Worker rollback.
+- **Opportunity**: this is a genuine ruleset publication, so the ruleset-only baseline outcome in
+  RISK-063 can be verified on it without fabricating a release.
+- **Owner**: Engineering · **Review date**: 2027-01-15 · **Status**: open (pending deploy).
+
 ## How to update this document
 
 Add a new risk here the moment it's found, using the next sequential `RISK-NNN` ID. Move a risk to

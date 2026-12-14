@@ -136,4 +136,66 @@ describe("runScan", () => {
     // The scan continues to attempt other resources even though robots.txt failed.
     expect(result.llmsTxt.attempted).toBe(true);
   });
+
+  describe("parseRobotsOnly2xx (set by the audit for ruleset 2026.12.2+)", () => {
+    // A 403 whose body looks like robots.txt and declares a sitemap, an RSL licence and a
+    // Content-Signal line: under RFC 9309 §2.3.1.3 a 4xx is "no robots.txt file".
+    const forbiddenBody =
+      "User-agent: *\nContent-Signal: ai-train=no\nDisallow: /\nSitemap: https://example.com/from-403.xml\nLicense: https://example.com/license.xml\n";
+
+    function stubFetch(robotsStatus: number, requestedUrls: string[]) {
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        requestedUrls.push(url);
+        if (url.endsWith("/robots.txt")) return makeResponse(robotsStatus, forbiddenBody);
+        return makeResponse(404, "<html>Not found</html>");
+      }) as unknown as typeof fetch;
+    }
+
+    it("does not parse a 4xx body, so nothing derived from it reaches the scan", async () => {
+      const requestedUrls: string[] = [];
+      stubFetch(403, requestedUrls);
+      const result = await runScan("https://example.com", {
+        resolver: publicResolver,
+        parseRobotsOnly2xx: true,
+      });
+      expect(result.robotsTxt.fetch?.ok && result.robotsTxt.fetch.statusCode).toBe(403);
+      expect(result.robotsTxt.parsed).toBeNull();
+      expect(result.robotsContentSignals).toBeNull();
+      expect(requestedUrls).toContain("https://example.com/sitemap.xml");
+      expect(requestedUrls).not.toContain("https://example.com/from-403.xml");
+      expect(requestedUrls).not.toContain("https://example.com/license.xml");
+      expect(result.rslDiscovery.selected?.method ?? null).not.toBe("robots_license");
+    });
+
+    it("still parses a 2xx body", async () => {
+      const requestedUrls: string[] = [];
+      stubFetch(200, requestedUrls);
+      const result = await runScan("https://example.com", {
+        resolver: publicResolver,
+        parseRobotsOnly2xx: true,
+      });
+      expect(result.robotsTxt.parsed?.groups).toHaveLength(1);
+      expect(requestedUrls).toContain("https://example.com/from-403.xml");
+    });
+
+    it("does not parse a 429 body", async () => {
+      const requestedUrls: string[] = [];
+      stubFetch(429, requestedUrls);
+      const result = await runScan("https://example.com", {
+        resolver: publicResolver,
+        parseRobotsOnly2xx: true,
+      });
+      expect(result.robotsTxt.parsed).toBeNull();
+    });
+
+    it("without the option a 4xx body is still parsed (historical behaviour, earlier rulesets)", async () => {
+      const requestedUrls: string[] = [];
+      stubFetch(403, requestedUrls);
+      const result = await runScan("https://example.com", { resolver: publicResolver });
+      expect(result.robotsTxt.parsed?.groups).toHaveLength(1);
+      expect(result.robotsContentSignals).not.toBeNull();
+      expect(requestedUrls).toContain("https://example.com/from-403.xml");
+    });
+  });
 });

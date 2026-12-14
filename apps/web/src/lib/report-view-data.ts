@@ -22,7 +22,10 @@ export async function loadReportViewData(db: Database, scanId: string): Promise<
     .where(eq(schema.scans.id, scanId))
     .limit(1);
   const [resource] = await db
-    .select({ snapshotText: schema.scanResources.snapshotText })
+    .select({
+      snapshotText: schema.scanResources.snapshotText,
+      statusCode: schema.scanResources.statusCode,
+    })
     .from(schema.scanResources)
     .where(
       and(
@@ -32,7 +35,16 @@ export async function loadReportViewData(db: Database, scanId: string): Promise<
     )
     .limit(1);
 
-  const originalText = resource?.snapshotText ?? "";
+  // Only a 2xx snapshot is a robots.txt file. A 4xx/5xx row stores the error body as evidence,
+  // and the report already shows it as "not found" (get-scan-report.ts `isFoundStatus`), so the
+  // diff and the proposed file start from an empty file rather than from an error page. This is
+  // a rendering rule for every ruleset: it changes no persisted score, finding or addition.
+  const found =
+    resource?.statusCode !== null &&
+    resource?.statusCode !== undefined &&
+    resource.statusCode >= 200 &&
+    resource.statusCode < 300;
+  const originalText = found ? (resource.snapshotText ?? "") : "";
   const proposedAdditions: string[] = scanRow?.recommendedAdditions
     ? (JSON.parse(scanRow.recommendedAdditions) as string[])
     : [];

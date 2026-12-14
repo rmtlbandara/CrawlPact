@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseRobotsTxt } from "./parser";
-import { evaluateRobots } from "./evaluator";
+import { evaluateRobots, findApplicableGroups, selectApplicableGroups } from "./evaluator";
+import type { RobotsSemantics } from "./evaluator";
+import { listUserAgentFallbacks, userAgentFallbackFor } from "./user-agent-fallbacks";
 
 function evaluate(text: string, token: string, path: string) {
   return evaluateRobots(parseRobotsTxt(text), token, path);
@@ -144,5 +146,151 @@ describe("evaluateRobots — rfc9309_2026_12 semantics (ruleset 2026.12.1)", () 
 
   it("treats an empty path as the root", () => {
     expect(run("User-agent: *\nDisallow: /\n", "x", "").result).toBe("blocked");
+  });
+});
+
+describe("evaluateRobots — rfc9309_2026_12b semantics (ruleset 2026.12.2)", () => {
+  const run = (text: string, token: string, path: string, semantics: RobotsSemantics) =>
+    evaluateRobots(parseRobotsTxt(text), token, path, { semantics });
+  const B = "rfc9309_2026_12b" as const;
+  const A = "rfc9309_2026_12" as const;
+
+  describe("operator-documented User-agent fallback (Applebot → Googlebot)", () => {
+    it("Applebot follows a Googlebot group when no group names Applebot (repro C31)", () => {
+      const text = "User-agent: Googlebot\nDisallow: /\n";
+      const trace = run(text, "Applebot", "/", B);
+      expect(trace.result).toBe("blocked");
+      expect(trace.lineNumber).toBe(2);
+      expect(trace.applicableGroupUserAgents).toEqual(["Googlebot"]);
+      expect(trace.explanation).toContain(
+        "Applebot follows the Googlebot group (Apple-documented fallback",
+      );
+      expect(trace.explanation).toContain("https://support.apple.com/en-us/119829");
+    });
+
+    it("uses the Googlebot group before the * group (repro C30)", () => {
+      const text = "User-agent: *\nAllow: /\n\nUser-agent: Googlebot\nDisallow: /\n";
+      expect(run(text, "Applebot", "/", B).result).toBe("blocked");
+    });
+
+    it("allows Applebot on an 'allow Google only' file", () => {
+      const text = "User-agent: Googlebot\nAllow: /\n\nUser-agent: *\nDisallow: /\n";
+      const trace = run(text, "Applebot", "/", B);
+      expect(trace.result).toBe("allowed");
+      expect(trace.explanation).toMatch(/^Applebot follows the Googlebot group/);
+    });
+
+    it("states the fallback when the Googlebot group has no matching rule", () => {
+      const text = "User-agent: Googlebot\nDisallow: /private/\n\nUser-agent: *\nDisallow: /\n";
+      const trace = run(text, "Applebot", "/", B);
+      expect(trace.result).toBe("allowed");
+      expect(trace.matchedRule).toBeNull();
+      expect(trace.explanation).toMatch(/^Applebot follows the Googlebot group/);
+    });
+
+    it("does not apply when a group names Applebot", () => {
+      const text = "User-agent: Googlebot\nDisallow: /\n\nUser-agent: Applebot\nAllow: /\n";
+      const trace = run(text, "Applebot", "/", B);
+      expect(trace.result).toBe("allowed");
+      expect(trace.applicableGroupUserAgents).toEqual(["Applebot"]);
+      expect(trace.explanation).not.toContain("fallback");
+    });
+
+    it("matches tokens case-insensitively", () => {
+      const text = "user-agent: GOOGLEBOT\nDisallow: /\n";
+      expect(run(text, "applebot", "/", B).result).toBe("blocked");
+      expect(run(text, "APPLEBOT", "/", B).result).toBe("blocked");
+    });
+
+    it("Applebot-Extended does not inherit Applebot's fallback", () => {
+      const text = "User-agent: Googlebot\nDisallow: /\n\nUser-agent: *\nAllow: /\n";
+      const trace = run(text, "Applebot-Extended", "/", B);
+      expect(trace.result).toBe("allowed");
+      expect(trace.applicableGroupUserAgents).toEqual(["*"]);
+      expect(run("User-agent: Googlebot\nDisallow: /\n", "Applebot-Extended", "/", B).result).toBe(
+        "no_explicit_rule",
+      );
+    });
+
+    it("does not let a Googlebot-Image or Googlebot-News group stand in for Googlebot", () => {
+      const text = "User-agent: Googlebot-Image\nDisallow: /\n\nUser-agent: *\nAllow: /\n";
+      expect(run(text, "Applebot", "/", B).applicableGroupUserAgents).toEqual(["*"]);
+    });
+
+    it("other crawlers are unaffected", () => {
+      const text = "User-agent: Googlebot\nDisallow: /\n";
+      expect(run(text, "GPTBot", "/", B).result).toBe("no_explicit_rule");
+    });
+
+    it("2026.12.1 semantics (rfc9309_2026_12) and legacy semantics are unchanged", () => {
+      expect(run("User-agent: Googlebot\nDisallow: /\n", "Applebot", "/", A).result).toBe(
+        "no_explicit_rule",
+      );
+      const withStar = "User-agent: *\nAllow: /\n\nUser-agent: Googlebot\nDisallow: /\n";
+      expect(run(withStar, "Applebot", "/", A).result).toBe("allowed");
+      expect(run(withStar, "Applebot", "/", "legacy_2026_07").result).toBe("allowed");
+      expect(run(withStar, "Applebot", "/", A).explanation).not.toContain("fallback");
+    });
+
+    it("findApplicableGroups keeps its pre-2026.12.2 behaviour by default", () => {
+      const parsed = parseRobotsTxt(
+        "User-agent: *\nAllow: /\n\nUser-agent: Googlebot\nDisallow: /\n",
+      );
+      expect(findApplicableGroups(parsed.groups, "Applebot")[0]!.userAgents).toEqual(["*"]);
+      expect(findApplicableGroups(parsed.groups, "Applebot", A)[0]!.userAgents).toEqual(["*"]);
+      expect(findApplicableGroups(parsed.groups, "Applebot", B)[0]!.userAgents).toEqual([
+        "Googlebot",
+      ]);
+      expect(selectApplicableGroups(parsed.groups, "Applebot", B).via).toBe("fallback");
+      expect(selectApplicableGroups(parsed.groups, "Googlebot", B).via).toBe("token");
+    });
+
+    it("keeps the fallback table in one governed place with its source", () => {
+      const table = listUserAgentFallbacks();
+      expect([...table.keys()]).toEqual(["applebot"]);
+      const applebot = userAgentFallbackFor("Applebot")!;
+      expect(applebot.fallbackTokens).toEqual(["googlebot"]);
+      expect(applebot.sourceUrl).toBe("https://support.apple.com/en-us/119829");
+      expect(applebot.sourcePublished).toBe("2026-09-04");
+      expect(userAgentFallbackFor("Applebot-Extended")).toBeNull();
+      expect(userAgentFallbackFor("constructor")).toBeNull();
+    });
+  });
+
+  describe("$ counts toward rule specificity (parity with Google's parser)", () => {
+    it("Disallow: /$ beats Allow: / at / (repro C3)", () => {
+      const text = "User-agent: *\nDisallow: /$\nAllow: /\n";
+      expect(run(text, "GPTBot", "/", B).result).toBe("blocked");
+      expect(run(text, "GPTBot", "/page", B).result).toBe("allowed");
+    });
+
+    it("Disallow: /page$ beats Allow: /page at /page (repro C4)", () => {
+      const text = "User-agent: *\nDisallow: /page$\nAllow: /page\n";
+      expect(run(text, "GPTBot", "/page", B).result).toBe("blocked");
+      expect(run(text, "GPTBot", "/page2", B).result).toBe("allowed");
+    });
+
+    it("keeps Google's documented mirror case: Allow: /$ beats Disallow: / at /", () => {
+      const text = "User-agent: *\nAllow: /$\nDisallow: /\n";
+      expect(run(text, "GPTBot", "/", B).result).toBe("allowed");
+      expect(run(text, "GPTBot", "/x", B).result).toBe("blocked");
+    });
+
+    it("2026.12.1 semantics keep the tie-to-Allow result (replay)", () => {
+      expect(run("User-agent: *\nDisallow: /$\nAllow: /\n", "GPTBot", "/", A).result).toBe(
+        "allowed",
+      );
+      expect(run("User-agent: *\nDisallow: /page$\nAllow: /page\n", "x", "/page", A).result).toBe(
+        "allowed",
+      );
+      expect(
+        run("User-agent: *\nDisallow: /$\nAllow: /\n", "GPTBot", "/", "legacy_2026_07").result,
+      ).toBe("allowed");
+    });
+  });
+
+  it("keeps every 2026.12.1 matching rule (empty Disallow, percent-encoding)", () => {
+    expect(run("User-agent: *\nDisallow:\n", "GPTBot", "/", B).result).toBe("allowed");
+    expect(run("User-agent: *\nDisallow: /%7Euser\n", "x", "/~user", B).result).toBe("blocked");
   });
 });

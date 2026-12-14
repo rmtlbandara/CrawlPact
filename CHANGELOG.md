@@ -14,6 +14,15 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+- **Ruleset 2026.12.2** (`rules_2026_12_2`, migration 0050 — activates on the next production
+  deploy). Corrects four defects found by the 2026-12-14 ruleset review: a robots.txt 4xx other
+  than 429 is "no robots.txt file" (RFC 9309 §2.3.1.3, SRS FR-ROB-009) and a 429 is unreachable;
+  a missing default `/sitemap.xml` no longer costs points; Applebot follows a Googlebot group when
+  no group names Applebot (Apple-documented); a trailing `$` counts toward rule specificity.
+  Scans recorded under earlier rulesets replay unchanged. The report view now builds the diff and
+  proposed robots.txt from an empty file when the stored robots.txt response was not 2xx (all
+  rulesets; rendering only). See `docs/registry/RULESET_2026_12_2_RELEASE.md`.
+
 ## Production deployment — policy workflows closure (2026-12-08)
 
 Deployed `2a6de3f` (#266 + #267) via `deploy-production.yml` run 48105613257. Worker
