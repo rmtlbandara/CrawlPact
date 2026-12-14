@@ -15,6 +15,12 @@
       "purpose": "Deployed proof of request-time switching and automatic restoration (writing-block-49 section 5). No monitored baseline is scanned in this window: the owner's fixture domain is next due 2026-12-21 and the Free QA domain is paused."
     },
     {
+      "from": "2026-12-14T17:30:00.000Z",
+      "to": "2026-12-14T17:45:00.000Z",
+      "variant": "baseline-regression",
+      "purpose": "Deployed proof, second attempt: the 13:00Z window above had passed before the request-time Worker was deployed (13:20Z). No monitored baseline is scanned in this window: the owner's fixture domain is next due 2026-12-21 and the Free QA domain is paused."
+    },
+    {
       "from": "2026-12-21T06:00:00.000Z",
       "to": "2026-12-30T06:00:00.000Z",
       "variant": "baseline-regression",
