@@ -948,11 +948,19 @@ summary through the research correction process, or record that an immutable pub
 - **Why it cannot be closed now**: Approval and Verify read the globally active registry and
   ruleset. Producing these outcomes in production for QA would need a fabricated global release
   or a live ruleset flip. Preview has no admin account, and creating one needs a direct database
-  write. The scheduled notification needs a paid QA grant (owner passkey step-up) and a weekly sweep.
+  write. The scheduled notification needs an account with monitoring and two real weekly sweeps.
 - **Closure**: run the acceptance procedure in
   `docs/baseline/2026-12-08-policy-workflows/PRODUCTION_RELEASE_EVIDENCE.md` ("Final production
-  acceptance — 2026-12-14") at the next genuine registry release or ruleset publication.
-- **Owner**: Engineering · **Status**: monitoring — awaiting the next genuine release.
+  acceptance — 2026-12-14") at the next genuine registry release or ruleset publication. The
+  scheduled-notification part has its own dated procedure ("Operational closure — 2026-12-14"). It
+  is **in progress** in the owner's own account (Agency, weekly; the owner asked for it to be used
+  for testing), so no QA plan grant is needed. Baseline approved and Verify `match` on 2026-12-14.
+  Regression fixture 2026-12-21, sweep 1 2026-12-22, sweep 2 2026-12-29, restore by 12-30,
+  recovery about 2027-01-05. Each step is a scheduled task.
+- **Next genuine release (2026-12-14 research)**: the 180-day source re-verification falls due from
+  2026-12-28 for the crawlers last verified 2026-07-01. DuckAssistBot (DuckDuckGo) has an official
+  help page and is a candidate addition. Publish only through registry governance, never for QA.
+- **Owner**: Engineering · **Status**: monitoring — scheduled-notification run in progress (result due 2027-01-06); other outcomes await the next genuine release.
 
 ### RISK-064 — A QA account outside the documented set is unclassified and holds an active grant (found 2026-12-14)
 
@@ -962,9 +970,17 @@ summary through the research correction process, or record that an immutable pub
   expiry 2026-12-31) that was never revoked. Analytics count it as the only external account
   created since the October release. Revenue figures are unaffected: they require a real Paddle
   subscription, and this account has no billing customer.
+- **Origin (2026-12-14 reconciliation)**: this account opened a live Paddle checkout on 2026-12-10.
+  Paddle matched the typed email to the owner's existing Paddle customer, so the subscription
+  landed on the owner's account and this account got nothing. The temporary grant followed. The
+  attribution defect is fixed in #276, which also blocks internal test accounts from live
+  checkout.
 - **Owner action (Super Admin, passkey step-up, about 2 minutes)**: Users → classify the account as
   internal test (reason required), then Entitlements → revoke `4e29a8b3…`. The grant also lapses
-  by itself on 2026-12-31.
+  by itself on 2026-12-31. On 2026-12-14 the eligibility checks passed (active, non-admin, no
+  billing customer, no domains, name prefix matches). Automated execution was refused by the
+  agent's permission policy, and production D1 showed no classification, revocation or audit row
+  at 04:05Z. Archive only after `is_internal_test=1`, `revoked_at` set and both audit rows exist.
 - **Owner**: Owner · **Status**: open.
 
 ## How to update this document

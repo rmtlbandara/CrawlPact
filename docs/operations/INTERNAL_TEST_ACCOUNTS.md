@@ -57,10 +57,28 @@ billing activity.
   through the normal public sign-up; never with database inserts.
 - **Plans:** give paid tiers through **Super Admin → Entitlements** as temporary grants. Use the
   shortest practical expiry and a verification reason, and revoke each grant after verification.
-  Never use a real subscription.
+  Never use a real subscription. **Never open a live Paddle checkout from a QA account.** On
+  2026-12-10 one did, and the real subscription landed on the owner's Paddle customer (RISK-064).
+  Since #276, `POST /api/billing/checkout` refuses classified internal test accounts in the
+  production Paddle environment. Test checkout flows only in the Paddle sandbox.
+- **Grant length for scheduled checks:** a grant meant to observe scheduled monitoring must cover
+  every sweep the test needs, plus margin. Weekly monitoring rescans 7 days after the previous
+  scheduled scan (#276); a manual scan or Verify pushes the next one to 7 days after it. A grant of
+  a few hours cannot cover a scheduled sweep. Where the owner permits it, the owner's own account
+  (which already has a monitoring plan) can carry a scheduled check instead of a grant, as for the
+  December 2026 notification run. Use only CrawlPact-owned fixture domains, and remove them
+  afterwards.
 - **Data:** only test-owned domains and synthetic policy text. Never use real customer domains.
 - **Credentials:** a QA account's passkey is held only by whoever runs the verification session.
-  It is never committed, shared or stored in docs.
+  It is never committed, shared or stored in docs. Between sessions, the virtual QA passkeys live
+  in one local store outside the repository:
+  - a 0700 directory with 0600 files, outside iCloud-synced folders and any repo checkout;
+  - QA accounts only, never an owner or administrator passkey;
+  - the harness reads and writes it directly, so no second copy is needed.
+- **Credential lifecycle:** keep the store only while a scheduled verification still needs it (the
+  recovery and scheduled-notification runs planned for January 2027). After the last one, either
+  delete the store or delete the four QA accounts' passkeys through the normal flow, and record
+  which in the release evidence.
 - **Cleanup:** revoke temporary grants and share links after each verification. Keep the
   classified accounts for reuse, or delete them through the normal account deletion flow.
 - **Passkey counters:** a virtual authenticator must keep its signature counter between sessions.
