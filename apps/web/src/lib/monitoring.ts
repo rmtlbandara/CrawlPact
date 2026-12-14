@@ -25,6 +25,16 @@ export const MAX_DOMAINS_PER_SWEEP = 20;
 export const FAILURE_PAUSE_THRESHOLD = 5;
 const CLAIM_LOCK_MINUTES = 15;
 
+/**
+ * 2026-12-14: "weekly" monitoring ran every 8 days in production (scans on 10-28, 11-05, 11-13,
+ * 11-21, 11-29, 12-07). The next scan was scheduled 7 days after the scan *finished* (03:00:2x),
+ * so a week later it was still a few seconds in the future when the daily 03:00 sweep claimed due
+ * domains, and it waited for the following day. Scheduling from the sweep's own start, less this
+ * tolerance, keeps a scheduled-only domain on an exact 7-day (or 30-day) cadence while the cron
+ * stays daily; the shortest possible interval is the cadence minus one hour.
+ */
+export const SCHEDULE_ALIGNMENT_TOLERANCE_MS = 60 * 60 * 1000;
+
 type DomainRow = typeof schema.domains.$inferSelect;
 
 /**
@@ -171,6 +181,7 @@ async function handleScanSuccess(
   scanId: string,
   auditResult: Awaited<ReturnType<typeof runAudit>>,
   registryVersionId: string,
+  sweepStartedAt: Date,
 ): Promise<void> {
   // Kept purely for scan-history/audit-trail purposes (Scan history's own
   // diff view) — no longer consulted for the notification decision, which
@@ -208,7 +219,10 @@ async function handleScanSuccess(
     succeeded: true,
     scanId,
     score: auditResult.score.state === "scored" ? auditResult.score.value : null,
-    nextScanAt: computeNextScanAt(domain.monitoringFrequency),
+    nextScanAt: computeNextScanAt(
+      domain.monitoringFrequency,
+      new Date(sweepStartedAt.getTime() - SCHEDULE_ALIGNMENT_TOLERANCE_MS),
+    ),
   });
 
   if (event) await safeNotifyPolicyChange(db, domain, event);
@@ -453,7 +467,7 @@ export async function runMonitoringSweep(
       const succeeded =
         auditResult.status === "completed" || auditResult.status === "completed_with_warnings";
       if (succeeded) {
-        await handleScanSuccess(db, domain, scanId, auditResult, registry.registryVersionId);
+        await handleScanSuccess(db, domain, scanId, auditResult, registry.registryVersionId, now);
         scansCompleted++;
       } else {
         // A completed audit run that legitimately couldn't reach/parse the

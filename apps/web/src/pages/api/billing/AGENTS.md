@@ -33,6 +33,11 @@ will itself confirm via webhook).
 - Call Paddle's server-to-server API (`lib/billing/paddle-api.ts`) from anywhere except a
   request the signed-in user themselves initiated (e.g. requesting a portal session for their
   own account) — never on behalf of another user.
+- Attach a _new_ subscription to a billing customer owned by a different account than the
+  checkout's `custom_data.userId`. Paddle reuses a customer when the typed email matches, so this
+  happens in practice (2026-09-11, 2026-12-10). `handleSubscriptionEvent` holds it as
+  `held_checkout_account_mismatch` and `billing.checkout_account_mismatch` alerts; a human
+  reconciles. Internal test accounts never open a live checkout (`checkout.ts`).
 - Log a raw webhook payload without redaction — `payload_redacted` in `webhook_events` exists
   specifically so `custom_data`/PII-adjacent fields aren't retained verbatim.
 

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
 import { createDb, schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { createD1TestHarness } from "./d1-harness";
@@ -144,6 +145,27 @@ describe("New-checkout eligibility guard (real D1)", () => {
       ...fields,
     });
   }
+
+  it("refuses a live checkout for an internal test account, and only in the production Paddle environment", async () => {
+    // 2026-12-14: a QA account's live checkout on 2026-12-10 created a real subscription on the
+    // owner's Paddle customer. QA plans come from Super Admin temporary grants instead.
+    const { userId, cookie } = await signUpTestUser("Guard Internal QA");
+    await db.update(schema.users).set({ isInternalTest: true }).where(eq(schema.users.id, userId));
+
+    mockEnv.PADDLE_ENVIRONMENT = "production";
+    try {
+      const response = await postCheckout(cookie);
+      expect(response.status).toBe(403);
+      const body = await readJson<never>(response);
+      if (!body.ok) expect(body.error.code).toBe("FORBIDDEN");
+    } finally {
+      mockEnv.PADDLE_ENVIRONMENT = "sandbox";
+    }
+
+    // Sandbox checkouts stay available to QA accounts (no real money moves there).
+    const sandboxResponse = await postCheckout(cookie);
+    expect(sandboxResponse.status).toBe(200);
+  });
 
   it("allows checkout for a Free account with no billing customer at all", async () => {
     const { cookie } = await signUpTestUser("Guard Free No BC");

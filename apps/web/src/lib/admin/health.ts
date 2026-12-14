@@ -2,6 +2,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { getBoolConfig } from "../runtime-config";
+import { CHECKOUT_ACCOUNT_MISMATCH_ERROR_PREFIX } from "../billing/webhook-processor";
 
 export type SystemStatus = "operational" | "degraded" | "maintenance";
 
@@ -95,6 +96,23 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 // to the last hour. Exported (not just inlined in getComponentHealth) so
 // Phase 14's operational-alerts.ts reads the exact same count rather than
 // re-deriving it or parsing it back out of a formatted detail string.
+/**
+ * Paid checkouts held because the checkout's account differs from the account that owns the
+ * Paddle customer (webhook-processor.ts, CHECKOUT_ACCOUNT_MISMATCH_ERROR_PREFIX). Each one is a
+ * customer who may have paid without receiving a plan, so it needs a human within days. Counts
+ * distinct held events over the last 14 days.
+ */
+export async function getRecentHeldCheckoutMismatchCount(db: Database): Promise<number> {
+  const cutoffIso = new Date(Date.now() - 14 * 24 * ONE_HOUR_MS).toISOString();
+  const [row] = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(schema.webhookEvents)
+    .where(
+      sql`${schema.webhookEvents.status} = 'permanently_failed' and ${schema.webhookEvents.error} like ${CHECKOUT_ACCOUNT_MISMATCH_ERROR_PREFIX + "%"} and ${schema.webhookEvents.receivedAt} >= ${cutoffIso}`,
+    );
+  return row?.n ?? 0;
+}
+
 export async function getRecentWebhookFailureCount(db: Database): Promise<number> {
   const oneHourAgoIso = new Date(Date.now() - ONE_HOUR_MS).toISOString();
   const [recentWebhookFailures] = await db
