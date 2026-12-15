@@ -81,3 +81,4 @@ RISK-065 in `docs/risks/ACTIVE_RISKS.md`.
     - Workers Logs: 0 error events since the deploy.
   - Rollback target: `0c570dea`, compatible with ruleset 2026.12.2.
   - Still open: a real passkey ceremony on SimpleWebAuthn 14. It is exercised by the owner's Super Admin step-up at step 9, and has CI and integration coverage meanwhile.
+- **2026-12-15 (after the release): brief §10 pre-window check, read-only.** Sweep 1 is due 2026-12-22 03:00Z and sweep 2 on 2026-12-29 (or 12-30) 03:00Z, both inside the 12-21 06:00Z → 12-30 06:00Z window. The owner fixture is active and weekly on Agency; Free QA is paused. Both baselines are unchanged and the fixture serves `standard`. Details: PRODUCTION_RELEASE_EVIDENCE.md, "Pre-window schedule check".

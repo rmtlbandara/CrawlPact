@@ -1454,3 +1454,24 @@ Nothing changes the registry, ruleset, migrations, reference data or scan evalua
 A real passkey ceremony on SimpleWebAuthn 14 has not yet happened in production. The owner's
 Super Admin step-up for the registry publication (controller step 9) will be the first one. CI e2e
 and the auth-flow integration suite already exercise registration and sign-in on v14.
+
+### Pre-window schedule check — 2026-12-15, after the release
+
+These are read-only production checks for the 2026-12-21T06:00Z → 2026-12-30T06:00Z regression
+window. Nothing was written.
+
+| Item                       | Production value                                                                                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Monitoring sweep           | `monitoring_sweep`, cron `0 3 * * *`; 8/8 runs completed since 12-08, the latest at 2026-12-15T03:00:20Z (3 domains, 3 scans, 0 failed)                   |
+| Owner fixture `de1936d0…`  | active, weekly, `next_scan_at` 2026-12-21T04:21:13Z, 0 failures, no scan lock                                                                             |
+| Sweep 1                    | 2026-12-22 03:00Z: the 12-21 03:00Z sweep runs before the domain is due. Inside the window                                                                |
+| Sweep 2                    | 2026-12-29 03:00Z, or 12-30 03:00Z if the 12-22 scan finishes after the sweep start. Both are before the window ends at 06:00Z                            |
+| Owner baseline `5e903242…` | active v1; registry `8d192f1d…`, ruleset `rules_2026_12_1`, approved 2026-12-14T04:21Z; one manual `match`                                                |
+| Free QA `75d23ec0…`        | paused, frequency `none`, so the sweeps never select it. Baseline `b5d65ea1…` active, with the same registry and ruleset                                  |
+| Eligibility and quota      | owner on Agency (active; weekly monitoring; 5 of 100 saved domains, all monitored). The current period ends 2027-01-10, so renewal falls after the window |
+| Attribution now            | active registry 2026.09.1 (`8d192f1d…`), active ruleset 2026.12.2                                                                                         |
+| Fixture                    | serves `standard` (`db6ba1e0…`). The bundled schedule has the `baseline-regression` window 12-21 06:00Z → 12-30 06:00Z                                    |
+
+The ruleset difference does not change the expected outcomes listed under "Scheduled tests under
+ruleset 2026.12.2". Neither file has a Googlebot group or a `$` rule, and both return 200, so sweep 1
+is still expected to give `website_regression`. No due date, baseline or quota was modified.
