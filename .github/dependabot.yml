@@ -5,14 +5,30 @@ updates:
     schedule:
       interval: "weekly"
     groups:
-      # Only minor/patch bumps get grouped and silently bundled together.
-      # A major version — typescript, zod, eslint, and eslint-plugin-astro
-      # all did this in one grouped PR that got merged straight through,
-      # breaking `pnpm lint`/typecheck on `main` (typescript 7.0 isn't
-      # supported by @typescript-eslint yet; eslint 10 isn't supported by
-      # eslint-plugin-jsx-a11y yet) — now each major bump surfaces as its
-      # own separate, clearly-labelled PR instead of hiding inside a
-      # generic "dev-dependencies" bundle.
+      # Only minor/patch bumps are grouped. A major version (typescript, zod, eslint and
+      # eslint-plugin-astro all did this in one grouped PR that was merged straight through,
+      # breaking `pnpm lint`/typecheck on `main`) surfaces as its own, clearly labelled PR.
+      #
+      # 2026-12-15: in the stale backlog that this closure triaged, Astro, its Cloudflare adapter
+      # and its React integration arrived as three separate PRs (#187, #185, #149). They must move
+      # together: the adapter declares a peer range on `astro`. Upgrading one at a time left each
+      # PR red or untestable on its own, so none was merged. Groups are matched in order, so this
+      # group claims those packages before the generic groups below.
+      astro:
+        patterns: ["astro", "@astrojs/*"]
+        update-types: ["minor", "patch"]
+      # React and React DOM (with their types) share an exact peer version.
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+        update-types: ["minor", "patch"]
+      # The passkey browser and server libraries are released together and must stay on the
+      # same major (`docs/security/`, WebAuthn); their minor/patch bumps travel together too.
+      simplewebauthn:
+        patterns: ["@simplewebauthn/*"]
+        update-types: ["minor", "patch"]
+      production-dependencies:
+        dependency-type: "production"
+        update-types: ["minor", "patch"]
       dev-dependencies:
         dependency-type: "development"
         update-types: ["minor", "patch"]
@@ -22,3 +38,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      # Every action is pinned to a full commit SHA (docs/security/CI_CD_SUPPLY_CHAIN_HARDENING.md).
+      # One grouped PR per week for minor/patch pin moves; a major still gets its own PR.
+      github-actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
