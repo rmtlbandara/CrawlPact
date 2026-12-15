@@ -55,3 +55,6 @@ packages/database/.wrangler/
 
 # Human-only UI review screenshots (pnpm ui:review) — never a CI baseline
 artifacts/
+
+# Stray output of a screenshot script run with an unset output-dir variable (#247).
+/undefined/
