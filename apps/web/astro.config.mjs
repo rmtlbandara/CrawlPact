@@ -68,9 +68,16 @@ export default defineConfig({
     // reloading" → "[vite] program reload") — requests in flight at that moment are cancelled
     // by workerd as hung. Declaring them up front means they are optimized before the first
     // request (RISK-038, 2026-10-05; found by crawling a fresh `astro dev --force`).
+    // `@simplewebauthn/server` (2026-12-15): imported only through the passkey API routes, so
+    // CI's empty dependency cache discovered it on the first passkey request, mid-run, on every
+    // CI run. The reload that followed left a duplicated module graph ("Invalid hook call") for
+    // the rest of the run (seen in the failing main CI run 49466468107; RISK-038). CI's browser
+    // job now fails with a named error if any dependency is ever re-optimized mid-run again.
     environments: {
       ssr: {
-        optimizeDeps: { include: ["astro/app/manifest", "astro/logger/json"] },
+        optimizeDeps: {
+          include: ["astro/app/manifest", "astro/logger/json", "@simplewebauthn/server"],
+        },
       },
     },
   },

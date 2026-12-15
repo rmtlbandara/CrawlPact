@@ -588,6 +588,50 @@ before the a11y suite. CI also now writes the dev server's output to `dev-server
 previous `astro dev logs` capture step uploaded only "not started with --background", because CI
 runs `astro dev` in the foreground.
 
+**Update — 2026-12-15 (one confirmed trigger fixed; warmup-in-CI tried and reverted)**: `main` CI
+run `49466468107` (commit `2a88ac9`, a docs-only change) failed the Agency client-link test in
+`policy-closure.spec.ts` on both attempts with workerd's "code had hung" 500s.
+
+**Confirmed trigger (fixed).** CI starts every run with an empty Vite dependency cache. In every
+CI dev-server log examined, the first passkey request made Vite discover `@simplewebauthn/server`:
+"dependency optimized: @simplewebauthn/server", then "optimized dependencies changed. reloading",
+then "[vite] program reload". After the reload the dev server logged React "Invalid hook call",
+a sign of a duplicated module graph. Reproduced locally on a cold cache (`astro dev --force`).
+
+The 2026-10-05 fix covered the same mechanism for `astro/app/manifest` and `astro/logger/json`
+but missed this dependency. It is reached only through the passkey API routes, and locally it was
+always already cached.
+
+Fix: `apps/web/astro.config.mjs` adds `@simplewebauthn/server` to
+`vite.environments.ssr.optimizeDeps.include`. This applies to the dev server only. With it, a
+cold start plus a request to every route showed no dependency optimization, no reload, no hook
+errors and no 500s. A new `ci.yml` step, "Dev server did not re-optimize dependencies mid-run",
+fails the browser job and names the dependency if `dev-server.log` ever shows a re-optimization
+again.
+
+**Tried and reverted (recorded so it is not retried blindly).** PR #290 first made
+`global-setup.ts` warm every route module (263 paths) in CI as well. Two CI runs disproved
+that:
+
+- **Run `49477188478`**: the reload above happened during the warmup itself.
+- **Run `49484023285`**: there was no reload, yet `audit-conversion` and most of
+  `notifications-monitoring-reliability` failed.
+  - The log showed "A promise was resolved or rejected from a different request context" from
+    Astro's routing handler.
+  - It also showed "Cannot perform I/O on behalf of a different request (I/O type: SpanParent)"
+    from Astro's console logger, starting about 3 minutes into the tests.
+- **Comparison**: a docs-only PR without the warmup (#291), running at the same time, passed
+  the whole browser job.
+
+The warmup therefore goes back to being skipped in CI (unchanged from before). The cross-request
+state behind these warnings belongs to Astro 7's dev pipeline in workerd and is not yet
+root-caused. It is the remaining open part of this risk.
+
+No test, timeout, retry or assertion was changed by any of this. Production is unaffected: the
+deployed Worker is one pre-built bundle with no dependency optimizer and no dev module runner.
+
+Status stays **monitoring**, per the closure criteria above.
+
 ### RISK-039 — Bing "Alt attribute for images is missing" on the decorative BrandMark (accepted scanner mismatch) and Clarity dashboard settings not verifiable from the repo
 
 - **Category**: SEO tooling / privacy configuration · **Severity**: P4
