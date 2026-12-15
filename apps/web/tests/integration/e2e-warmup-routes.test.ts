@@ -4,10 +4,10 @@ import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { routeModulePaths } from "../e2e/global-setup";
 
-// The Playwright global setup loads every route module once, serially, before any test runs,
-// because concurrent first loads hang the Astro dev server under workerd (RISK-038; main CI run
-// 49466468107). That only works if the route list really covers every route module, so the
-// file-to-URL mapping is pinned here.
+// The Playwright global setup loads every route module once, serially, before any test runs, so
+// that a server-side dependency Vite has not pre-bundled is discovered before the first test
+// rather than mid-suite (RISK-038; main CI run 49466468107). That only works if the route list
+// really covers every route module, so the file-to-URL mapping is pinned here.
 
 const root = mkdtempSync(join(tmpdir(), "warmup-routes-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -48,7 +48,7 @@ describe("routeModulePaths", () => {
     ]);
   });
 
-  it("covers the real route modules whose concurrent first load failed CI", () => {
+  it("covers the real route modules involved in the CI failure", () => {
     const paths = routeModulePaths();
     expect(paths).toEqual(
       expect.arrayContaining([

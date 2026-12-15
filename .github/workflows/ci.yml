@@ -314,6 +314,20 @@ jobs:
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:4321
 
+      # RISK-038 (2026-12-15): a server-side dependency that Vite first discovers mid-run makes
+      # the dev server re-optimize and reload its module runner. Afterwards it logs "Invalid hook
+      # call" and answers later requests with workerd's "code had hung" 500s, which fails
+      # unrelated tests minutes later. Name the cause directly instead of leaving it to be
+      # rediscovered from those symptoms. Fix: add the named dependency to
+      # `vite.environments.ssr.optimizeDeps.include` in apps/web/astro.config.mjs.
+      - name: Dev server did not re-optimize dependencies mid-run
+        if: ${{ !cancelled() }}
+        run: |
+          if grep -E "dependency optimized|optimized dependencies changed" dev-server.log; then
+            echo "::error title=Mid-run Vite dependency re-optimization::The dev server discovered a dependency after startup and reloaded (lines above). Add it to vite.environments.ssr.optimizeDeps.include in apps/web/astro.config.mjs (RISK-038)."
+            exit 1
+          fi
+
       - name: Upload failure diagnostics
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

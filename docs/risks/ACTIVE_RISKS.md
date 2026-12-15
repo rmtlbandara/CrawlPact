@@ -588,40 +588,55 @@ before the a11y suite. CI also now writes the dev server's output to `dev-server
 previous `astro dev logs` capture step uploaded only "not started with --background", because CI
 runs `astro dev` in the foreground.
 
-**Update — 2026-12-15 (mechanism identified; warmup now runs in CI)**: `main` CI run `49466468107`
-(commit `2a88ac9`, a docs-only change) failed the Agency client-link test in
-`policy-closure.spec.ts` on both attempts. The uploaded `dev-server.log` and trace show the
-mechanism behind the "hung" 500s:
+**Update — 2026-12-15 (root cause found and fixed: undeclared SSR dependency)**: `main` CI run
+`49466468107` (commit `2a88ac9`, a docs-only change) failed the Agency client-link test in
+`policy-closure.spec.ts` on both attempts with workerd's "code had hung" 500s.
 
-- The dev server evaluates each SSR route module lazily, through the Vite module runner inside
-  workerd, on its first request.
-- The group page hydrated and fired the **first** loads of `/api/groups/[groupId]/summary` and
-  `…/client-shares` at the same time. workerd then logged "A promise was resolved or rejected from
-  a different request context" and cancelled the continuation that belonged to the other request.
-- The module's load promise never settled. Every later request for those modules, including the
-  retry's anonymous `/shared/group/<token>` view, was killed within about 30 ms as "hung".
+The dev-server log shows the trigger, early in the run:
 
-This is a race between concurrent first module loads. It is separate from the 2026-10-05 dependency
-re-optimization, and it explains why the hangs grew worse later in the suite: specs that run later
-are the first to touch more route modules. It also shows that a single Playwright worker does not
-remove the concurrency, because one page fires several requests.
+1. The first passkey request made Vite discover `@simplewebauthn/server`, which was not
+   pre-bundled. Vite logged "dependency optimized: @simplewebauthn/server", then "optimized
+   dependencies changed. reloading", then "[vite] program reload".
+2. From then on the dev server logged React "Invalid hook call" errors, which point to a
+   duplicated module graph.
+3. It also logged "A promise was resolved or rejected from a different request context".
+4. Minutes later it answered unrelated requests with "code had hung" 500s.
 
-5 of the last 40 `main`/PR CI runs failed, and `policy-closure` failed in all 5.
+CI starts every run with an empty Vite dependency cache, so the reload happens on every CI run.
+Which tests fail depends only on timing, which is why the failing set changed on every attempt.
+
+Two corrections to the record:
+
+- **A first diagnosis on this date was wrong.** It blamed concurrent first loads of route
+  modules. PR #290's first CI run (`49477188478`) disproved it: with every route module warmed
+  serially before the tests, the same reload happened during the warmup, and 7 tests in shard 1
+  failed.
+- The 2026-10-05 fix handled the same mechanism for `astro/app/manifest` and
+  `astro/logger/json`, but missed this dependency. `@simplewebauthn/server` is reached only
+  through the passkey API routes, and locally it was always already in the dependency cache.
+
+Reproduced locally on a cold cache (`astro dev --force`): the reload and the "Invalid hook call"
+errors appear. With the fix, a cold start plus a request to every route produces no dependency
+optimization, no reload, no hook errors and no 500s.
 
 Fix, with no test, timeout, retry or assertion changed:
 
-- `apps/web/tests/e2e/global-setup.ts` no longer skips its warmup when `CI` is set.
-- It now loads **every** route module once, serially, before any test runs. The list comes from
-  `src/pages` (263 routes plus the sitemap) and is fetched with unauthenticated GETs.
-- No GET handler is rate-limited and every test-only endpoint is POST-only, so the warmup changes
-  no test state.
-- A new integration test (`apps/web/tests/integration/e2e-warmup-routes.test.ts`) pins the
-  file-to-URL mapping.
-- On a cold local dev server the warmup takes about 22 s. It produced no warnings and no 500s, and
-  both affected specs (17 tests) passed.
+- `apps/web/astro.config.mjs` adds `@simplewebauthn/server` to
+  `vite.environments.ssr.optimizeDeps.include`. This applies to the dev server only.
+- `apps/web/tests/e2e/global-setup.ts` now runs in CI too. It GETs every route module once,
+  serially and unauthenticated, so any dependency that is still undeclared is discovered before
+  the first test instead of mid-suite. No GET handler is rate-limited and every test-only
+  endpoint is POST-only.
+- `apps/web/tests/integration/e2e-warmup-routes.test.ts` pins the route list.
+- A new `ci.yml` step, "Dev server did not re-optimize dependencies mid-run", fails the browser
+  job and names the dependency whenever `dev-server.log` shows a re-optimization. The cause is
+  then reported directly instead of being rediscovered from symptoms.
 
-Production is unaffected: the deployed Worker is one bundle. Status stays **monitoring** until
-first-attempt pass rates recover, per the closure criteria above.
+Production is unaffected: the deployed Worker is one pre-built bundle with no dependency
+optimizer.
+
+Status stays **monitoring** until first-attempt pass rates are sustained, per the closure
+criteria above.
 
 ### RISK-039 — Bing "Alt attribute for images is missing" on the decorative BrandMark (accepted scanner mismatch) and Clarity dashboard settings not verifiable from the repo
 

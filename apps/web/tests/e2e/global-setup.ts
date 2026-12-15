@@ -74,25 +74,22 @@ export function routeModulePaths(pagesDir: string = PAGES_DIR): string[] {
 /**
  * Loads every route module once, serially, before any test runs — locally and in CI.
  *
- * Why it must run in CI too (2026-12-15, main CI run 49466468107): Astro's dev server
- * evaluates each SSR route module lazily, through the Vite module runner inside workerd,
- * on its first request. If two requests make that first load at the same moment, workerd
- * cancels the continuation that belongs to the other request ("A promise was resolved or
- * rejected from a different request context…"), the module's load promise never settles,
- * and every later request for that module is killed at once as hung ("The Workers runtime
- * canceled this request because it detected that your Worker's code had hung", HTTP 500).
- * A single Playwright worker does not prevent this: one page's hydration fires several
- * requests at once. In that run, the group page's first render was immediately followed by
- * the first concurrent loads of `/api/groups/[groupId]/summary` and `…/client-shares`. The
- * warnings start exactly there, and the next requests to both modules returned that 500,
- * failing the Agency client-link test. Production is unaffected: the deployed Worker is one
- * bundle with no lazy module loading.
- *
- * It also still covers the earlier race (RISK-038): Vite discovering and pre-bundling a new
- * SSR dependency on first use and invalidating its dep cache under in-flight requests.
+ * Why it runs in CI too (2026-12-15, main CI run 49466468107): when Astro's dev server first
+ * meets a server-side dependency that is not pre-bundled, Vite re-optimizes and reloads the
+ * Worker's module runner ("optimized dependencies changed. reloading" → "[vite] program
+ * reload"). On CI's empty dependency cache this used to happen mid-suite, on the first passkey
+ * request (`@simplewebauthn/server`). After the reload the dev server logged "Invalid hook call"
+ * and "A promise was resolved or rejected from a different request context", and minutes later
+ * it answered unrelated requests with workerd's "code had hung" 500s. That failed the Agency
+ * client-link test. The dependency is now declared in `astro.config.mjs`
+ * (`vite.environments.ssr.optimizeDeps.include`). This warmup makes any dependency that is
+ * still undeclared surface here, before the first test, and CI's "Dev server did not
+ * re-optimize dependencies mid-run" step then names it. The old reason to skip the warmup
+ * under CI (`workers: 1` removes concurrency) never covered this. Production is unaffected:
+ * the deployed Worker is one pre-built bundle.
  *
  * GET only, unauthenticated, one request at a time. A POST-only route still has its module
- * loaded (and answers 405) without running a handler; authenticated routes answer 401 or
+ * loaded (and answers 404) without running a handler; authenticated routes answer 401 or
  * redirect. No GET handler under src/pages is rate-limited, and every test-only endpoint is
  * POST-only, so the warmup changes no state that tests depend on.
  */
