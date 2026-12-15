@@ -7,7 +7,7 @@ import {
 } from "./helpers/auth";
 import { ensureRealPage } from "./helpers/navigation";
 import { clearAnonymousAuditRateLimit, clearRecoveryCodeRateLimit } from "./helpers/admin-db";
-import { retryUntilSettled } from "./helpers/hydration";
+import { retryUntilSettled, waitForIslandHydrated } from "./helpers/hydration";
 
 // A small, CrawlPact-controlled static site (apps/e2e-fixture) used as the
 // real scan target for the two tests below — replaces a prior dependency
@@ -42,6 +42,7 @@ test.describe("Passkey account lifecycle", () => {
     // is a real click with no effect, so the resulting waitForURL would
     // hang until the test timeout. Retry against the real logout request
     // actually firing instead.
+    await waitForIslandHydrated(page.getByRole("button", { name: "Sign out" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.url().includes("/api/auth/logout"), {
@@ -62,6 +63,9 @@ test.describe("Passkey account lifecycle", () => {
 
     await page.goto("/app/domains");
     await ensureRealPage(page);
+    // The domain form is a `client:load` island: a fill before hydration is discarded by the
+    // controlled input, leaving "Save domain" disabled.
+    await waitForIslandHydrated(page.getByLabel("Domain"));
     await page.getByLabel("Domain").fill(SCAN_FIXTURE_DOMAIN);
     await page.getByRole("button", { name: "Save domain" }).click();
     const domainLink = page.getByRole("link", { name: SCAN_FIXTURE_DOMAIN }).first();
@@ -126,6 +130,7 @@ test.describe("Recovery code sign-in", () => {
     // is a real click with no effect, so the resulting waitForURL would
     // hang until the test timeout. Retry against the real logout request
     // actually firing instead.
+    await waitForIslandHydrated(page.getByRole("button", { name: "Sign out" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.url().includes("/api/auth/logout"), {
@@ -158,6 +163,7 @@ test.describe("Recovery code sign-in", () => {
     // is a real click with no effect, so the resulting waitForURL would
     // hang until the test timeout. Retry against the real logout request
     // actually firing instead.
+    await waitForIslandHydrated(page.getByRole("button", { name: "Sign out" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.url().includes("/api/auth/logout"), {

@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { ensureRealPage } from "./navigation";
-import { retryUntilSettled } from "./hydration";
+import { retryUntilSettled, waitForIslandHydrated } from "./hydration";
 
 /** Runs the real passkey sign-up ceremony in the browser (requires a virtual
  * authenticator already attached via `addVirtualAuthenticator`). Ends on
@@ -51,6 +51,7 @@ export async function signInWithPasskey(page: Page): Promise<void> {
   // click before hydration attaches its handler produces no such request,
   // so retry against that concrete network effect rather than
   // `networkidle`.
+  await waitForIslandHydrated(page.getByRole("button", { name: "Sign in with passkey" }));
   await retryUntilSettled(async () => {
     await Promise.all([
       page.waitForResponse((res) => res.url().includes("/api/auth/login/begin"), {

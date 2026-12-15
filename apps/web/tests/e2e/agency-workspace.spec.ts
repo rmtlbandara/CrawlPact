@@ -3,7 +3,7 @@ import { addVirtualAuthenticator } from "./helpers/webauthn";
 import { registerNewAccount } from "./helpers/auth";
 import { setPlan } from "./helpers/admin-db";
 import { ensureRealPage } from "./helpers/navigation";
-import { retryUntilSettled } from "./helpers/hydration";
+import { retryUntilSettled, waitForIslandHydrated } from "./helpers/hydration";
 
 /**
  * Phase 9 (Agency Workspace and Portfolio Workflows) — real browser
@@ -41,6 +41,7 @@ test.describe("Agency workspace", () => {
     await page.goto("/app/groups");
     await ensureRealPage(page);
     await page.getByLabel("Group name").fill("Client Portfolio");
+    await waitForIslandHydrated(page.getByRole("button", { name: "Create group" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.url().endsWith("/api/groups") && res.status() === 201),
@@ -95,6 +96,7 @@ test.describe("Agency workspace", () => {
       timeout: 10_000,
     });
 
+    await waitForIslandHydrated(page.getByRole("button", { name: /^Import 2 domains$/ }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -130,6 +132,7 @@ test.describe("Agency workspace", () => {
     await expect(page.getByText("1 of 1 rows are ready to import")).toBeVisible({
       timeout: 10_000,
     });
+    await waitForIslandHydrated(page.getByRole("button", { name: /^Import 1 domain$/ }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -169,6 +172,7 @@ test.describe("Agency workspace", () => {
     await expect(page.getByText("2 selected")).toBeVisible();
     await page.getByLabel("Bulk action").click();
     await page.getByRole("option", { name: "Pause monitoring" }).click();
+    await waitForIslandHydrated(page.getByRole("button", { name: /^Apply to 2 domains$/ }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -190,6 +194,7 @@ test.describe("Agency workspace", () => {
     await page.goto("/app/groups");
     await ensureRealPage(page);
     await page.getByLabel("Group name").fill("Temporary Group");
+    await waitForIslandHydrated(page.getByRole("button", { name: "Create group" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.url().endsWith("/api/groups") && res.status() === 201),
@@ -220,6 +225,7 @@ test.describe("Agency workspace", () => {
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Delete" }).click();
     await expect(page.getByRole("heading", { name: /^Delete "Temporary Group"\?$/ })).toBeVisible();
+    await waitForIslandHydrated(page.getByRole("button", { name: "Delete group" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(

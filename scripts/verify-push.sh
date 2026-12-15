@@ -39,8 +39,9 @@ fi
 echo "==> Checking Node/pnpm versions"
 node_version="$(node --version)"
 pnpm_version="$(pnpm --version)"
-if [[ "$node_version" != v22.12.* && "$node_version" != v22.1[3-9].* && "$node_version" != v22.2*.* ]]; then
-  echo "verify:push: expected Node 22.12.x, found $node_version — continuing, but CI pins 22.12.0." >&2
+# Astro 7.5 requires Node >=22.23.4 (package.json engines); CI pins the version in .nvmrc.
+if [[ "$node_version" != v22.23.[4-9]* && "$node_version" != v22.2[4-9].* ]]; then
+  echo "verify:push: expected Node >=22.23.4 <23, found $node_version — continuing, but CI pins $(cat .nvmrc)." >&2
 fi
 echo "    node $node_version / pnpm $pnpm_version"
 

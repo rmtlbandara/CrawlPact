@@ -632,6 +632,34 @@ deployed Worker is one pre-built bundle with no dependency optimizer and no dev 
 
 Status stays **monitoring**, per the closure criteria above.
 
+**Update — 2026-12-15, later (server-side cause fixed upstream; test-side hydration races fixed)**:
+
+- **Server side.** The cross-request warnings and "code had hung" 500s match two Astro dev-pipeline
+  bugs fixed upstream. In astro 7.3.4, the server module graph was no longer re-evaluated on every
+  request with `@astrojs/cloudflare`. In astro 7.4.14, a request cancelled during middleware or
+  session loading no longer broke later requests. PR #304 upgrades to astro 7.5.1, which needs
+  Node ≥ 22.23.4, so CI moves to 22.24.0. A workerd dev flag (#298) was tried first, did not help,
+  and was withdrawn. On #304, the CI traces and the new "Dev-server health" notice (from #300)
+  showed zero 5xx responses and zero cross-request warnings.
+- **Test side.** The failures that remained were races in the tests themselves:
+  - Specs typed into or clicked controls in `client:load` React islands before React hydrated them.
+    - An early `fill()` was dropped by the controlled input, which left "Save domain" disabled.
+    - An early click sent no request.
+  - The second case also defeated `retryUntilSettled`. When a retry block awaits
+    `page.waitForResponse(...)`, a lost click leaves that wait pending past the block's 10 s
+    window, so the block can never retry.
+  - Separately, the "Notifications" heading locator also matched "No notifications yet".
+- **Test-side fix.** A new helper, `waitForIslandHydrated()` in `tests/e2e/helpers/hydration.ts`,
+  waits until the containing `<astro-island>` loses its `ssr` attribute. Astro removes it only
+  after the hydrate call returns. The helper now runs before every click-then-`waitForResponse`
+  retry block (25 sites) and before the sign-up `Display name` fills. The heading locator is now
+  exact.
+- **What did not change.** No timeout, retry count or assertion was relaxed, and no route warmup
+  was added.
+
+Status stays **monitoring** until releases pass on the first attempt for a sustained period, as
+the closure criteria require.
+
 ### RISK-039 — Bing "Alt attribute for images is missing" on the decorative BrandMark (accepted scanner mismatch) and Clarity dashboard settings not verifiable from the repo
 
 - **Category**: SEO tooling / privacy configuration · **Severity**: P4

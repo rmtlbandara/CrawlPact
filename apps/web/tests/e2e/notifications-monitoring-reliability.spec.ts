@@ -3,7 +3,7 @@ import { addVirtualAuthenticator } from "./helpers/webauthn";
 import { registerNewAccount } from "./helpers/auth";
 import { setPlan, seedNotificationState } from "./helpers/admin-db";
 import { ensureRealPage } from "./helpers/navigation";
-import { retryUntilSettled } from "./helpers/hydration";
+import { retryUntilSettled, waitForIslandHydrated } from "./helpers/hydration";
 
 /**
  * Phase 10 (Notification Channels and Monitoring Reliability) — real browser
@@ -139,6 +139,9 @@ test.describe("Notifications and monitoring reliability", () => {
 
     await page.goto("/app/notifications");
     await ensureRealPage(page);
+    // A click before NotificationsManager hydrates sends no request, leaving waitForResponse
+    // pending past the retry window — wait for the island itself first.
+    await waitForIslandHydrated(page.getByRole("button", { name: "Create feed URL" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -154,6 +157,7 @@ test.describe("Notifications and monitoring reliability", () => {
     expect(firstFeedResponse.ok()).toBe(true);
     expect(await firstFeedResponse.text()).toContain("AI crawler policy changed");
 
+    await waitForIslandHydrated(page.getByRole("button", { name: "Regenerate feed URL" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -174,6 +178,9 @@ test.describe("Notifications and monitoring reliability", () => {
 
     await page.goto("/app/notifications");
     await ensureRealPage(page);
+    // A click before NotificationsManager hydrates sends no request, leaving waitForResponse
+    // pending past the retry window — wait for the island itself first.
+    await waitForIslandHydrated(page.getByRole("button", { name: "Create feed URL" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -191,7 +198,7 @@ test.describe("Notifications and monitoring reliability", () => {
     // In-app notifications remain available regardless of Atom entitlement.
     await page.goto("/app/notifications");
     await ensureRealPage(page);
-    await expect(page.getByRole("heading", { name: "Notifications" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Notifications", exact: true })).toBeVisible();
   });
 
   test("Journey J — one account's notifications, including a category filter, never leak to another account", async ({
@@ -258,7 +265,7 @@ test.describe("Notifications and monitoring reliability", () => {
 
     await page.goto("/app/notifications");
     await ensureRealPage(page);
-    await expect(page.getByRole("heading", { name: "Notifications" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Notifications", exact: true })).toBeVisible();
     await expect(page.getByText("notif-mobile-journey.com: AI crawler policy changed")).toBeVisible(
       { timeout: 10_000 },
     );

@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js 22.12+ (pinned via `.nvmrc` / `package.json#engines`)
+- Node.js 22.23.4+ (Astro 7.5 minimum; CI pins the version in `.nvmrc`, `package.json#engines` enforces the range)
 - pnpm 9+ (`corepack enable` will pick up the pinned version in `packageManager`)
 
 ## First-time setup
