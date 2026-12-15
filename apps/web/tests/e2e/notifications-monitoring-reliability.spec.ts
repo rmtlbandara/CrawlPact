@@ -157,6 +157,7 @@ test.describe("Notifications and monitoring reliability", () => {
     expect(firstFeedResponse.ok()).toBe(true);
     expect(await firstFeedResponse.text()).toContain("AI crawler policy changed");
 
+    await waitForIslandHydrated(page.getByRole("button", { name: "Regenerate feed URL" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(

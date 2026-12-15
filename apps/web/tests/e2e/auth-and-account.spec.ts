@@ -42,6 +42,7 @@ test.describe("Passkey account lifecycle", () => {
     // is a real click with no effect, so the resulting waitForURL would
     // hang until the test timeout. Retry against the real logout request
     // actually firing instead.
+    await waitForIslandHydrated(page.getByRole("button", { name: "Sign out" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.url().includes("/api/auth/logout"), {
@@ -129,6 +130,7 @@ test.describe("Recovery code sign-in", () => {
     // is a real click with no effect, so the resulting waitForURL would
     // hang until the test timeout. Retry against the real logout request
     // actually firing instead.
+    await waitForIslandHydrated(page.getByRole("button", { name: "Sign out" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.url().includes("/api/auth/logout"), {
@@ -161,6 +163,7 @@ test.describe("Recovery code sign-in", () => {
     // is a real click with no effect, so the resulting waitForURL would
     // hang until the test timeout. Retry against the real logout request
     // actually firing instead.
+    await waitForIslandHydrated(page.getByRole("button", { name: "Sign out" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.url().includes("/api/auth/logout"), {

@@ -3,7 +3,7 @@ import { addVirtualAuthenticator } from "./helpers/webauthn";
 import { registerNewAccount } from "./helpers/auth";
 import { setPlan } from "./helpers/admin-db";
 import { ensureRealPage } from "./helpers/navigation";
-import { retryUntilSettled } from "./helpers/hydration";
+import { retryUntilSettled, waitForIslandHydrated } from "./helpers/hydration";
 
 /**
  * Closure release (SRS §41.6, RISK-059, share hardening). The tests run in a real browser with
@@ -140,6 +140,7 @@ test.describe("grouped baseline review and Agency client views", () => {
     await page
       .getByLabel("Client-facing title (shown instead of the group's internal name)")
       .fill("Quarterly robots.txt review");
+    await waitForIslandHydrated(page.getByRole("button", { name: "Create client link" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -180,6 +181,7 @@ test.describe("grouped baseline review and Agency client views", () => {
     await page.goto(`/app/groups/${groupId}`);
     await ensureRealPage(page);
 
+    await waitForIslandHydrated(page.getByRole("button", { name: "Revoke" }).first());
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.request().method() === "DELETE" && res.ok()),

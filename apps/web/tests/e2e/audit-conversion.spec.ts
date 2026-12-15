@@ -38,6 +38,7 @@ test.describe("Anonymous audit to saved-domain conversion", () => {
     const saveButton = page.getByRole("button", { name: "Save and monitor this domain" });
     await expect(saveButton).toBeVisible();
 
+    await waitForIslandHydrated(saveButton);
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -73,6 +74,7 @@ test.describe("Anonymous audit to saved-domain conversion", () => {
     await expect(
       page.getByRole("heading", { name: new RegExp(`^Save ${FIXTURE_ORIGIN_PATTERN.source}\\?$`) }),
     ).toBeVisible();
+    await waitForIslandHydrated(page.getByRole("button", { name: "Confirm and save" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -107,6 +109,7 @@ test.describe("Anonymous audit to saved-domain conversion", () => {
     await runAnonymousAudit(page);
 
     const saveButton = page.getByRole("button", { name: "Save without monitoring" });
+    await waitForIslandHydrated(saveButton);
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -129,6 +132,7 @@ test.describe("Anonymous audit to saved-domain conversion", () => {
     await page.getByRole("button", { name: "Continue to dashboard" }).click();
     await page.waitForURL("**/app/continue?continuation=*");
     await ensureRealPage(page);
+    await waitForIslandHydrated(page.getByRole("button", { name: "Confirm and save" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -206,6 +210,7 @@ async function runAnonymousAudit(page: Page): Promise<void> {
 async function clickSaveCta(page: Page, name: string): Promise<void> {
   const button = page.getByRole("button", { name });
   await expect(button).toBeVisible();
+  await waitForIslandHydrated(button);
   await retryUntilSettled(async () => {
     await Promise.all([
       page.waitForResponse(
@@ -225,6 +230,7 @@ async function expectNoAxeViolations(page: Page): Promise<void> {
 }
 
 async function signOut(page: Page): Promise<void> {
+  await waitForIslandHydrated(page.getByRole("button", { name: "Sign out" }));
   await retryUntilSettled(async () => {
     await Promise.all([
       page.waitForResponse((res) => res.url().includes("/api/auth/logout"), { timeout: 1_000 }),
@@ -235,6 +241,7 @@ async function signOut(page: Page): Promise<void> {
 }
 
 async function confirmSave(page: Page): Promise<void> {
+  await waitForIslandHydrated(page.getByRole("button", { name: "Confirm and save" }));
   await retryUntilSettled(async () => {
     await Promise.all([
       page.waitForResponse(
@@ -281,6 +288,7 @@ test.describe("Activation continuity", () => {
         timeout: 1_000,
       });
     });
+    await waitForIslandHydrated(page.getByRole("button", { name: "Sign in with passkey" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.url().includes("/api/auth/login/begin"), {

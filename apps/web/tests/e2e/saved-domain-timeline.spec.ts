@@ -36,6 +36,7 @@ test.describe("Saved-domain experience", () => {
     await ensureRealPage(page);
 
     const saveButton = page.getByRole("button", { name: "Save and monitor this domain" });
+    await waitForIslandHydrated(saveButton);
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -59,6 +60,7 @@ test.describe("Saved-domain experience", () => {
     await page.getByRole("button", { name: "Continue to dashboard" }).click();
     await page.waitForURL("**/app/continue?continuation=*");
     await ensureRealPage(page);
+    await waitForIslandHydrated(page.getByRole("button", { name: "Confirm and save" }));
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
@@ -161,6 +163,7 @@ test.describe("Saved-domain experience", () => {
     // matching this phase's own no-backfill decision.
     await page.goto(page.url()); // ensure we're on the domain detail page
     const rescanButton = page.getByRole("button", { name: "Re-scan now" });
+    await waitForIslandHydrated(rescanButton);
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse(
