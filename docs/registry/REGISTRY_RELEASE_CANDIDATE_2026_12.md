@@ -38,7 +38,7 @@ were re-fetched for V6.
 2. With fresh production-deploy authorization, run the guarded `deploy-production` workflow.
    Roll back the ruleset before the Worker if rollback is ever needed. The current rollback
    Worker is recorded in `CURRENT_STATE.md`.
-3. Verify the deploy: `/api/health` reports the new commit, migrations are unchanged, the ruleset
+3. Verify the deploy: the `crawlpact-web` deployment shows the new version and the workflow smoke test passes, migrations are unchanged, the ruleset
    is unchanged, and the registry is still `2026.09.1`.
 4. Customer-visible change: none. Google-Agent is not in the active registry yet.
 
