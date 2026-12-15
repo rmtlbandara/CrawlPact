@@ -1420,3 +1420,58 @@ Worker is stale.
 - `wrangler rollback` for `crawlpact-e2e-fixture` (previous version `66c465e0`, the pre-#283
   env-var Worker, which serves `standard`).
 - None of these touches `crawlpact-web`.
+
+## Pre-activation release — 2026-12-15
+
+What shipped (commit `079ba80`):
+
+- **Dependency/security upgrade.** astro 7.5.1, react 19.3.1, @astrojs/react 7, SimpleWebAuthn 14 with
+  `supportedAlgorithmIDs` pinned to the v13 defaults, zod 4.6.7, web-vitals 6, toolchain, and scoped
+  overrides. `pnpm audit` reports 0 advisories.
+- **Node 22.24.0.**
+- **Drizzle bound-parameter redaction** (RISK-066).
+- **The Google-Agent caveat (#285).** It is inert until Google-Agent is in the active registry.
+
+Nothing changes the registry, ruleset, migrations, reference data or scan evaluation code.
+
+| Evidence                | Value                                                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Main CI (exact SHA)     | run `49570520076`, first attempt, 0 flaky                                                                        |
+| Preview                 | run `49573400030`: deploy, bindings, smoke, Lighthouse all passed                                                |
+| Production workflow     | `deploy-production` run `49581458359`, typed confirmation, `commit_sha=079ba80f9b233d0fbe4a4f5c79c2e4321d305439` |
+| Release-order preflight | OK: active 2026.09.1 (24 crawlers); 22 pages and 24 seed crawlers active; pending [Google-Agent]                 |
+| Build artifact          | sha256 `162a76396b5a0d4949884a10ec21c7a9b2917bef14de1c2a9552d7c654c9b3c0`, 803 files                             |
+| Migrations              | none to apply (50/50, last `0050_ruleset_2026_12_2.sql`)                                                         |
+| Worker                  | version `86d2c004-788a-4e2b-b456-4fa221973b30`, deployment `c835c495`, 100% traffic                              |
+| Smoke                   | 43/43, first attempt                                                                                             |
+| Registry / ruleset      | 2026.09.1 (`8d192f1d…`, checksum `9a4f1430…`) / 2026.12.2, both unchanged                                        |
+| Crawler master data     | 24 crawlers, 9 operators; no Google-Agent or DuckAssistBot rows                                                  |
+| Public pages            | `/crawlers/google-agent/` and `/crawlers/duckassistbot/` 404; sitemap 103 URLs without them                      |
+| Authenticated           | owner session: Overview and Account render, no console errors                                                    |
+| Errors                  | Workers Logs: 0 error-level events after the deploy                                                              |
+| Rollback                | Worker `0c570dea` (`14898b5`), compatible with ruleset 2026.12.2                                                 |
+
+A real passkey ceremony on SimpleWebAuthn 14 has not yet happened in production. The owner's
+Super Admin step-up for the registry publication (controller step 9) will be the first one. CI e2e
+and the auth-flow integration suite already exercise registration and sign-in on v14.
+
+### Pre-window schedule check — 2026-12-15, after the release
+
+These are read-only production checks for the 2026-12-21T06:00Z → 2026-12-30T06:00Z regression
+window. Nothing was written.
+
+| Item                       | Production value                                                                                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Monitoring sweep           | `monitoring_sweep`, cron `0 3 * * *`; 8/8 runs completed since 12-08, the latest at 2026-12-15T03:00:20Z (3 domains, 3 scans, 0 failed)                   |
+| Owner fixture `de1936d0…`  | active, weekly, `next_scan_at` 2026-12-21T04:21:13Z, 0 failures, no scan lock                                                                             |
+| Sweep 1                    | 2026-12-22 03:00Z: the 12-21 03:00Z sweep runs before the domain is due. Inside the window                                                                |
+| Sweep 2                    | 2026-12-29 03:00Z, or 12-30 03:00Z if the 12-22 scan finishes after the sweep start. Both are before the window ends at 06:00Z                            |
+| Owner baseline `5e903242…` | active v1; registry `8d192f1d…`, ruleset `rules_2026_12_1`, approved 2026-12-14T04:21Z; one manual `match`                                                |
+| Free QA `75d23ec0…`        | paused, frequency `none`, so the sweeps never select it. Baseline `b5d65ea1…` active, with the same registry and ruleset                                  |
+| Eligibility and quota      | owner on Agency (active; weekly monitoring; 5 of 100 saved domains, all monitored). The current period ends 2027-01-10, so renewal falls after the window |
+| Attribution now            | active registry 2026.09.1 (`8d192f1d…`), active ruleset 2026.12.2                                                                                         |
+| Fixture                    | serves `standard` (`db6ba1e0…`). The bundled schedule has the `baseline-regression` window 12-21 06:00Z → 12-30 06:00Z                                    |
+
+The ruleset difference does not change the expected outcomes listed under "Scheduled tests under
+ruleset 2026.12.2". Neither file has a Googlebot group or a `$` rule, and both return 200, so sweep 1
+is still expected to give `website_regression`. No due date, baseline or quota was modified.
