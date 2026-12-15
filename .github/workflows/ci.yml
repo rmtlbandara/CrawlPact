@@ -330,24 +330,23 @@ jobs:
 
       # RISK-038 (2026-12-15): a test that fails once and passes on retry leaves the run green,
       # so failure-only uploads never captured the dev-server log of a flake. This summary
-      # counts the three dev-server failure signatures seen in failing runs, on every run:
+      # counts two dev-server failure signatures on every run:
       # - workerd's cross-request promise cancellation warning;
-      # - its "code had hung" response;
-      # - any 5xx response.
-      # It reports and never fails the job; the assertions stay in the tests themselves.
+      # - any 5xx response that Astro logged.
+      # Requests that workerd cancels as "hung" are answered by miniflare and never reach this
+      # log, so they appear only in the uploaded Playwright traces. The summary reports and never
+      # fails the job; the assertions stay in the tests themselves.
       - name: Dev-server health summary
         if: ${{ !cancelled() }}
         run: |
           cross_request=$(grep -c "different request context" dev-server.log || true)
-          hung=$(grep -c "had hung" dev-server.log || true)
           server_errors=$(grep -cE "\[5[0-9]{2}\] " dev-server.log || true)
           {
             echo "### Dev-server health"
             echo "- Cross-request promise warnings: ${cross_request}"
-            echo "- Hung-request responses: ${hung}"
             echo "- 5xx responses: ${server_errors}"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::notice title=Dev-server health::cross-request=${cross_request} hung=${hung} 5xx=${server_errors}"
+          echo "::notice title=Dev-server health::cross-request=${cross_request} 5xx=${server_errors}"
 
       - name: Upload browser-smoke diagnostics
         if: ${{ !cancelled() }}
