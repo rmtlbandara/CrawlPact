@@ -1362,7 +1362,7 @@ themselves and never beat an active window. Nothing deployed to `crawlpact-web`,
 ### Live proof: time-based expiry with no deploy
 
 The 13:00–13:15Z schedule window shipped in #283 had passed before CI finished, so the first live
-proof used a bounded override:
+proof used a bounded override. The scheduled-window proof follows below.
 
 | Time (UTC)          | Event                                                                                               | Served                                                         |
 | ------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -1373,6 +1373,35 @@ proof used a bounded override:
 
 At 13:32Z the live version was still `5631705f`: there was no deploy in between. The Worker restored
 `standard` by its own clock check.
+
+### Live proof: scheduled window, entered and left with no deploy
+
+- **Missed attempts:**
+  - **17:30–17:45Z on 2026-12-14** (#284, fixture version `e4c6372e`): deployed, but not observed,
+    because the observing host slept through it. It is not counted as evidence.
+  - **19:00Z and 20:00Z:** both began before CI finished. The E2E job hit the known dev-server
+    timeout flake, unrelated to the JSON-only change.
+- **The counted window:** 2026-12-15 04:00–04:15Z, a reviewed PR (#287, `8c4360c`). Its
+  push-triggered run 49450013165 deployed fixture version `42c0b88a` at 02:50:28Z. That was the
+  last deploy before, during and after the window.
+- **Polling:** every 30 s from 02:48Z to 04:25Z, 214 responses, every one `200` and `no-store`:
+
+| Polls (UTC)         | Count | Variant               | Source     | SHA-256     |
+| ------------------- | ----- | --------------------- | ---------- | ----------- |
+| 02:48:58 … 03:59:46 | 165   | `standard`            | `default`  | `db6ba1e0…` |
+| 04:00:17 … 04:14:59 | 30    | `baseline-regression` | `schedule` | `5cd89f22…` |
+| 04:15:29 … 04:24:39 | 19    | `standard`            | `default`  | `db6ba1e0…` |
+
+- **What it proves:** the Worker entered the window within 17 s of 04:00:00Z and left it within
+  30 s of 04:15:00Z, with no deploy and no cron. This is the same mechanism that serves the
+  2026-12-21 → 2026-12-30 window.
+- **No side effects:**
+  - no scan and no baseline verification touched any fixture domain after 2026-12-14T14:00Z;
+  - the owner's domain `de1936d0…` is still active, next due 2026-12-21T04:21Z;
+  - the Free QA domain `75d23ec0…` is paused;
+  - all six 2026-12-15 03:00Z jobs completed;
+  - `crawlpact-web` is still `0c570dea`; migrations 50/50, ruleset `rules_2026_12_2`, registry
+    `2026.09.1`.
 
 ### Monitor, not reconciler
 

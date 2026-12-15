@@ -55,8 +55,8 @@ outcomes were also reproduced in production with internal QA accounts (both matc
 registry-only outcome waits for the next genuine registry release, held until the scheduled tests
 finish (after 2027-01-06). The scheduled regression notification is in progress in the owner's
 account. Since 2026-12-14 (#283) the e2e fixture switches itself: the Worker selects the robots.txt
-variant per request from its bundled, reviewed schedule, with no cron or deploy. A bounded
-override's automatic expiry was proven live (RISK-063; evidence "Self-restoring fixture").
+variant per request from its bundled, reviewed schedule, with no cron or deploy. A scheduled window and a
+bounded override's expiry were both observed live with no deploy (RISK-063; evidence "Self-restoring fixture").
 
 **Ruleset 2026.12.2, deployed 2026-12-14 (`14898b5`, Worker `0c570dea`):** RFC 9309 robots.txt
 status handling (a 4xx other than 429 is "no robots.txt file"; 429 is unreachable), a missing

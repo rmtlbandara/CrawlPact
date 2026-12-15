@@ -954,8 +954,8 @@ summary through the research correction process, or record that an immutable pub
     (domain `de1936d0…`): sweeps 2026-12-22 and 2026-12-29, recovery about 2027-01-05, result
     written on 2027-01-06. The fixture Worker switches itself: it selects the variant on each
     request from its bundled `apps/e2e-fixture/robots-schedule.json` (#283). There is no cron and
-    no deploy; it fails safe to `standard`, and a bounded override's automatic expiry was proven
-    live on 2026-12-14. The dated T3 tasks only record evidence. (The earlier GitHub Actions
+    no deploy; it fails safe to `standard`, and a scheduled window (2026-12-15 04:00–04:15Z) and a
+    bounded override's expiry were both observed live with no deploy. The dated T3 tasks only record evidence. (The earlier GitHub Actions
     reconciler, #279, never fired a scheduled run and is now a read-only monitor.)
   - **Registry-only** — needs a genuine registry release; prepared procedure and rollback in
     `docs/registry/REGISTRY_RELEASE_CANDIDATE_2026_12.md` (draft PRs hold the caveat and pages). The 2026-12-14 source re-verification
