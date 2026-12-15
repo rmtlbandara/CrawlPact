@@ -7,7 +7,7 @@ import {
 } from "./helpers/auth";
 import { ensureRealPage } from "./helpers/navigation";
 import { clearAnonymousAuditRateLimit, clearRecoveryCodeRateLimit } from "./helpers/admin-db";
-import { retryUntilSettled } from "./helpers/hydration";
+import { retryUntilSettled, waitForIslandHydrated } from "./helpers/hydration";
 
 // A small, CrawlPact-controlled static site (apps/e2e-fixture) used as the
 // real scan target for the two tests below — replaces a prior dependency
@@ -62,6 +62,9 @@ test.describe("Passkey account lifecycle", () => {
 
     await page.goto("/app/domains");
     await ensureRealPage(page);
+    // The domain form is a `client:load` island: a fill before hydration is discarded by the
+    // controlled input, leaving "Save domain" disabled.
+    await waitForIslandHydrated(page.getByLabel("Domain"));
     await page.getByLabel("Domain").fill(SCAN_FIXTURE_DOMAIN);
     await page.getByRole("button", { name: "Save domain" }).click();
     const domainLink = page.getByRole("link", { name: SCAN_FIXTURE_DOMAIN }).first();

@@ -3,7 +3,7 @@ import { addVirtualAuthenticator } from "./helpers/webauthn";
 import { registerNewAccount } from "./helpers/auth";
 import { ensureRealPage } from "./helpers/navigation";
 import { clearAnonymousAuditRateLimit } from "./helpers/admin-db";
-import { retryUntilSettled } from "./helpers/hydration";
+import { retryUntilSettled, waitForIslandHydrated } from "./helpers/hydration";
 
 // Same CrawlPact-controlled fixture site audit-conversion.spec.ts uses for its real-scan test.
 const SCAN_FIXTURE_DOMAIN = "e2e-fixture.crawlpact.com";
@@ -48,6 +48,7 @@ test.describe("Saved-domain experience", () => {
     await ensureRealPage(page);
 
     const displayName = `E2E Timeline User ${Date.now()}`;
+    await waitForIslandHydrated(page.getByLabel("Display name"));
     await page.getByLabel("Display name").fill(displayName);
     await Promise.all([
       page.waitForResponse((res) => res.url().includes("/api/auth/register/finish")),

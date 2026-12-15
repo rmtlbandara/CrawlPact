@@ -5,7 +5,7 @@ import { addVirtualAuthenticator } from "./helpers/webauthn";
 import { ensureRealPage } from "./helpers/navigation";
 import { registerNewAccount } from "./helpers/auth";
 import { clearAnonymousAuditRateLimit, expireContinuation, setPlan } from "./helpers/admin-db";
-import { retryUntilSettled } from "./helpers/hydration";
+import { retryUntilSettled, waitForIslandHydrated } from "./helpers/hydration";
 
 // Same CrawlPact-controlled fixture site auth-and-account.spec.ts uses for its real-scan test —
 // see that file's comment for why (a stable, version-controlled origin instead of a third party).
@@ -55,6 +55,7 @@ test.describe("Anonymous audit to saved-domain conversion", () => {
     await expect(page.getByLabel("Display name")).toBeVisible();
 
     const displayName = `E2E Conversion User ${Date.now()}`;
+    await waitForIslandHydrated(page.getByLabel("Display name"));
     await page.getByLabel("Display name").fill(displayName);
     await Promise.all([
       page.waitForResponse((res) => res.url().includes("/api/auth/register/finish")),
@@ -117,6 +118,7 @@ test.describe("Anonymous audit to saved-domain conversion", () => {
     await page.waitForURL("**/sign-in?continuation=*");
     const continuationUrl = page.url();
 
+    await waitForIslandHydrated(page.getByLabel("Display name"));
     await page.getByLabel("Display name").fill(`E2E Replay User ${Date.now()}`);
     await Promise.all([
       page.waitForResponse((res) => res.url().includes("/api/auth/register/finish")),
@@ -359,6 +361,7 @@ test.describe("Activation continuity", () => {
     await expectNoAxeViolations(page);
 
     // They sign up from the expired page and are taken to an honest next step, not a dead end.
+    await waitForIslandHydrated(page.getByLabel("Display name"));
     await page.getByLabel("Display name").fill(`E2E Returning User ${Date.now()}`);
     await Promise.all([
       page.waitForResponse((res) => res.url().includes("/api/auth/register/finish")),
