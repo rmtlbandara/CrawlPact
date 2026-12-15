@@ -58,6 +58,24 @@ import {
  * existing convention elsewhere in this migration.
  */
 
+/**
+ * COSE public-key algorithms (IANA COSE registry) — pinned here rather than
+ * left to @simplewebauthn/server's defaults, so a library upgrade can never
+ * silently change which key types new passkeys are created with.
+ * @simplewebauthn/server v14 began preferring the post-quantum ML-DSA-44
+ * algorithm by default wherever the runtime supports it. A passkey created
+ * with it could not be verified by a Worker rolled back to an earlier
+ * library version, which would lock its owner out — a rollback must never
+ * do that. Both lists are exactly the v13 defaults: EdDSA, ES256 and RS256
+ * are offered at registration; verification also accepts the other
+ * algorithms v13 accepted, so no existing credential's verification changes.
+ * Adopting ML-DSA is a deliberate, separate decision, not a dependency bump.
+ */
+export const REGISTRATION_ALGORITHM_IDS: number[] = [-8, -7, -257];
+export const VERIFICATION_ALGORITHM_IDS: number[] = [
+  -8, -7, -36, -37, -38, -39, -257, -258, -259, -65535,
+];
+
 const CHALLENGE_TTL_SECONDS = 300;
 
 function rpConfig() {
@@ -134,6 +152,7 @@ export async function beginPasskeyRegistration(
     attestationType: "none",
     excludeCredentials: existingCredentials.map((credential) => ({ id: credential.credentialId })),
     authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
+    supportedAlgorithmIDs: REGISTRATION_ALGORITHM_IDS,
   });
 
   const challengeToken = await signToken(
@@ -202,6 +221,7 @@ export async function finishPasskeyRegistration(
       expectedChallenge: verified.payload.challenge,
       expectedOrigin: verified.payload.origin,
       expectedRPID: rpID,
+      supportedAlgorithmIDs: VERIFICATION_ALGORITHM_IDS,
     });
     if (!result.verified) return { ok: false, reason: "verification_failed" };
     return {
