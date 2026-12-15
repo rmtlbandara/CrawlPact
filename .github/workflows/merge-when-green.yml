@@ -113,8 +113,17 @@ jobs:
         if: steps.guard.outputs.should_merge == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.guard.outputs.number }}
+        # The merge commit comes from the authenticated API, not an anonymous
+        # `git ls-remote https://github.com/...`, which fails once the
+        # repository is private. It is also this PR's own squash commit,
+        # rather than whatever `main` points at by the time this step runs.
         run: |
-          merge_sha=$(git ls-remote https://github.com/${{ github.repository }} main | cut -f1)
+          merge_sha=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json mergeCommit --jq '.mergeCommit.oid // empty')
+          if [ -z "$merge_sha" ]; then
+            echo "::error::Could not read the merge commit of PR #$PR_NUMBER."
+            exit 1
+          fi
           {
             echo "### Merge when green"
             echo "- PR: #${{ steps.guard.outputs.number }}"
@@ -147,7 +156,14 @@ jobs:
         if: steps.guard.outputs.should_merge == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.guard.outputs.number }}
+        # Same authenticated lookup as "Record merge evidence": Preview deploys
+        # exactly the commit this workflow merged.
         run: |
-          merge_sha=$(git ls-remote https://github.com/${{ github.repository }} main | cut -f1)
+          merge_sha=$(gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json mergeCommit --jq '.mergeCommit.oid // empty')
+          if [ -z "$merge_sha" ]; then
+            echo "::error::Could not read the merge commit of PR #$PR_NUMBER."
+            exit 1
+          fi
           gh workflow run deploy-preview.yml --repo "${{ github.repository }}" --ref main \
             -f commit_sha="$merge_sha"
