@@ -40,7 +40,7 @@ export const ROBOTS_COMPLIANCE_CAVEATS: Readonly<Record<string, string>> = {
  * publication, in the same change that removes the token from this list
  * (robots-compliance-caveat-consistency.test.ts enforces both directions).
  */
-export const CAVEATS_PENDING_REGISTRY_ACTIVATION: readonly string[] = [];
+export const CAVEATS_PENDING_REGISTRY_ACTIVATION: readonly string[] = ["Google-Agent"];
 
 /**
  * Returns the governed robots.txt-compliance caveat for a crawler, keyed by
