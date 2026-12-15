@@ -1049,6 +1049,40 @@ summary through the research correction process, or record that an immutable pub
   execution — 2026-12-14").
 - **Owner**: Engineering · **Review date**: 2027-01-15 · **Status**: monitoring (deployed 2026-12-14).
 
+### RISK-066 — Failed-query errors printed bound parameters, including a session token (found 2026-12-15)
+
+- **Category**: Security / data minimisation · **Severity**: P2
+- **What happened**: Drizzle's `DrizzleQueryError` message is `Failed query: <sql>\nparams: <values>`.
+  When a query fails, the message reaches Workers Logs. It is also stored in error columns that
+  save `error.message`, such as `webhook_events.error`. `sessions.id` is the session cookie value
+  itself, so a failed session lookup printed a live bearer token.
+- **Evidence (read-only, 2026-12-15)**:
+  - Production Workers Logs: 57 events with `params:`, all between 2026-12-10T05:44Z and
+    23:14Z. These are the D1 read-limit failures of RISK-062 (archived).
+  - They cover seven tables: `plans`, `plan_prices`, `runtime_configuration`,
+    `registry_versions`, `research_publications` and `sessions` (4 events).
+  - The `sessions` events hold exactly one distinct token. It belongs to one non-owner account,
+    and that session is still unrevoked (expires 2027-01-09).
+  - `webhook_events.error` has 3 rows with `params:`, all from 2026-07-28. They contain only
+    internal row ids and Paddle entity ids that the same rows already store: no tokens, e-mail
+    addresses or payment data.
+  - `scheduled_job_runs.error_summary`, `subscriptions.sync_error` and
+    `incident_updates.message` have none.
+  - Workers Logs are visible only to members of the Cloudflare account, and the entries age out
+    with the platform's log retention.
+- **Fix**: `patches/drizzle-orm@0.45.2.patch` changes the message to
+  `params: [<n> redacted]`. It also makes `.params` non-enumerable, so it does not serialise. This
+  one change covers every log and persistence path, and the original driver error stays on
+  `.cause`. The regression test is `packages/database/src/client.test.ts`.
+- **Residual**:
+  - Revoking the one exposed session would sign that user out. That is an owner decision; this
+    closure does not modify customer accounts.
+  - Hardening option: store a hash of the session token as `sessions.id`, so a database read or
+    query log can never yield a usable token. This needs a forward migration and a session
+    re-issue, so it is not done here.
+- **Owner**: Engineering · **Review date**: 2027-01-15 · **Status**: fix in review; the residual is
+  open until the owner decides on the session.
+
 ## How to update this document
 
 Add a new risk here the moment it's found, using the next sequential `RISK-NNN` ID. Move a risk to
