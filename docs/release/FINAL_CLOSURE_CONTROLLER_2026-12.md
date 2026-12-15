@@ -14,7 +14,9 @@ and appends a line to the **Log**.
   is recorded as a failure and is not re-run until it passes. Never publish a release, or create a
   billable subscription, only to satisfy a check.
 - **Production deploys** go only through the guarded `deploy-production` workflow, with
-  in-the-moment owner authorization (CLAUDE.md). **Registry publication** needs the owner's
+  in-the-moment owner authorization (CLAUDE.md). For this program only, the owner's 2026-12-15
+  scoped instruction counts as that authorization: see ADR-0012 for the actions it covers, the gates
+  that still apply and when it expires. **Registry publication** needs the owner's
   passkey step-up in Super Admin. There is no other route: no direct SQL, no auth bypass, no
   test-only endpoint in production.
 - **The repository is public.** This file holds id prefixes only: no customer data, Paddle ids,
