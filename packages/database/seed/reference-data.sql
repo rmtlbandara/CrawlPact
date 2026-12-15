@@ -128,9 +128,10 @@ INSERT OR IGNORE INTO crawler_operators (id, name, website_url) VALUES
   ('op_apple', 'Apple', 'https://apple.com'),
   ('op_meta', 'Meta', 'https://meta.com'),
   ('op_amazon', 'Amazon', 'https://amazon.com'),
-  ('op_microsoft', 'Microsoft', 'https://microsoft.com');
+  ('op_microsoft', 'Microsoft', 'https://microsoft.com'),
+  ('op_duckduckgo', 'DuckDuckGo', 'https://duckduckgo.com');
 
--- 5. Crawler registry — 21 real, source-verified crawlers (see each row's
+-- 5. Crawler registry — 26 real, source-verified crawlers (see each row's
 --    official_source_url). `approved_by_user_id` is NULL here (not the
 --    local-dev fixture user) since this file must be safe to run in
 --    production, where that user never exists -----------------------------
@@ -227,7 +228,17 @@ INSERT OR IGNORE INTO crawlers (
    'https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers', 'active', '2026-07-24', '2026-07-24', NULL),
   ('crw_googleother', 'op_google', 'GoogleOther', 'GoogleOther', 'unknown',
    'A generic crawler Google documents as usable by various internal product teams for fetching publicly accessible content; Google''s own documentation does not specify which teams or purposes.',
-   'https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers', 'active', '2026-07-24', '2026-07-24', NULL);
+   'https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers', 'active', '2026-07-24', '2026-07-24', NULL),
+  -- Registry release candidate (docs/registry/REGISTRY_REVERIFICATION_2026-12-14.md, E1/E2).
+  -- Local mirror of the master rows the publication procedure creates in production through
+  -- the Super Admin UI (createCrawlerDraft + passkey-approved publish). Merge this only after
+  -- that release is active. Not members of the frozen 2026.07.3 seed release below (RISK-018).
+  ('crw_duckassistbot', 'op_duckduckgo', 'DuckAssistBot', 'DuckAssistBot', 'search',
+   'Crawls pages in real time for DuckDuckGo''s AI-assisted answers, which cite their sources; DuckDuckGo says the data is not used to train AI models.',
+   'https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot', 'active', '2026-12-14', '2026-12-14', NULL),
+  ('crw_google_agent', 'op_google', 'Google-Agent', 'Google-Agent', 'agent',
+   'Used by agents hosted on Google infrastructure to navigate the web, at a user''s request.',
+   'https://developers.google.com/crawling/docs/crawlers-fetchers/google-user-triggered-fetchers', 'active', '2026-12-14', '2026-12-14', NULL);
 
 -- 6. One active registry release and one active ruleset release — required
 --    by `lib/registry-data.ts`'s `getActiveRegistry()` before any scan can
