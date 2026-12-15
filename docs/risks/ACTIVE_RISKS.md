@@ -588,55 +588,49 @@ before the a11y suite. CI also now writes the dev server's output to `dev-server
 previous `astro dev logs` capture step uploaded only "not started with --background", because CI
 runs `astro dev` in the foreground.
 
-**Update — 2026-12-15 (root cause found and fixed: undeclared SSR dependency)**: `main` CI run
-`49466468107` (commit `2a88ac9`, a docs-only change) failed the Agency client-link test in
+**Update — 2026-12-15 (one confirmed trigger fixed; warmup-in-CI tried and reverted)**: `main` CI
+run `49466468107` (commit `2a88ac9`, a docs-only change) failed the Agency client-link test in
 `policy-closure.spec.ts` on both attempts with workerd's "code had hung" 500s.
 
-The dev-server log shows the trigger, early in the run:
+**Confirmed trigger (fixed).** CI starts every run with an empty Vite dependency cache. In every
+CI dev-server log examined, the first passkey request made Vite discover `@simplewebauthn/server`:
+"dependency optimized: @simplewebauthn/server", then "optimized dependencies changed. reloading",
+then "[vite] program reload". After the reload the dev server logged React "Invalid hook call",
+a sign of a duplicated module graph. Reproduced locally on a cold cache (`astro dev --force`).
 
-1. The first passkey request made Vite discover `@simplewebauthn/server`, which was not
-   pre-bundled. Vite logged "dependency optimized: @simplewebauthn/server", then "optimized
-   dependencies changed. reloading", then "[vite] program reload".
-2. From then on the dev server logged React "Invalid hook call" errors, which point to a
-   duplicated module graph.
-3. It also logged "A promise was resolved or rejected from a different request context".
-4. Minutes later it answered unrelated requests with "code had hung" 500s.
+The 2026-10-05 fix covered the same mechanism for `astro/app/manifest` and `astro/logger/json`
+but missed this dependency. It is reached only through the passkey API routes, and locally it was
+always already cached.
 
-CI starts every run with an empty Vite dependency cache, so the reload happens on every CI run.
-Which tests fail depends only on timing, which is why the failing set changed on every attempt.
+Fix: `apps/web/astro.config.mjs` adds `@simplewebauthn/server` to
+`vite.environments.ssr.optimizeDeps.include`. This applies to the dev server only. With it, a
+cold start plus a request to every route showed no dependency optimization, no reload, no hook
+errors and no 500s. A new `ci.yml` step, "Dev server did not re-optimize dependencies mid-run",
+fails the browser job and names the dependency if `dev-server.log` ever shows a re-optimization
+again.
 
-Two corrections to the record:
+**Tried and reverted (recorded so it is not retried blindly).** PR #290 first made
+`global-setup.ts` warm every route module (263 paths) in CI as well. Two CI runs disproved
+that:
 
-- **A first diagnosis on this date was wrong.** It blamed concurrent first loads of route
-  modules. PR #290's first CI run (`49477188478`) disproved it: with every route module warmed
-  serially before the tests, the same reload happened during the warmup, and 7 tests in shard 1
-  failed.
-- The 2026-10-05 fix handled the same mechanism for `astro/app/manifest` and
-  `astro/logger/json`, but missed this dependency. `@simplewebauthn/server` is reached only
-  through the passkey API routes, and locally it was always already in the dependency cache.
+- **Run `49477188478`**: the reload above happened during the warmup itself.
+- **Run `49484023285`**: there was no reload, yet `audit-conversion` and most of
+  `notifications-monitoring-reliability` failed.
+  - The log showed "A promise was resolved or rejected from a different request context" from
+    Astro's routing handler.
+  - It also showed "Cannot perform I/O on behalf of a different request (I/O type: SpanParent)"
+    from Astro's console logger, starting about 3 minutes into the tests.
+- **Comparison**: a docs-only PR without the warmup (#291), running at the same time, passed
+  the whole browser job.
 
-Reproduced locally on a cold cache (`astro dev --force`): the reload and the "Invalid hook call"
-errors appear. With the fix, a cold start plus a request to every route produces no dependency
-optimization, no reload, no hook errors and no 500s.
+The warmup therefore goes back to being skipped in CI (unchanged from before). The cross-request
+state behind these warnings belongs to Astro 7's dev pipeline in workerd and is not yet
+root-caused. It is the remaining open part of this risk.
 
-Fix, with no test, timeout, retry or assertion changed:
+No test, timeout, retry or assertion was changed by any of this. Production is unaffected: the
+deployed Worker is one pre-built bundle with no dependency optimizer and no dev module runner.
 
-- `apps/web/astro.config.mjs` adds `@simplewebauthn/server` to
-  `vite.environments.ssr.optimizeDeps.include`. This applies to the dev server only.
-- `apps/web/tests/e2e/global-setup.ts` now runs in CI too. It GETs every route module once,
-  serially and unauthenticated, so any dependency that is still undeclared is discovered before
-  the first test instead of mid-suite. No GET handler is rate-limited and every test-only
-  endpoint is POST-only.
-- `apps/web/tests/integration/e2e-warmup-routes.test.ts` pins the route list.
-- A new `ci.yml` step, "Dev server did not re-optimize dependencies mid-run", fails the browser
-  job and names the dependency whenever `dev-server.log` shows a re-optimization. The cause is
-  then reported directly instead of being rediscovered from symptoms.
-
-Production is unaffected: the deployed Worker is one pre-built bundle with no dependency
-optimizer.
-
-Status stays **monitoring** until first-attempt pass rates are sustained, per the closure
-criteria above.
+Status stays **monitoring**, per the closure criteria above.
 
 ### RISK-039 — Bing "Alt attribute for images is missing" on the decorative BrandMark (accepted scanner mismatch) and Clarity dashboard settings not verifiable from the repo
 

@@ -330,11 +330,6 @@ existed for, regardless of which server is in use), but the earlier claim that C
 against "a genuinely built, pre-bundled Worker" no longer applies now that this reverted back to
 `astro dev`.
 
-**Superseded 2026-12-15**: the warmup is needed in CI after all. It is what surfaces an
-undeclared server-side dependency before the first test, instead of mid-suite, where Vite's
-re-optimization reload left the dev server answering with "code had hung" 500s. The warmup runs
-in CI again and now loads every route module. See RISK-038 in `docs/risks/ACTIVE_RISKS.md`.
-
 ## Built-server E2E: the second-process D1 conflict is fixed, but retrying it surfaced a SECOND, distinct wrangler dev --local crash (2026-07-30, Phase 2 PR C)
 
 The specific conflict this doc's entry above diagnosed — `admin-db.ts` shelling out to its own

@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { FullConfig } from "@playwright/test";
 
 /**
@@ -29,71 +26,34 @@ const API_WARMUP_REQUESTS: { path: string; body: unknown }[] = [
   { path: "/api/auth/recovery-codes/redeem", body: { code: "WARMUP-WARMUP-WARMUP" } },
 ];
 
-const PAGES_DIR = fileURLToPath(new URL("../../src/pages/", import.meta.url));
-const ROUTE_FILE = /\.(astro|ts)$/;
-/** Any value matches a dynamic segment; the handler then 401s/404s after its module loaded. */
-const PARAM_PLACEHOLDER = "warmup0000";
-const REQUEST_TIMEOUT_MS = 30_000;
-
 /**
- * Every route module under src/pages as a GET-able URL path: `index` collapses to its
- * directory, every `[param]` / `[...rest]` (also inside a segment, e.g. `[token].xml`) becomes a placeholder. Test files and `_`-prefixed
- * helpers are not routes. Exported for the unit test that keeps this mapping honest.
- */
-export function routeModulePaths(pagesDir: string = PAGES_DIR): string[] {
-  const paths = new Set<string>();
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name);
-      if (statSync(full).isDirectory()) {
-        if (!name.startsWith("_")) walk(full);
-        continue;
-      }
-      if (!ROUTE_FILE.test(name) || name.startsWith("_") || /\.(test|spec)\.ts$/.test(name)) {
-        continue;
-      }
-      // A .ts file under pages/ is a route only if it exports a handler.
-      if (
-        name.endsWith(".ts") &&
-        !/export (const|async function|function) [A-Z]+\b/.test(readFileSync(full, "utf8"))
-      ) {
-        continue;
-      }
-      const segments = relative(pagesDir, full)
-        .replace(ROUTE_FILE, "")
-        .split(sep)
-        .map((segment) => segment.replace(/\[[^\]]+\]/g, PARAM_PLACEHOLDER));
-      if (segments.at(-1) === "index") segments.pop();
-      paths.add(`/${segments.join("/")}`);
-    }
-  };
-  walk(pagesDir);
-  return [...paths].sort();
-}
-
-/**
- * Loads every route module once, serially, before any test runs — locally and in CI.
- *
- * Why it runs in CI too (2026-12-15, main CI run 49466468107): when Astro's dev server first
- * meets a server-side dependency that is not pre-bundled, Vite re-optimizes and reloads the
- * Worker's module runner ("optimized dependencies changed. reloading" → "[vite] program
- * reload"). On CI's empty dependency cache this used to happen mid-suite, on the first passkey
- * request (`@simplewebauthn/server`). After the reload the dev server logged "Invalid hook call"
- * and "A promise was resolved or rejected from a different request context", and minutes later
- * it answered unrelated requests with workerd's "code had hung" 500s. That failed the Agency
- * client-link test. The dependency is now declared in `astro.config.mjs`
- * (`vite.environments.ssr.optimizeDeps.include`). This warmup makes any dependency that is
- * still undeclared surface here, before the first test, and CI's "Dev server did not
- * re-optimize dependencies mid-run" step then names it. The old reason to skip the warmup
- * under CI (`workers: 1` removes concurrency) never covered this. Production is unaffected:
- * the deployed Worker is one pre-built bundle.
- *
- * GET only, unauthenticated, one request at a time. A POST-only route still has its module
- * loaded (and answers 404) without running a handler; authenticated routes answer 401 or
- * redirect. No GET handler under src/pages is rate-limited, and every test-only endpoint is
- * POST-only, so the warmup changes no state that tests depend on.
+ * Warms every real route, serially, before Playwright's fullyParallel suite
+ * starts. Astro's dev server (Vite) discovers and pre-bundles each new
+ * SSR-side dependency the first time a route that imports it is requested —
+ * a real, one-time re-optimization pass that invalidates the SSR dep cache.
+ * When many Playwright workers hit different never-before-seen routes
+ * concurrently (their normal mode), that invalidation can race an in-flight
+ * request on a *different* route, which then 404s against a dep-cache file
+ * Vite just replaced ("...which is in the optimize deps directory. The
+ * dependency might be incompatible with the dep optimizer") and gets stuck
+ * behind Vite's error overlay, which intercepts every subsequent click for
+ * the rest of that test's timeout — this is the confirmed root cause of the
+ * CI e2e instability documented in docs/status/KNOWN_RISKS.md. Hitting every
+ * route once here, one at a time, before any parallel worker starts forces
+ * that one-time discovery to happen outside the race window.
  */
 export default async function globalSetup(config: FullConfig): Promise<void> {
+  // This entire warmup exists solely to work around Astro dev's (Vite's)
+  // SSR dependency-optimizer race under *concurrent* Playwright workers —
+  // see the class comment above. Required CI (ci.yml's browser-smoke job,
+  // and scripts/verify-push.sh) runs with a single worker
+  // (playwright.config.ts's workers: 1 in CI), so that race cannot occur
+  // regardless of how many routes exist — the warmup has nothing left to
+  // protect against there. Skipped whenever CI is set; still runs for local
+  // ad hoc `pnpm test:e2e` (no CI env var, default parallel workers against
+  // astro dev), where the original race is still real.
+  if (process.env.CI) return;
+
   const baseURL =
     process.env.PLAYWRIGHT_BASE_URL ?? config.projects[0]?.use?.baseURL ?? "http://localhost:4321";
 
@@ -109,16 +69,13 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   } catch {
     // The real readiness check (webServer/wait-on) already guarantees the
     // server is up before this runs; a missing sitemap here just means
-    // fewer content routes get pre-warmed, not a hard failure of the test run.
+    // fewer routes get pre-warmed, not a hard failure of the test run.
   }
 
-  const routes = [...new Set([...routeModulePaths(), ...EXTRA_ROUTES, ...sitemapRoutes])];
+  const routes = [...new Set([...sitemapRoutes, ...EXTRA_ROUTES])];
   for (const route of routes) {
     try {
-      await fetch(new URL(route, baseURL), {
-        redirect: "manual",
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
+      await fetch(new URL(route, baseURL));
     } catch {
       // Best-effort warmup — see comment above.
     }
@@ -130,13 +87,12 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch {
       // Best-effort warmup — see comment above. A 4xx/5xx response here is
       // fine and expected (the body is deliberately not a real ceremony);
       // what matters is that the route's module graph gets loaded once,
-      // serially, before any test starts.
+      // serially, before any parallel worker starts.
     }
   }
 }
