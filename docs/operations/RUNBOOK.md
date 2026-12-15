@@ -191,10 +191,13 @@ switch its robots.txt between version-controlled variants (`apps/e2e-fixture/src
 
   Dispatching with `none` redeploys the schedule alone, which ends any override immediately.
 
-- **Reconciler:** `.github/workflows/reconcile-e2e-fixture.yml` (minutes 17 and 47). It redeploys
-  the current fixture code only when the served file differs from the schedule and no override is
-  live. It is now a safety net, not the switching mechanism. GitHub's scheduler is best-effort: it
-  fired no run at all in the workflow's first hours (2026-12-14).
+- **Monitor (read-only):** `.github/workflows/check-e2e-fixture.yml` runs the check hourly
+  (minute 23) and on demand. It has no environment, no secrets and no deploy step, and it accepts
+  an active bounded override. A failed run means the live fixture does not serve what the schedule
+  requires (stale deployment, rollback or outage). Fix it by dispatching `deploy-e2e-fixture.yml`
+  with `none`. Nothing depends on this schedule firing: GitHub's scheduler is best-effort, and on
+  2026-12-14 it fired none of the first four hourly runs of the deploying reconciler that this
+  monitor replaced.
 - **Emergency stop:** revert the schedule change (the revert's merge redeploys), or dispatch
   `deploy-e2e-fixture.yml` with `none` after a schedule PR removes the window. The previous
   fixture version can also be restored with `wrangler rollback` for `crawlpact-e2e-fixture` only.

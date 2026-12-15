@@ -110,15 +110,6 @@ export function desiredVariant(schedule, now) {
 }
 
 /**
- * @param {{ variant: string, sha256: string | null }} desired
- * @param {{ header: string | null, sha256: string | null }} served
- * @returns {boolean} true when the fixture must be (re)deployed
- */
-export function needsDeploy(desired, served) {
-  return served.header !== desired.variant || !desired.sha256 || served.sha256 !== desired.sha256;
-}
-
-/**
  * A manual override set by the guarded deploy workflow: a variant plus the [from, until) interval
  * it was approved for, as deploy-time Worker vars. It applies only while that interval is current,
  * lasts at most MAX_OVERRIDE_MS, and never beats an active schedule window (the caller checks

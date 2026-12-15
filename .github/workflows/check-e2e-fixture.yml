@@ -1,0 +1,40 @@
+name: Check e2e fixture
+
+# Read-only monitor for the standalone scan-target Worker `crawlpact-e2e-fixture`
+# (e2e-fixture.crawlpact.com). It deploys nothing, needs no environment and no secrets.
+#
+# The Worker selects its robots.txt variant itself, per request, from the reviewed schedule it
+# bundles (apps/e2e-fixture/robots-schedule.json; src/worker.ts selectRobotsVariant), so no cron
+# — GitHub's, Cloudflare's or anyone's laptop — has to fire for a scheduled test window to start
+# or end. This workflow only reports: a failed run means the fixture is not serving what the
+# schedule requires right now (stale deployment, rollback, or an outage). Fix by re-running the
+# guarded "Deploy e2e fixture" workflow with override_variant=none (it redeploys main).
+#
+# GitHub's scheduler is best-effort; on 2026-12-14 it fired none of the first four hourly runs of
+# the former deploying reconciler. Nothing depends on this schedule firing.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Fixture serves the scheduled robots.txt
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22.12.0"
+
+      - name: Check the served variant, source, hash, caching and HEAD
+        env:
+          # A bounded manual override (at most 240 minutes, enforced by the Worker) is accepted
+          # while it is active, so an approved override is not reported as a failure.
+          ALLOW_ACTIVE_OVERRIDE: "1"
+        run: node scripts/e2e-fixture-check.mjs

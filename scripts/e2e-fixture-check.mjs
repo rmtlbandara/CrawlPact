@@ -7,9 +7,11 @@
 //                                                          # bounded manual override deploy
 //   CHECK_NOW=2026-12-22T00:00:00Z node scripts/e2e-fixture-check.mjs     # what the schedule
 //                                                          # says at another time (no fetch)
+//   ALLOW_ACTIVE_OVERRIDE=1 node scripts/e2e-fixture-check.mjs   # also accept any allowlisted
+//                                                          # override the Worker reports active
 //
-// Used by deploy-e2e-fixture.yml (after every deploy), the scheduled verifier
-// reconcile-e2e-fixture.yml, and the dated evidence tasks. Within BOUNDARY_TOLERANCE_MS of a
+// Used by deploy-e2e-fixture.yml (after every deploy), the read-only monitor
+// check-e2e-fixture.yml, and the dated evidence tasks. Within BOUNDARY_TOLERANCE_MS of a
 // window edge either side is accepted, because the check and the request are not the same instant.
 import { createHash } from "node:crypto";
 import { appendFileSync, readFileSync } from "node:fs";
@@ -35,6 +37,12 @@ function expectedAt(now) {
   const options = [
     { ...scheduled, source: scheduled.variant === "standard" ? "default" : "schedule" },
   ];
+  // The Worker itself bounds an override to MAX_OVERRIDE_MS and ignores it inside a window.
+  if (process.env.ALLOW_ACTIVE_OVERRIDE === "1" && scheduled.variant === "standard") {
+    for (const [variant, hash] of Object.entries(schedule.variantSha256)) {
+      if (variant !== "standard") options.push({ variant, sha256: hash, source: "override" });
+    }
+  }
   for (const shift of [-BOUNDARY_TOLERANCE_MS, BOUNDARY_TOLERANCE_MS]) {
     const near = desiredVariant(schedule, new Date(now.getTime() + shift));
     if (near.variant !== scheduled.variant)
