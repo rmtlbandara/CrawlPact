@@ -1,0 +1,42 @@
+diff --git a/errors.cjs b/errors.cjs
+index b593f0da263a7ad7904f44e89f1c0992c39c4aad..b51c7dc5475049065f1d41e6bc5cf2a67a8181b7 100644
+--- a/errors.cjs
++++ b/errors.cjs
+@@ -34,10 +34,14 @@ class DrizzleError extends Error {
+ }
+ class DrizzleQueryError extends Error {
+   constructor(query, params, cause) {
++    // CrawlPact patch: never interpolate bound parameters into the message. They can hold
++    // bearer tokens (sessions.id), e-mail addresses or billing identifiers, and the message is
++    // what ends up in Workers Logs and in persisted error columns. Parameters stay available,
++    // non-enumerable, on `.params` for deliberate local debugging only.
+     super(`Failed query: ${query}
+-params: ${params}`);
++params: [${Array.isArray(params) ? params.length : 0} redacted]`);
+     this.query = query;
+-    this.params = params;
++    Object.defineProperty(this, "params", { value: params, enumerable: false, writable: true, configurable: true });
+     this.cause = cause;
+     Error.captureStackTrace(this, DrizzleQueryError);
+     if (cause) this.cause = cause;
+diff --git a/errors.js b/errors.js
+index 6db8b6365e30f239bf2738504937ed81733e82dd..963728b90e3ef61412d0e126dba03147c561bfaa 100644
+--- a/errors.js
++++ b/errors.js
+@@ -9,10 +9,14 @@ class DrizzleError extends Error {
+ }
+ class DrizzleQueryError extends Error {
+   constructor(query, params, cause) {
++    // CrawlPact patch: never interpolate bound parameters into the message. They can hold
++    // bearer tokens (sessions.id), e-mail addresses or billing identifiers, and the message is
++    // what ends up in Workers Logs and in persisted error columns. Parameters stay available,
++    // non-enumerable, on `.params` for deliberate local debugging only.
+     super(`Failed query: ${query}
+-params: ${params}`);
++params: [${Array.isArray(params) ? params.length : 0} redacted]`);
+     this.query = query;
+-    this.params = params;
++    Object.defineProperty(this, "params", { value: params, enumerable: false, writable: true, configurable: true });
+     this.cause = cause;
+     Error.captureStackTrace(this, DrizzleQueryError);
+     if (cause) this.cause = cause;
