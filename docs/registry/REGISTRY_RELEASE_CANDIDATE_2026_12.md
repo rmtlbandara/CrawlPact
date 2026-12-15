@@ -32,6 +32,19 @@ E2, V1–V6). It is published because the registry needs it, not to obtain an ac
 Before Phase C, rebase the pages branch and re-check the page quotes against the sources that
 were re-fetched for V6.
 
+**2026-12-15 sequencing correction.**
+
+- #285 was merged to `main` (`f7de747`). It is inert until activation and has not been deployed.
+- #286 was then merged early (`a19965c`), before the registry release it depends on. Production
+  was never deployed with it: production D1 had no new rows, and both pages returned 404.
+- #294 reverts it exactly. The patch is preserved as `a19965c` and is re-applied in a fresh
+  successor PR in Phase C.
+- `deploy-production` now runs `scripts/release-order-preflight.mjs` before any migration,
+  seed or Worker deploy. It refuses a candidate whose crawler pages or seed crawler rows are not
+  all in the **active** production registry. It also refuses one that still lists an
+  already-active crawler as pending, or whose caveats disagree with the active and pending
+  crawlers. An unreadable registry state fails closed.
+
 ## 3. Phase A: caveat deploy (before publication)
 
 1. Merge the caveat PR after CI. A merge to `main` does not deploy.
@@ -105,8 +118,12 @@ given here.
 
 ## 6. Phase C: crawler pages (after activation)
 
-1. Rebase `release/registry-rc-crawler-pages` onto `main`. Re-run `pnpm quality`,
-   `pnpm registry:public:validate` and `pnpm test:a11y` (360/768/1280).
+1. Re-apply `a19965c` (#286) in a fresh successor PR from `main`. The original branch was
+   merged early and reverted (#294). In the same PR, update `REGISTRY_2026_09_1` in
+   `scripts/release-order-preflight.test.mjs` to the crawler names of the newly active release.
+   Re-run `pnpm quality`, `pnpm registry:public:validate` and `pnpm test:a11y` (360/768/1280).
+   The production release-order preflight must pass against the active registry before the
+   deploy.
 2. Merge, then deploy with fresh production-deploy authorization.
 3. Verify that `/crawlers/google-agent/` and `/crawlers/duckassistbot/` return 200 and are in the
    sitemap, and that the Google-Agent page states the robots caveat.
