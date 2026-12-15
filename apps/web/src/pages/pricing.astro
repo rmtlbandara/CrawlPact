@@ -25,6 +25,9 @@ const plans: PricingPlanEntry[] = catalog.map(toPricingPlanEntry);
 
 // Structured data lists every real offer (monthly and yearly for each paid plan) regardless of
 // which interval the client-side toggle currently shows — see docs/billing/APPROVED_PRICING_AND_ENTITLEMENT_MATRIX.md.
+// Astro 7.5's compiler reads `value! / n` in frontmatter as the start of a regex literal and then
+// never finds the closing `---`, so these divisions use `?? 0` instead of a non-null assertion.
+// Paid catalog entries always carry both prices; the savings calculation filters to them.
 const offers = plans.flatMap((plan) => {
   if (plan.id === "free") {
     return [
@@ -40,14 +43,14 @@ const offers = plans.flatMap((plan) => {
     {
       "@type": "Offer",
       name: `${plan.name} plan (monthly)`,
-      price: (plan.monthlyCents! / 100).toFixed(2),
+      price: ((plan.monthlyCents ?? 0) / 100).toFixed(2),
       priceCurrency: "USD",
       priceSpecification: { "@type": "UnitPriceSpecification", billingDuration: "P1M" },
     },
     {
       "@type": "Offer",
       name: `${plan.name} plan (yearly)`,
-      price: (plan.yearlyCents! / 100).toFixed(2),
+      price: ((plan.yearlyCents ?? 0) / 100).toFixed(2),
       priceCurrency: "USD",
       priceSpecification: { "@type": "UnitPriceSpecification", billingDuration: "P1Y" },
     },
@@ -72,7 +75,9 @@ const maxYearlySavingPercent = Math.max(
   0,
   ...paidPlans
     .filter((plan) => plan.monthlyCents && plan.yearlyCents)
-    .map((plan) => Math.round((1 - plan.yearlyCents! / (plan.monthlyCents! * 12)) * 100)),
+    .map((plan) =>
+      Math.round((1 - (plan.yearlyCents ?? 0) / ((plan.monthlyCents ?? 0) * 12)) * 100),
+    ),
 );
 const pricingFaqs = [
   {
