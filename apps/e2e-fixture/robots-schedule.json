@@ -21,6 +21,12 @@
       "purpose": "Deployed proof, second attempt: the 13:00Z window above had passed before the request-time Worker was deployed (13:20Z). No monitored baseline is scanned in this window: the owner's fixture domain is next due 2026-12-21 and the Free QA domain is paused."
     },
     {
+      "from": "2026-12-15T04:00:00.000Z",
+      "to": "2026-12-15T04:15:00.000Z",
+      "variant": "baseline-regression",
+      "purpose": "Deployed proof, third attempt: the 17:30Z window on 2026-12-14 was deployed but not observed live (the observing host slept through it). No monitored baseline is scanned in this window: the owner's fixture domain is next due 2026-12-21 and the Free QA domain is paused."
+    },
+    {
       "from": "2026-12-21T06:00:00.000Z",
       "to": "2026-12-30T06:00:00.000Z",
       "variant": "baseline-regression",
