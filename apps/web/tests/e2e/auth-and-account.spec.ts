@@ -74,6 +74,7 @@ test.describe("Passkey account lifecycle", () => {
 
     await page.waitForURL("**/app/domains/*");
     await ensureRealPage(page);
+    await waitForIslandHydrated(page.getByRole("button", { name: "Re-scan now" }));
     await page.getByRole("button", { name: "Re-scan now" }).click();
     // handleRescan() does `window.location.reload()` on success — the
     // assertion below already waits (with a generous timeout) through the
@@ -93,6 +94,7 @@ test.describe("Passkey account lifecycle", () => {
 
     await page.goto("/app/account");
     await ensureRealPage(page);
+    await waitForIslandHydrated(page.getByRole("button", { name: "Delete account" }));
     await page.getByRole("button", { name: "Delete account" }).click();
     await page.getByRole("textbox").last().fill("DELETE");
     await page.getByRole("button", { name: "Request deletion" }).click();

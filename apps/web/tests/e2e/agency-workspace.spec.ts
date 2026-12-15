@@ -223,6 +223,7 @@ test.describe("Agency workspace", () => {
     await ensureRealPage(page);
     await expect(page.getByText("1 domain")).toBeVisible();
     page.once("dialog", (dialog) => void dialog.accept());
+    await waitForIslandHydrated(page.getByRole("button", { name: "Delete" }));
     await page.getByRole("button", { name: "Delete" }).click();
     await expect(page.getByRole("heading", { name: /^Delete "Temporary Group"\?$/ })).toBeVisible();
     await waitForIslandHydrated(page.getByRole("button", { name: "Delete group" }));
