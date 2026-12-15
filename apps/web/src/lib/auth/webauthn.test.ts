@@ -286,6 +286,18 @@ describe("WebAuthn ceremony origin — Stage C (app-origin-only once a distinct 
     });
   });
 
+  describe("public-key algorithms — pinned, never taken from library defaults", () => {
+    it("offers exactly EdDSA, ES256 and RS256, in that order, so a rollback can verify every new passkey", async () => {
+      mockEnv = baseEnv();
+      const beginRequest = new Request(`${APP_ORIGIN}/api/auth/register/begin`, {
+        method: "POST",
+      });
+      const { options } = await beginPasskeyRegistration(beginRequest, "Ada", []);
+      expect(options.pubKeyCredParams.map((param) => param.alg)).toEqual([-8, -7, -257]);
+      expect(options.pubKeyCredParams.every((param) => param.type === "public-key")).toBe(true);
+    });
+  });
+
   describe("local single-origin development — unaffected by Stage C", () => {
     it("still allows a ceremony to begin and finish on the single configured local origin", async () => {
       mockEnv = localSingleOriginEnv();
