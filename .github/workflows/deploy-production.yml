@@ -86,6 +86,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Before any migration, reference-data seed or Worker deploy: the candidate's public crawler
+      # pages, seed crawler rows and pending robots-compliance caveats must agree with the crawler
+      # registry that is ACTIVE in production now. Read-only (one SELECT). Fails closed on an
+      # unknown registry state. Added after #286 (post-activation pages + seed) reached main before
+      # its registry release; see scripts/release-order-preflight.mjs and
+      # docs/registry/REGISTRY_RELEASE_CANDIDATE_2026_12.md.
+      - name: Release-order preflight against the active production registry
+        run: node scripts/release-order-preflight.mjs
+
       - name: Re-run the full quality gate against this exact commit
         run: pnpm run release:check
 
