@@ -36,6 +36,7 @@ test.describe("Super Admin Control Center", () => {
     await page.goto("/admin/users");
     await ensureRealPage(page);
     const searchInput = page.getByPlaceholder("Search by ID, name, Paddle ID, or domain");
+    await waitForIslandHydrated(searchInput);
     await searchInput.fill(ADMIN_FIXTURE_DISPLAY_NAME_PREFIX);
     await expect(
       page.getByText(new RegExp(`${ADMIN_FIXTURE_DISPLAY_NAME_PREFIX} \\S+`)).first(),

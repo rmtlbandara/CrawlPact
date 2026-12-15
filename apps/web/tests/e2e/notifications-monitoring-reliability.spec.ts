@@ -237,6 +237,7 @@ test.describe("Notifications and monitoring reliability", () => {
     await expect(pageA.getByText("notif-isolation-a.com: AI crawler policy changed")).toBeVisible({
       timeout: 10_000,
     });
+    await waitForIslandHydrated(pageA.getByLabel("Category"));
     await pageA.getByLabel("Category").selectOption("crawler_registry");
     await expect(pageA.getByText("notif-isolation-a.com: AI crawler policy changed")).toHaveCount(
       0,

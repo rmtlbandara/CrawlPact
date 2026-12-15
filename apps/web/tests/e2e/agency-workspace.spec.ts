@@ -40,8 +40,8 @@ test.describe("Agency workspace", () => {
 
     await page.goto("/app/groups");
     await ensureRealPage(page);
-    await page.getByLabel("Group name").fill("Client Portfolio");
     await waitForIslandHydrated(page.getByRole("button", { name: "Create group" }));
+    await page.getByLabel("Group name").fill("Client Portfolio");
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.url().endsWith("/api/groups") && res.status() === 201),
@@ -87,6 +87,9 @@ test.describe("Agency workspace", () => {
     await ensureRealPage(page);
     const csvContent =
       "domain,display_name\nimport-one.example.com,Import One\nimport-two.example.com,Import Two\n";
+    // The CSV input's change handler belongs to the import island; a file set before it hydrates
+    // fires a change event nothing is listening to (RISK-038).
+    await waitForIslandHydrated(page.locator('input[type="file"]'));
     await page.setInputFiles('input[type="file"]', {
       name: "import.csv",
       mimeType: "text/csv",
@@ -124,6 +127,9 @@ test.describe("Agency workspace", () => {
     await page.goto("/app/workspace/import");
     await ensureRealPage(page);
     const csvContent = "domain,display_name\r\nformula-target.com,\"=cmd|'/c calc'!A1\"\r\n";
+    // The CSV input's change handler belongs to the import island; a file set before it hydrates
+    // fires a change event nothing is listening to (RISK-038).
+    await waitForIslandHydrated(page.locator('input[type="file"]'));
     await page.setInputFiles('input[type="file"]', {
       name: "import.csv",
       mimeType: "text/csv",
@@ -166,6 +172,7 @@ test.describe("Agency workspace", () => {
     await ensureRealPage(page);
     const rowCheckboxes = page.locator('input[type="checkbox"][aria-label^="Select "]');
     await expect(rowCheckboxes).toHaveCount(2, { timeout: 10_000 });
+    await waitForIslandHydrated(rowCheckboxes.nth(0));
     await rowCheckboxes.nth(0).check();
     await rowCheckboxes.nth(1).check();
 
@@ -193,8 +200,8 @@ test.describe("Agency workspace", () => {
 
     await page.goto("/app/groups");
     await ensureRealPage(page);
-    await page.getByLabel("Group name").fill("Temporary Group");
     await waitForIslandHydrated(page.getByRole("button", { name: "Create group" }));
+    await page.getByLabel("Group name").fill("Temporary Group");
     await retryUntilSettled(async () => {
       await Promise.all([
         page.waitForResponse((res) => res.url().endsWith("/api/groups") && res.status() === 201),
