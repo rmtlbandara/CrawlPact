@@ -588,6 +588,41 @@ before the a11y suite. CI also now writes the dev server's output to `dev-server
 previous `astro dev logs` capture step uploaded only "not started with --background", because CI
 runs `astro dev` in the foreground.
 
+**Update — 2026-12-15 (mechanism identified; warmup now runs in CI)**: `main` CI run `49466468107`
+(commit `2a88ac9`, a docs-only change) failed the Agency client-link test in
+`policy-closure.spec.ts` on both attempts. The uploaded `dev-server.log` and trace show the
+mechanism behind the "hung" 500s:
+
+- The dev server evaluates each SSR route module lazily, through the Vite module runner inside
+  workerd, on its first request.
+- The group page hydrated and fired the **first** loads of `/api/groups/[groupId]/summary` and
+  `…/client-shares` at the same time. workerd then logged "A promise was resolved or rejected from
+  a different request context" and cancelled the continuation that belonged to the other request.
+- The module's load promise never settled. Every later request for those modules, including the
+  retry's anonymous `/shared/group/<token>` view, was killed within about 30 ms as "hung".
+
+This is a race between concurrent first module loads. It is separate from the 2026-10-05 dependency
+re-optimization, and it explains why the hangs grew worse later in the suite: specs that run later
+are the first to touch more route modules. It also shows that a single Playwright worker does not
+remove the concurrency, because one page fires several requests.
+
+5 of the last 40 `main`/PR CI runs failed, and `policy-closure` failed in all 5.
+
+Fix, with no test, timeout, retry or assertion changed:
+
+- `apps/web/tests/e2e/global-setup.ts` no longer skips its warmup when `CI` is set.
+- It now loads **every** route module once, serially, before any test runs. The list comes from
+  `src/pages` (263 routes plus the sitemap) and is fetched with unauthenticated GETs.
+- No GET handler is rate-limited and every test-only endpoint is POST-only, so the warmup changes
+  no test state.
+- A new integration test (`apps/web/tests/integration/e2e-warmup-routes.test.ts`) pins the
+  file-to-URL mapping.
+- On a cold local dev server the warmup takes about 22 s. It produced no warnings and no 500s, and
+  both affected specs (17 tests) passed.
+
+Production is unaffected: the deployed Worker is one bundle. Status stays **monitoring** until
+first-attempt pass rates recover, per the closure criteria above.
+
 ### RISK-039 — Bing "Alt attribute for images is missing" on the decorative BrandMark (accepted scanner mismatch) and Clarity dashboard settings not verifiable from the repo
 
 - **Category**: SEO tooling / privacy configuration · **Severity**: P4
