@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { seedFailedWebhookEvent } from "./helpers/admin-db";
 import { ensureRealPage } from "./helpers/navigation";
 import { ADMIN_STORAGE_STATE, ADMIN_FIXTURE_DISPLAY_NAME_PREFIX } from "./helpers/fixture-accounts";
-import { retryUntilSettled } from "./helpers/hydration";
+import { retryUntilSettled, waitForIslandHydrated } from "./helpers/hydration";
 
 /**
  * Real browser journeys through the Super Admin Control Center (SRS §35.3:
@@ -82,6 +82,7 @@ test.describe("Super Admin Control Center", () => {
     await ensureRealPage(page);
     await expect(page.getByRole("heading", { name: "Webhooks" })).toBeVisible();
 
+    await waitForIslandHydrated(page.getByRole("button", { name: "Retry" }).first());
     await page.getByRole("button", { name: "Retry" }).first().click();
     await page.getByLabel("Reason").fill("E2E test verifying the retry action end-to-end.");
     await page.getByRole("button", { name: "Retry", exact: true }).last().click();
