@@ -123,6 +123,9 @@ product regression. Never raise `testTimeout` to hide it.
 
 ## Homepage keyboard navigation
 
+The narrow viewport check also doubles the root font size and verifies that the document fits
+its viewport and the mobile navigation trigger stays within view.
+
 The homepage accessibility suite exercises the bypass link and the sample crawler matrix in both
 configured browser projects. On macOS the iPhone WebKit profile uses Option-Tab to include links
 in sequential navigation. With its default settings, plain Tab reaches the domain input. The test

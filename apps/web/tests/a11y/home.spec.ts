@@ -522,6 +522,19 @@ test("the sample crawler matrix can be entered, scrolled and left with the keybo
   await expect(region).toBeFocused();
 });
 
+test("homepage content reflows at 200% text size on a narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+  await page.evaluate(() => document.fonts.ready);
+  const widths = await page.evaluate(() => ({
+    content: document.documentElement.scrollWidth,
+    viewport: document.documentElement.clientWidth,
+  }));
+  expect(widths.content).toBeLessThanOrEqual(widths.viewport);
+  await expect(page.getByRole("button", { name: "Open menu" })).toBeInViewport();
+});
+
 test("breadcrumb navigation on a guide page is a labelled landmark with correct current-page state", async ({
   page,
 }) => {
