@@ -141,13 +141,13 @@ extended platform guides), RISK-032 (no Search Console property connected), and 
 ### RISK-013 — `mobile-safari` a11y test failure: skip-link keyboard focus
 
 - **Category**: Accessibility, Test coverage · **Severity**: P2 · **Probability**: Confirmed, reproducible
-- **Impact**: A Playwright/WebKit `Tab`-key limitation, not a real product defect (confirmed manually and via the Chromium project).
-- **Evidence**: `docs/status/KNOWN_RISKS.md`
-- **Current mitigation**: None needed for the product; documented as a known test-tooling limitation.
-- **Owner**: Engineering owner · **Trigger**: Playwright/WebKit version upgrade that might resolve it
-- **Review date**: Phase 12 · **Target phase**: Phase 12
-- **Status**: accepted
-- **Acceptance criteria for closure**: Either Playwright fixes the underlying WebKit `Tab` behavior, or the test is rewritten to avoid depending on it.
+- **Impact**: The original first-Tab check failed in the macOS-hosted iPhone WebKit project.
+- **Evidence**: `apps/web/tests/a11y/home.spec.ts` and `docs/testing/TEST_STRATEGY.md`, Homepage keyboard navigation.
+- **Current mitigation**: The regression uses the Safari link-inclusive Option-Tab shortcut on macOS WebKit and plain Tab in Chromium. Both projects verify first focus, skip-link activation and the next focus inside main.
+- **Owner**: Engineering owner
+- **Review date**: 2026-12-18
+- **Status**: resolved
+- **Acceptance criteria for closure**: The rewritten check passed in both configured browser projects. Native Safari remote automation was unavailable during this review.
 
 ### RISK-014 — `deploy-preview.yml` fails at the deployed-bindings verification step, not a GitHub secret-naming mismatch (corrected Phase 12)
 
