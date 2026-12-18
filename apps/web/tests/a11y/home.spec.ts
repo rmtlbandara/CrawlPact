@@ -474,15 +474,52 @@ test("reduced-motion preference is respected on the home page", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
+// On macOS, the WebKit automation profile uses Option-Tab to include links in
+// sequential keyboard navigation. Plain Tab in that profile visits form fields.
+function navigationKey(browserName: string, reverse = false): string {
+  const includeLinks = browserName === "webkit" && process.platform === "darwin" ? "Alt+" : "";
+  return `${includeLinks}${reverse ? "Shift+" : ""}Tab`;
+}
+
 test("skip link is the first focusable element and moves focus to main content", async ({
   page,
+  browserName,
 }) => {
   await page.goto("/");
-  await page.keyboard.press("Tab");
+  const tab = navigationKey(browserName);
+  await page.keyboard.press(tab);
   const skipLink = page.getByRole("link", { name: "Skip to content" });
   await expect(skipLink).toBeFocused();
+  await expect(skipLink).toBeInViewport();
   await page.keyboard.press("Enter");
-  await expect(page.locator("#main-content")).toBeFocused();
+  const main = page.getByRole("main");
+  await expect(main).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(main.locator(":focus")).toHaveCount(1);
+});
+
+test("the sample crawler matrix can be entered, scrolled and left with the keyboard", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  const name = "Sample crawler access matrix (synthetic data)";
+  const region = page.getByRole("region", { name, exact: true });
+  await expect(region.getByRole("table", { name, exact: true })).toBeVisible();
+  expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+
+  const tab = navigationKey(browserName);
+  await page.getByRole("link", { name: "How this score is calculated", exact: true }).focus();
+  await page.keyboard.press(tab);
+  await expect(region).toBeFocused();
+  // WebKit scrolls while the arrow is held. A zero-duration synthetic tap can move zero pixels.
+  await page.keyboard.press("ArrowRight", { delay: 100 });
+  await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await page.keyboard.press(tab);
+  await expect(region).not.toBeFocused();
+  await page.keyboard.press(navigationKey(browserName, true));
+  await expect(region).toBeFocused();
 });
 
 test("breadcrumb navigation on a guide page is a labelled landmark with correct current-page state", async ({
