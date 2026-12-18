@@ -123,6 +123,9 @@ product regression. Never raise `testTimeout` to hide it.
 
 ## Homepage keyboard navigation
 
+The real anonymous audit accessibility test also checks keyboard scrolling of the retrieved
+robots.txt user-agent groups on narrow screens.
+
 The narrow viewport check also doubles the root font size and verifies that the document fits
 its viewport and the mobile navigation trigger stays within view.
 

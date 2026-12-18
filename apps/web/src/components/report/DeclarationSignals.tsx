@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type {
   ContentSignalsSignal,
   RobotsTxtSignal,
@@ -332,6 +333,7 @@ export function RslPanel({ signal }: { signal: RslSignal }) {
 }
 
 export function RobotsTxtPanel({ signal }: { signal: RobotsTxtSignal }) {
+  const captionId = useId();
   if (!signal.checked)
     return <p className="text-body text-neutral-600">Could not be checked for this scan.</p>;
   if (!signal.found) {
@@ -354,9 +356,18 @@ export function RobotsTxtPanel({ signal }: { signal: RobotsTxtSignal }) {
           : `${problems.length} syntax ${problems.length === 1 ? "problem" : "problems"}`}
       </p>
       {signal.groups.length > 0 && (
-        <div className="overflow-x-auto">
+        <div
+          role="region"
+          aria-labelledby={captionId}
+          // Native arrow keys scroll this table only while its container has keyboard focus.
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          tabIndex={0}
+          className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+        >
           <table className="w-full min-w-[28rem] text-left text-body">
-            <caption className="sr-only">robots.txt User-agent groups</caption>
+            <caption id={captionId} className="sr-only">
+              robots.txt User-agent groups
+            </caption>
             <thead className="text-supporting text-neutral-500">
               <tr>
                 <th scope="col" className="py-1 pr-3 font-medium">

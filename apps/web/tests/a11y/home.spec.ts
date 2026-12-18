@@ -99,6 +99,7 @@ for (const route of ROUTES) {
 
 test("a real anonymous audit report, including the Phase 5 conversion CTA, has no automatically detectable WCAG 2.2 AA violations", async ({
   page,
+  browserName,
 }) => {
   test.setTimeout(60_000);
   await clearAnonymousAuditRateLimit(page);
@@ -112,6 +113,15 @@ test("a real anonymous audit report, including the Phase 5 conversion CTA, has n
   await page.waitForURL("**/audit/*", { timeout: 45_000 });
   await ensureRealPage(page);
   await expect(page.getByRole("button", { name: "Save and monitor this domain" })).toBeVisible();
+  const groups = page.getByRole("region", { name: "robots.txt User-agent groups" });
+  await expect(groups.getByRole("table", { name: "robots.txt User-agent groups" })).toBeVisible();
+  if (await groups.evaluate((el) => el.scrollWidth > el.clientWidth)) {
+    await groups.focus();
+    await page.keyboard.press("ArrowRight", { delay: 100 });
+    await expect.poll(() => groups.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    await page.keyboard.press(navigationKey(browserName));
+    await expect(groups).not.toBeFocused();
+  }
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
     .analyze();
