@@ -27,7 +27,9 @@ const currentPath = Astro.url.pathname;
   class="no-print sticky top-0 z-sticky border-b border-neutral-200 bg-white"
   data-site-header
 >
-  <div class="mx-auto flex h-16 max-w-site items-center justify-between gap-4 px-4 sm:px-6">
+  <div
+    class="mx-auto flex min-h-16 max-w-site flex-wrap items-center justify-between gap-x-4 px-4 sm:px-6 xl:h-16 xl:flex-nowrap"
+  >
     <a
       href="/"
       class="flex shrink-0 items-center gap-2 rounded-control text-h3 font-semibold tracking-tight text-neutral-950"

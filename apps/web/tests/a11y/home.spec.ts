@@ -7,7 +7,7 @@ import {
   grantSuperAdminToCurrentUser,
   setPlan,
 } from "../e2e/helpers/admin-db";
-import { retryUntilSettled } from "../e2e/helpers/hydration";
+import { retryUntilSettled, waitForIslandHydrated } from "../e2e/helpers/hydration";
 import { ensureRealPage } from "../e2e/helpers/navigation";
 
 // Same CrawlPact-controlled fixture site tests/e2e/auth-and-account.spec.ts and
@@ -99,6 +99,7 @@ for (const route of ROUTES) {
 
 test("a real anonymous audit report, including the Phase 5 conversion CTA, has no automatically detectable WCAG 2.2 AA violations", async ({
   page,
+  browserName,
 }) => {
   test.setTimeout(60_000);
   await clearAnonymousAuditRateLimit(page);
@@ -112,6 +113,17 @@ test("a real anonymous audit report, including the Phase 5 conversion CTA, has n
   await page.waitForURL("**/audit/*", { timeout: 45_000 });
   await ensureRealPage(page);
   await expect(page.getByRole("button", { name: "Save and monitor this domain" })).toBeVisible();
+  const groups = page.getByRole("region", { name: "robots.txt User-agent groups" });
+  await waitForIslandHydrated(groups);
+  await expect(groups.getByRole("table", { name: "robots.txt User-agent groups" })).toBeVisible();
+  if (await groups.evaluate((el) => el.scrollWidth > el.clientWidth)) {
+    await groups.focus();
+    await expect(groups).toBeFocused();
+    await page.keyboard.press("ArrowRight", { delay: 100 });
+    await expect.poll(() => groups.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    await page.keyboard.press(navigationKey(browserName));
+    await expect(groups).not.toBeFocused();
+  }
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
     .analyze();
@@ -287,6 +299,7 @@ test.describe("authenticated routes", () => {
     });
     await page.waitForURL("**/sign-in?continuation=*");
     await ensureRealPage(page);
+    await waitForIslandHydrated(page.getByLabel("Display name"));
     await page.getByLabel("Display name").fill(`A11y Domain Detail ${Date.now()}`);
     await Promise.all([
       page.waitForResponse((res) => res.url().includes("/api/auth/register/finish")),
@@ -474,15 +487,65 @@ test("reduced-motion preference is respected on the home page", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
+// On macOS, the WebKit automation profile uses Option-Tab to include links in
+// sequential keyboard navigation. Plain Tab in that profile visits form fields.
+function navigationKey(browserName: string, reverse = false): string {
+  const includeLinks = browserName === "webkit" && process.platform === "darwin" ? "Alt+" : "";
+  return `${includeLinks}${reverse ? "Shift+" : ""}Tab`;
+}
+
 test("skip link is the first focusable element and moves focus to main content", async ({
   page,
+  browserName,
 }) => {
   await page.goto("/");
-  await page.keyboard.press("Tab");
+  const tab = navigationKey(browserName);
+  await page.keyboard.press(tab);
   const skipLink = page.getByRole("link", { name: "Skip to content" });
   await expect(skipLink).toBeFocused();
+  await expect(skipLink).toBeInViewport();
   await page.keyboard.press("Enter");
-  await expect(page.locator("#main-content")).toBeFocused();
+  const main = page.getByRole("main");
+  await expect(main).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(main.locator(":focus")).toHaveCount(1);
+});
+
+test("the sample crawler matrix can be entered, scrolled and left with the keyboard", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  const name = "Sample crawler access matrix (synthetic data)";
+  const region = page.getByRole("region", { name, exact: true });
+  await expect(region.getByRole("table", { name, exact: true })).toBeVisible();
+  expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+
+  const tab = navigationKey(browserName);
+  await page.getByRole("link", { name: "How this score is calculated", exact: true }).focus();
+  await page.keyboard.press(tab);
+  await expect(region).toBeFocused();
+  // WebKit scrolls while the arrow is held. A zero-duration synthetic tap can move zero pixels.
+  await page.keyboard.press("ArrowRight", { delay: 100 });
+  await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await page.keyboard.press(tab);
+  await expect(region).not.toBeFocused();
+  await page.keyboard.press(navigationKey(browserName, true));
+  await expect(region).toBeFocused();
+});
+
+test("homepage content reflows at 200% text size on a narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+  await page.evaluate(() => document.fonts.ready);
+  const widths = await page.evaluate(() => ({
+    content: document.documentElement.scrollWidth,
+    viewport: document.documentElement.clientWidth,
+  }));
+  expect(widths.content).toBeLessThanOrEqual(widths.viewport);
+  await expect(page.getByRole("button", { name: "Open menu" })).toBeInViewport();
 });
 
 test("breadcrumb navigation on a guide page is a labelled landmark with correct current-page state", async ({

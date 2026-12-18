@@ -88,9 +88,16 @@ const rail = [
               { label: "Objective", value: SAMPLE_REPORT.preset },
             ]}
           />
-          <div class="overflow-x-auto rounded-card border border-neutral-200">
+          <div
+            role="region"
+            aria-labelledby="sample-crawler-matrix-caption"
+            tabindex="0"
+            class="overflow-x-auto rounded-card border border-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+          >
             <table class="w-full min-w-[30rem] text-left text-supporting">
-              <caption class="sr-only">Sample crawler access matrix (synthetic data)</caption>
+              <caption id="sample-crawler-matrix-caption" class="sr-only">
+                Sample crawler access matrix (synthetic data)
+              </caption>
               <thead
                 class="bg-neutral-50 text-metadata font-semibold tracking-wide text-neutral-500 uppercase"
               >

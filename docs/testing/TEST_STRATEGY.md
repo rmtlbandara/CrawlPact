@@ -121,6 +121,26 @@ The setting bounds concurrency deterministically. It does not change `testTimeou
 which tests run. If an integration test times out, look at concurrent CPU load before assuming a
 product regression. Never raise `testTimeout` to hide it.
 
+## Homepage keyboard navigation
+
+The real anonymous audit accessibility test also checks keyboard scrolling of the retrieved
+robots.txt user-agent groups on narrow screens.
+
+The narrow viewport check also doubles the root font size and verifies that the document fits
+its viewport and the mobile navigation trigger stays within view.
+
+The homepage accessibility suite exercises the bypass link and the sample crawler matrix in both
+configured browser projects. On macOS the iPhone WebKit profile uses Option-Tab to include links
+in sequential navigation. With its default settings, plain Tab reaches the domain input. The test
+checks that the bypass link receives the first link-inclusive keystroke, becomes visible, moves focus
+to the main landmark on Enter, and continues into its content. At 360 pixels, the matrix test enters
+the named scroll region, moves the native horizontal scroll position with a held arrow key, then
+tabs out and back. Desktop Chromium uses plain Tab.
+
+See [Apple’s Safari keyboard shortcuts](https://support.apple.com/en-gb/guide/safari/cpsh003/mac),
+[WCAG technique G1](https://www.w3.org/WAI/WCAG22/Techniques/general/G1) and the
+[axe scrollable-region-focusable rule](https://dequeuniversity.com/rules/axe/4.11/scrollable-region-focusable).
+
 ## Test data
 
 See `docs/testing/TEST_DATA_POLICY.md` — no test may assert on or generate fake customer,

@@ -86,7 +86,7 @@ const shouldRenderClarity = shouldRenderGa;
 >
   {shouldRenderGa && <GoogleAnalytics />}
   {shouldRenderClarity && <MicrosoftClarity />}
-  <div class="flex min-h-screen flex-col">
+  <div class:list={["flex min-h-screen flex-col", { "wrap-anywhere": Astro.url.pathname === "/" }]}>
     <SiteHeader />
     <main id="main-content" tabindex="-1" class="flex-1">
       {

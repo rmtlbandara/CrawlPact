@@ -644,6 +644,11 @@ re-run (RISK-018); no cookie-consent mechanism for the GA deviation (RISK-021).
 
 ## Verification limitations
 
+- December 18 homepage keyboard check: the named sample crawler matrix scrolls with the arrow
+  key at 360px. The skip link moves focus to main and the following navigation step enters its
+  content. Both checks passed in desktop Chromium and macOS-hosted iPhone WebKit emulation.
+  See the [keyboard test strategy](../testing/TEST_STRATEGY.md#homepage-keyboard-navigation).
+
 - Cron trigger _execution_ history (as opposed to configuration) has not been queried.
 - Zone-level DNS/SSL/WAF/cache-rule configuration cannot be read via the current Cloudflare API
   credential scope — needs manual dashboard verification or a broader-scoped token.
