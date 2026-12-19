@@ -457,6 +457,7 @@ export async function countManualScansThisMonth(db: Database, domainId: string):
       and(
         eq(schema.scans.domainId, domainId),
         eq(schema.scans.triggeredBy, "manual"),
+        eq(schema.scans.includedInitialScan, false),
         gte(schema.scans.startedAt, startOfMonth.toISOString()),
       ),
     );

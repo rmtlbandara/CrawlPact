@@ -68,3 +68,5 @@ how schema changes are made safely.
 ## Lifetime license grants
 
 Migration 0051 adds four catalog rows for AppSumo. `appsumo_licenses` stores key digests, predecessor relationships, account claims and the most recent accepted state. `appsumo_receipts` stores delivery facts and `appsumo_claims` holds expiring browser-proof digests. Deleting an account clears its owner reference while retaining the claim marker. The derived views identify the current license in each chain and compute domain limits, cadence and retention for linked accounts. Paddle subscriptions retain their independent billing records.
+
+Migration 0052 records an included initial scan on the scan row when activation creates a new lifetime buyer’s saved domain from an audit. Adoption and rerun write the marker alongside the scan ownership. Existing scans default to ordinary accounting.

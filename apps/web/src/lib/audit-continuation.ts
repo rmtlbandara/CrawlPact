@@ -230,6 +230,7 @@ export async function establishBaseline(
     userId: string;
     monitoringFrequency: "none" | "monthly" | "weekly";
     auditEngineEnabled: boolean;
+    includedInitialScan?: boolean;
     /** Fired the moment adoption is ruled out and a fresh rerun is about to start — lets callers
      * record the "rerun started" analytics event without this function taking an analytics
      * dependency of its own. Never called on the adopt path. */
@@ -255,7 +256,12 @@ export async function establishBaseline(
   if (adoptable) {
     const claimed = await db
       .update(schema.scans)
-      .set({ domainId: params.domainId, triggeredBy: "manual", triggeredByUserId: params.userId })
+      .set({
+        domainId: params.domainId,
+        triggeredBy: "manual",
+        triggeredByUserId: params.userId,
+        includedInitialScan: params.includedInitialScan ?? false,
+      })
       .where(and(eq(schema.scans.id, params.scanId), isNull(schema.scans.domainId)))
       .returning();
 
@@ -303,6 +309,7 @@ export async function establishBaseline(
       rulesetVersionId: registry.rulesetVersionId,
       domainId: params.domainId,
       triggeredBy: "manual",
+      includedInitialScan: params.includedInitialScan ?? false,
       triggeredByUserId: params.userId,
     },
     auditResult,

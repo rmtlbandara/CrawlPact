@@ -127,7 +127,7 @@ the release is verified live.
 
 ## Marketplace lifetime licensing
 
-The AppSumo offer extends the account, billing and monitoring requirements. Migration 0051 and the account-aware plan resolver implement four lifetime tiers, verified signed event delivery, buyer proof and isolated partner tests. The AppSumo D1 integration suite covers redemption, stale and duplicate events, plan limits, refunds and retention. The aggregate Paddle webhook suite covers cancellation with a surviving lifetime license. Production fulfillment and external buyer activation require separate partner evidence. See [ADR-0013](../architecture/adr/ADR-0013-APPSUMO-LIFETIME-GRANTS.md).
+The AppSumo offer extends the account, billing and monitoring requirements. Migration 0051 and the account-aware plan resolver implement four lifetime tiers, verified signed event delivery, buyer proof and isolated partner tests. The AppSumo D1 integration suite covers redemption, stale and duplicate events, plan limits, refunds and retention. The aggregate Paddle webhook suite covers cancellation with a surviving lifetime license. Migration 0052 preserves the advertised monthly rescans after a lifetime buyer saves the initial audit baseline. Production fulfillment and external buyer activation require separate partner evidence. See [ADR-0013](../architecture/adr/ADR-0013-APPSUMO-LIFETIME-GRANTS.md).
 
 ## How to update this document
 

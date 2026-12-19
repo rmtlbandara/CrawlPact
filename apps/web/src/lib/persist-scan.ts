@@ -50,6 +50,7 @@ export async function persistScan(
     domainId?: string | null;
     triggeredBy?: "anonymous" | "manual" | "scheduled" | "admin";
     triggeredByUserId?: string | null;
+    includedInitialScan?: boolean;
   },
   result: AuditResult,
 ): Promise<void> {
@@ -90,6 +91,7 @@ export async function persistScan(
       id: params.scanId,
       domainId: params.domainId ?? null,
       triggeredBy: params.triggeredBy ?? "anonymous",
+      includedInitialScan: params.includedInitialScan ?? false,
       triggeredByUserId: params.triggeredByUserId ?? null,
       targetInput: params.targetInput,
       canonicalOrigin: result.canonicalOrigin,
