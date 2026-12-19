@@ -41,7 +41,8 @@ if (view.state === "expired" && continuationId) {
   });
 }
 
-const plan = view.state === "usable" ? await getPlan(db, session.user.planId) : null;
+const plan =
+  view.state === "usable" ? await getPlan(db, session.user.planId, session.user.id) : null;
 
 const buttonClass =
   "inline-flex h-11 items-center justify-center rounded-control bg-brand-600 px-4 text-body font-medium text-white hover:bg-brand-700";

@@ -40,7 +40,7 @@ export const GET: APIRoute = async ({ request, url }) => {
   try {
     const db = createDb(getEnv().DB);
     const { user } = await requireSession(request, db);
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
     const domainId = url.searchParams.get("domainId");
     if (domainId && !(await getOwnedDomain(db, user.id, domainId))) {
       throw new ApiError("NOT_FOUND", "This domain does not exist.");
@@ -150,7 +150,7 @@ export const POST: APIRoute = async ({ request }) => {
       });
     }
     const input = parsed.data;
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
     if (input.domainId && !(await getOwnedDomain(db, user.id, input.domainId))) {
       throw new ApiError("NOT_FOUND", "This domain does not exist.");
     }
@@ -213,29 +213,34 @@ export const POST: APIRoute = async ({ request }) => {
 
     let saved: { id: string; createdAt: string } | null = null;
     if (reservation.kind === "reserved") {
-      await finalizeEvaluation(db, reservation.usageId);
       if (input.save) {
-        saved = await saveScenario(db, {
-          userId: user.id,
-          limit: plan.savedScenariosLimit,
-          domainId: input.domainId ?? null,
-          name: input.save.name,
-          sourceKind:
-            input.currentSource === "scan_snapshot"
-              ? "scan_snapshot"
-              : input.currentSource === "illustration"
-                ? "illustration"
-                : "pasted",
-          sourceScanId: current.scanId,
-          request: request_,
-          currentText: current.text,
-          result,
-        });
+        try {
+          saved = await saveScenario(db, {
+            userId: user.id,
+            limit: plan.savedScenariosLimit,
+            domainId: input.domainId ?? null,
+            name: input.save.name,
+            sourceKind:
+              input.currentSource === "scan_snapshot"
+                ? "scan_snapshot"
+                : input.currentSource === "illustration"
+                  ? "illustration"
+                  : "pasted",
+            sourceScanId: current.scanId,
+            request: request_,
+            currentText: current.text,
+            result,
+          });
+        } catch (error) {
+          await releaseEvaluation(db, reservation.usageId);
+          throw error;
+        }
         await trackEvent(db, "scenario_saved", {
           userId: user.id,
           properties: { plan: plan.id, preset: input.preset },
         });
       }
+      await finalizeEvaluation(db, reservation.usageId);
       await trackEvent(db, "scenario_executed", {
         userId: user.id,
         properties: {

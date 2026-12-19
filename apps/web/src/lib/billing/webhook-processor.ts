@@ -1,3 +1,4 @@
+import { updateBaseEntitlement } from "./appsumo";
 import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
@@ -197,10 +198,7 @@ async function reconcileEntitlementFromAggregateState(
     .limit(1);
   if (!currentUser || currentUser.planId === targetPlanId) return;
 
-  await db
-    .update(schema.users)
-    .set({ planId: targetPlanId, updatedAt: now })
-    .where(eq(schema.users.id, userId));
+  await updateBaseEntitlement(db.$client, userId, targetPlanId, now);
   await reconcileMonitoringAndTrack(db, userId, targetPlanId, now);
 }
 
@@ -218,7 +216,7 @@ async function reconcileMonitoringAndTrack(
   planId: string,
   now: string,
 ): Promise<void> {
-  const plan = await getPlan(db, planId);
+  const plan = await getPlan(db, planId, userId);
   const result = await reconcileMonitoringForPlanChange(
     db,
     userId,

@@ -26,7 +26,7 @@ const { user } = result;
 
 const [domains, plan, unreadCount, recentNotifications, snapshot] = await Promise.all([
   listDomains(db, user.id),
-  getPlan(db, user.planId),
+  getPlan(db, user.planId, user.id),
   getUnreadCount(db, user.id),
   listNotifications(db, user.id, { limit: 5 }),
   getPortfolioSnapshot(db, user.id),

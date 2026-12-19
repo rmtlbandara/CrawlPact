@@ -11,7 +11,7 @@ const db = createDb(getEnv().DB);
 const result = await getPageSession(db, Astro.request);
 if (!result) return Astro.redirect("/sign-in");
 const { user } = result;
-const plan = await getPlan(db, user.planId);
+const plan = await getPlan(db, user.planId, user.id);
 ---
 
 <AppLayout title="Managed domains" displayName={user.displayName}>

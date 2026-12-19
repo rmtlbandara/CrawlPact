@@ -125,6 +125,10 @@ the release is verified live.
 | §10.51         | Findings render as labelled What happened / Why it matters / Evidence / Recommended action / Limitation.                                                    | satisfied                                                                     |
 | §10.57 item 20 | A structured design review was performed and recorded (`CURRENT_UX_FINDINGS.md`); an independent human design review remains a product-owner task.          | partially-satisfied                                                           |
 
+## Marketplace lifetime licensing
+
+The AppSumo offer extends the account, billing and monitoring requirements. Migration 0051 and the account-aware plan resolver implement four lifetime tiers, verified signed event delivery, buyer proof and isolated partner tests. The AppSumo D1 integration suite covers redemption, stale and duplicate events, plan limits, refunds and retention. The aggregate Paddle webhook suite covers cancellation with a surviving lifetime license. Production fulfillment and external buyer activation require separate partner evidence. See [ADR-0013](../architecture/adr/ADR-0013-APPSUMO-LIFETIME-GRANTS.md).
+
 ## How to update this document
 
 When a requirement's implementation state changes, update its row in the same change — not as a

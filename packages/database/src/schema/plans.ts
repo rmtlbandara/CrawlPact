@@ -3,7 +3,9 @@ import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 // Mirrors packages/database/migrations/0001_plans.sql — keep in sync
 // (see ADR-0002 and the db:validate script).
 export const plans = sqliteTable("plans", {
-  id: text("id").primaryKey().$type<"free" | "solo" | "pro" | "agency">(),
+  id: text("id")
+    .primaryKey()
+    .$type<"free" | "solo" | "pro" | "agency" | `as231510_${1 | 2 | 3 | 4}`>(),
   name: text("name").notNull(),
   annualPriceUsdCents: integer("annual_price_usd_cents").notNull(),
   savedDomainLimit: integer("saved_domain_limit").notNull(),

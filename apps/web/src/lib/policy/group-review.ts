@@ -1,3 +1,4 @@
+import { getPlan } from "../plan";
 import { and, desc, eq, inArray, isNull, max, type SQL } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
@@ -528,18 +529,17 @@ export async function resolveGroupReviewShare(
       groupOwner: schema.domainGroups.ownerUserId,
       ownerPlanId: schema.users.planId,
       ownerStatus: schema.users.status,
-      brandingEnabled: schema.plans.agencyBrandingEnabled,
     })
     .from(schema.groupReviewShares)
     .innerJoin(schema.domainGroups, eq(schema.groupReviewShares.groupId, schema.domainGroups.id))
     .innerJoin(schema.users, eq(schema.groupReviewShares.ownerUserId, schema.users.id))
-    .innerJoin(schema.plans, eq(schema.users.planId, schema.plans.id))
     .where(eq(schema.groupReviewShares.tokenHash, await hashToken(token)))
     .limit(1);
   if (!share) return null;
   if (shareStatus(share.share, now) !== "active") return null;
   if (share.groupDeletedAt || share.groupOwner !== share.share.ownerUserId) return null;
-  if (!share.brandingEnabled || share.ownerStatus === "suspended") return null;
+  const plan = await getPlan(db, share.ownerPlanId, share.groupOwner);
+  if (!plan.agencyBrandingEnabled || share.ownerStatus !== "active") return null;
 
   const rows = await buildBaselineReviewRows(
     db,

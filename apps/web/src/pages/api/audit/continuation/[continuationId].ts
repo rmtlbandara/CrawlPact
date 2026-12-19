@@ -56,7 +56,7 @@ export const POST: APIRoute = async ({ request, params }) => {
     // The opaque per-journey key (lib/journey-key.ts) — joins these events to the anonymous
     // `audit_continuation_created`, and is why the raw continuation id never reaches the events.
     const journey = await journeyKey(continuationId);
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
 
     await trackEvent(db, "audit_domain_save_started", {
       userId: user.id,

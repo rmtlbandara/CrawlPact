@@ -1,3 +1,4 @@
+import { updateBaseEntitlement } from "../billing/appsumo";
 import { and, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
@@ -235,10 +236,7 @@ export async function grantTemporaryEntitlement(
     expiresAt: params.expiresAt,
     createdAt: now,
   });
-  await db
-    .update(schema.users)
-    .set({ planId: params.grantedPlanId as never, updatedAt: now })
-    .where(eq(schema.users.id, params.userId));
+  await updateBaseEntitlement(db.$client, params.userId, params.grantedPlanId, now);
   return id;
 }
 
@@ -287,10 +285,7 @@ export async function revokeTemporaryEntitlement(
       ),
     );
   const realPlanId = await resolveRealEntitledPlan(db, entitlement.userId);
-  await db
-    .update(schema.users)
-    .set({ planId: realPlanId as never, updatedAt: now })
-    .where(eq(schema.users.id, entitlement.userId));
+  await updateBaseEntitlement(db.$client, entitlement.userId, realPlanId, now);
 }
 
 /** Used by the data-retention/scheduler job to auto-expire, and by the

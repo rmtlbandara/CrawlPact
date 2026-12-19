@@ -165,25 +165,20 @@ export async function createDomain(
   const id = crypto.randomUUID();
   const preset = (input.preset ?? "maximum_ai_visibility") as PolicyPreset;
 
-  await db.insert(schema.domains).values({
-    id,
-    ownerUserId: userId,
-    groupId: input.groupId,
-    displayName: input.displayName,
-    canonicalOrigin: input.canonicalOrigin,
-    originalInput: input.originalInput,
-    preset,
-    // Truthful initial state: a domain saved on a plan with no scheduled monitoring
-    // (`frequency === "none"`, i.e. the free plan) is never re-scanned, so it must not be
-    // labelled `active` — found live (Phase 3, 2026-09-21): the UI showed a green "Active"
-    // chip for domains the sweep can never pick up. Paid plans keep the existing
-    // auto-active default of the manual "Add a domain" flow.
-    monitoringState: input.monitoringFrequency === "none" ? "paused" : "active",
-    monitoringFrequency: input.monitoringFrequency,
-    consecutiveFailureCount: 0,
-    createdAt: now,
-    updatedAt: now,
-  });
+  const inserted =
+    await db.run(sql`INSERT INTO domains(id,owner_user_id,group_id,display_name,canonical_origin,original_input,preset,
+ monitoring_state,monitoring_frequency,consecutive_failure_count,created_at,updated_at)
+ SELECT ${id},${userId},${input.groupId},${input.displayName},${input.canonicalOrigin},${input.originalInput},${preset},
+ ${input.monitoringFrequency === "none" ? "paused" : "active"},${input.monitoringFrequency},0,${now},${now}
+ WHERE (SELECT count(*) FROM domains WHERE owner_user_id=${userId} AND deleted_at IS NULL)<${input.savedDomainLimit}
+ ON CONFLICT DO NOTHING`);
+  if (!inserted.meta.changes)
+    return {
+      ok: false,
+      reason: (await findExistingByOrigin(db, userId, input.canonicalOrigin))
+        ? "duplicate"
+        : "limit_reached",
+    };
 
   const [row] = await db.select().from(schema.domains).where(eq(schema.domains.id, id)).limit(1);
   return { ok: true, domain: row! };
@@ -279,6 +274,13 @@ type MonitoringFrequency = DomainRow["monitoringFrequency"];
  *
  * Turning monitoring **off** only pauses; it never changes entitlement-derived fields.
  */
+export async function domainWithinLicenseLimit(db: Database, id: string) {
+  const row = await db.get<{ included: number }>(
+    sql`SELECT included FROM appsumo_domain_policy WHERE id=${id}`,
+  );
+  return !row || !!row.included;
+}
+
 export async function setDomainMonitoring(
   db: Database,
   userId: string,
@@ -303,7 +305,8 @@ export async function setDomainMonitoring(
     };
   }
 
-  if (planFrequency === "none") return { ok: false, reason: "plan_excludes_monitoring" };
+  if (planFrequency === "none" || !(await domainWithinLicenseLimit(db, domainId)))
+    return { ok: false, reason: "plan_excludes_monitoring" };
 
   // A domain that has never completed a baseline has nothing to space a re-check from: leave
   // `next_scan_at` null so the next sweep picks it up straight away. Otherwise schedule from the

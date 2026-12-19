@@ -82,6 +82,7 @@ const ROUTES = [
   "/terms",
   "/acceptable-use",
   "/limitations",
+  "/app/appsumo?recovery=1",
   "/sign-in",
   "/this-page-does-not-exist", // renders 404.astro
   "/dev/components", // dev-only component showcase; excluded from prod build/sitemap
@@ -141,6 +142,29 @@ test("a real anonymous audit report, including the Phase 5 conversion CTA, has n
  */
 test.describe("authenticated routes", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "WebAuthn is Chromium-only.");
+
+  test("AppSumo account confirmation is accessible and submits with the same origin", async ({
+    page,
+    context,
+  }) => {
+    await addVirtualAuthenticator(page);
+    await registerNewAccount(page, `A11y AppSumo ${crypto.randomUUID()}`);
+    const origin = new URL(page.url()).origin;
+    await context.addCookies([
+      { name: "crawlpact_appsumo_claim", value: crypto.randomUUID(), url: origin, httpOnly: true },
+    ]);
+    await page.goto("/app/appsumo");
+    const confirm = page.getByRole("button", { name: "Link license to this account" });
+    await expect(confirm).toBeVisible();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+      .analyze();
+    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    await confirm.click();
+    // This synthetic proof is unknown. Reaching the ledger's recovery message requires
+    // the native form POST to pass same-origin and recent-account-authentication checks.
+    await expect(page.getByRole("alert")).toContainText("We could not link this license");
+  });
 
   test("customer dashboard has no automatically detectable WCAG 2.2 AA violations", async ({
     page,
@@ -350,11 +374,16 @@ test.describe("authenticated routes", () => {
     });
     await page.waitForURL("**/");
     await signInWithPasskey(page);
-    await page.goto("/admin");
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
-      .analyze();
-    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    for (const route of ["/admin", "/admin/appsumo"]) {
+      await page.goto(route);
+      await ensureRealPage(page);
+      if (route === "/admin/appsumo")
+        await expect(page.getByLabel("License key", { exact: true })).toBeVisible();
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+        .analyze();
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    }
   });
 
   test("Phase 14: Super Admin operations dashboard has no automatically detectable WCAG 2.2 AA violations", async ({

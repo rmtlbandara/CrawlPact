@@ -53,14 +53,13 @@ export async function createD1TestHarness(): Promise<D1TestHarness> {
 
   for (const file of migrationFiles) {
     const sql = readFileSync(`${MIGRATIONS_DIR}/${file}`, "utf-8");
-    for (const [index, statement] of splitStatements(sql).entries()) {
-      try {
-        await db.prepare(statement).run();
-      } catch (error) {
-        throw new Error(
-          `Migration ${file} statement #${index} failed: ${(error as Error).message}\n---\n${statement}\n---`,
-        );
-      }
+    const statements = splitStatements(sql).map((statement) => db.prepare(statement));
+    try {
+      // Each forward-only migration is one D1 transaction, as it is in the
+      // deploy workflow. A single IPC round trip also bounds local socket use.
+      if (statements.length) await db.batch(statements);
+    } catch (error) {
+      throw new Error(`Migration ${file} failed: ${(error as Error).message}`, { cause: error });
     }
   }
 

@@ -40,6 +40,7 @@ function filterSignInSearch(search: string): string {
   const params = new URLSearchParams(search);
   const filtered = new URLSearchParams();
 
+  if (params.get("activation") === "appsumo") filtered.set("activation", "appsumo");
   const continuation = params.get("continuation");
   if (continuation && continuation.length > 0 && continuation.length <= 128) {
     filtered.set("continuation", continuation);

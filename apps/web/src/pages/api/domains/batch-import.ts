@@ -38,7 +38,7 @@ export const POST: APIRoute = async ({ request }) => {
       if (!group) throw new ApiError("VALIDATION_FAILED", "This group does not exist.");
     }
 
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
     const result = await batchImportDomains(db, user.id, {
       targets: parsed.data.targets,
       groupId: parsed.data.groupId ?? null,

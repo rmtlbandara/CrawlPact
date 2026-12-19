@@ -1,0 +1,74 @@
+---
+export const prerender = false;
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { createDb } from "@crawlpact/database";
+import { getAdminPageSession } from "../../lib/auth/require-admin";
+import { getEnv } from "../../lib/env";
+const admin = await getAdminPageSession(Astro.request, createDb(getEnv().DB), {
+  role: "support_viewer",
+});
+if (!admin) return Astro.redirect("/sign-in");
+---
+
+<AdminLayout title="AppSumo license lookup" displayName={admin.user.displayName}>
+  <h1 class="text-h1">AppSumo license lookup</h1>
+  <form id="license-lookup" method="post" class="mt-4 grid max-w-lg gap-3">
+    <label for="license-key">License key</label>
+    <input
+      id="license-key"
+      type="password"
+      required
+      autocomplete="off"
+      class="rounded-control border p-2"
+    />
+    <label><input type="checkbox" id="test-license" /> Search partner test licenses</label>
+    <button type="submit" class="rounded-control bg-brand-600 px-4 py-2 text-white"
+      >Look up license</button
+    >
+  </form>
+  <p id="license-status" role="status" class="mt-4"></p>
+  <ol id="license-events" class="mt-2 list-inside list-decimal"></ol>
+</AdminLayout>
+<script>
+  const form = document.querySelector<HTMLFormElement>("#license-lookup")!;
+  const input = document.querySelector<HTMLInputElement>("#license-key")!;
+  const test = document.querySelector<HTMLInputElement>("#test-license")!;
+  const status = document.querySelector<HTMLElement>("#license-status")!;
+  const history = document.querySelector<HTMLOListElement>("#license-events")!;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    history.replaceChildren();
+    status.textContent = "Looking up license…";
+    const licenseKey = input.value.trim();
+    input.value = "";
+    try {
+      const response = await fetch("/api/admin/appsumo-lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ licenseKey, test: test.checked }),
+      });
+      const result = (await response.json()) as import("@crawlpact/core").ApiResponse<{
+        license: { state: string; tier: number | null; linked: number; replaced: number };
+        events: Array<{ event: string; createdAt: number }>;
+      }>;
+      if (!result.ok) {
+        status.textContent = result.error?.message ?? "Lookup failed.";
+        return;
+      }
+      const { license, events } = result.data;
+      status.textContent = [
+        license.state,
+        license.tier ? "Tier " + license.tier : "Tier unconfirmed",
+        license.linked ? "Linked" : "Unclaimed",
+        license.replaced ? "Replaced" : "Current key",
+      ].join(" · ");
+      for (const item of events) {
+        const li = document.createElement("li");
+        li.textContent = item.event + " · " + new Date(item.createdAt).toISOString();
+        history.appendChild(li);
+      }
+    } catch {
+      status.textContent = "Lookup failed. Sign in again and retry.";
+    }
+  });
+</script>

@@ -1,0 +1,121 @@
+---
+export const prerender = false;
+import { createDb } from "@crawlpact/database";
+import { getEnv } from "../../lib/env";
+import { getPageSession } from "../../lib/auth/page-session";
+import { requireRecentAuthentication, requireSession } from "../../lib/auth/require-session";
+import { CLAIM_COOKIE, redeem } from "../../lib/billing/appsumo";
+import { getPlan } from "../../lib/plan";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { toPublicUrl } from "../../lib/origin";
+const env = getEnv();
+const db = createDb(env.DB);
+const proof = Astro.cookies.get(CLAIM_COOKIE)?.value;
+const account = await getPageSession(db, Astro.request);
+let message = Astro.url.searchParams.has("recovery")
+  ? "The activation could not be completed. Start again from your AppSumo purchase to get a fresh activation link."
+  : "";
+
+if (Astro.request.method === "POST") {
+  try {
+    const { session, user } = await requireSession(Astro.request, db);
+    requireRecentAuthentication(session);
+    if (proof && (await redeem(env.DB, user.id, proof))) {
+      Astro.cookies.delete(CLAIM_COOKIE, { path: "/app/appsumo" });
+      return Astro.redirect("/app/appsumo", 303);
+    } else
+      message =
+        "We could not link this license. Its activation may still be arriving, or it may belong to another account. Retry here, or restart activation from your AppSumo products.";
+  } catch {
+    message =
+      "Sign in again to confirm this account, then restart activation from your AppSumo products.";
+  }
+}
+const plan = account ? await getPlan(db, account.user.planId, account.user.id) : null;
+const linkedPlans =
+  !proof && account && plan?.id.startsWith("as231510_")
+    ? (
+        await env.DB.prepare(
+          "SELECT DISTINCT p.name,a.tier FROM appsumo_account_licenses a JOIN plans p ON p.id='as231510_'||a.tier WHERE a.user_id=? AND a.state='active' ORDER BY a.tier",
+        )
+          .bind(account.user.id)
+          .all<{ name: string }>()
+      ).results
+    : [];
+// Use the site referrer policy so a native same-origin form POST carries its Origin.
+// The code-bearing OAuth callback sets its own no-referrer redirect policy.
+---
+
+<BaseLayout
+  title="AppSumo activation | CrawlPact"
+  description="Link your AppSumo license to a CrawlPact account."
+  noindex
+  privateUrl
+>
+  <main id="main-content" class="mx-auto max-w-3xl px-5 py-12">
+    <a href="/app" class="text-brand-700 underline">CrawlPact dashboard</a>
+    <h1 class="text-h1">Activate your AppSumo license</h1>
+    <div class="mt-4 max-w-prose space-y-4">
+      {message && <p role="alert">{message}</p>}
+      {
+        linkedPlans.length > 0 && plan ? (
+          <>
+            <p role="status">
+              Linked lifetime plans: {linkedPlans.map((item) => item.name).join(", ")}.
+            </p>
+            <p>Your current access is {plan.name}.</p>
+            <p>
+              You can save {plan.savedDomainLimit} domains and run{" "}
+              {plan.manualRescansPerDomainPerMonth} manual rescans per domain each UTC calendar
+              month.
+            </p>
+            <a href={toPublicUrl("/audit/")} class="underline">
+              Run your first audit
+            </a>
+            ·{" "}
+            <a href="/app/domains" class="underline">
+              Manage saved domains
+            </a>
+          </>
+        ) : !proof ? (
+          <p>
+            Open{" "}
+            <a class="underline" href="https://appsumo.com/account/products/">
+              Products in your AppSumo account
+            </a>{" "}
+            and choose Activate or Access for CrawlPact to start a new activation.
+          </p>
+        ) : !account ? (
+          <p>
+            <a href="/sign-in?activation=appsumo" class="underline">
+              Sign in or create your CrawlPact account
+            </a>{" "}
+            to choose where to use this license. You can use a different email address.
+          </p>
+        ) : (
+          <form method="post">
+            <p>
+              Link this license to <strong>{account.user.displayName}</strong>? This is the
+              CrawlPact account that will receive the purchased features. If this is the wrong
+              account,{" "}
+              <a class="underline" href="/app/account">
+                open your account and sign out
+              </a>{" "}
+              before continuing.
+            </p>
+            <button class="mt-4 rounded-control bg-brand-600 px-4 py-3 text-white" type="submit">
+              Link license to this account
+            </button>
+          </form>
+        )
+      }
+      <p>
+        For an expired activation, open your purchase in AppSumo and start again. For help with a
+        refund, tier change or account mismatch, <a
+          class="underline"
+          href="mailto:support@crawlpact.com">contact CrawlPact support</a
+        >. Keep your license key private.
+      </p>
+    </div>
+  </main></BaseLayout
+>

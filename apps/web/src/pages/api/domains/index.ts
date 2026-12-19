@@ -51,7 +51,7 @@ export const POST: APIRoute = async ({ request }) => {
       if (!group) throw new ApiError("VALIDATION_FAILED", "This group does not exist.");
     }
 
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
     const result = await createDomain(db, user.id, {
       canonicalOrigin: normalized.normalizedOrigin,
       originalInput: parsed.data.target,

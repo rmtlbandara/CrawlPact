@@ -19,6 +19,7 @@ This directory records material architectural decisions for CrawlPact, in line w
 | [ADR-0010](./ADR-0010-PUBLIC-APP-ORIGIN-SEPARATION.md)    | Public/app origin separation           | Accepted                                    |
 | [ADR-0011](./ADR-0011-POLICY-WORKFLOWS-AMENDMENT.md)      | Policy workflows (SRS §41 amendment)   | Accepted                                    |
 | [ADR-0012](./ADR-0012-SCOPED-CLOSURE-AUTHORIZATION.md)    | Scoped 2026-12 closure authorization   | Accepted (expires on closure or 2027-03-31) |
+| [ADR-0013](./ADR-0013-APPSUMO-LIFETIME-GRANTS.md)         | AppSumo lifetime grants                | Implemented for partner testing             |
 
 ## Process
 

@@ -29,7 +29,7 @@ const { user } = result;
 const { domainId } = Astro.params;
 const domain = domainId ? await getOwnedDomain(db, user.id, domainId) : null;
 
-const plan = domain ? await getPlan(db, user.planId) : null;
+const plan = domain ? await getPlan(db, user.planId, user.id) : null;
 const reportData = domain?.lastScanId ? await loadReportViewData(db, domain.lastScanId) : null;
 const { events: recentEvents } = domain
   ? await listDomainChangeEvents(db, domain.id, { limit: 1 })

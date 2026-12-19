@@ -18,6 +18,7 @@ if (!admin) return Astro.redirect("/sign-in");
     description="Manually-granted plan overrides — always expiring, reasoned, and audited (SRS §28.5)."
   />
   <div class="mt-6">
+    <p class="mb-4"><a class="underline" href="/admin/appsumo">Look up an AppSumo license</a></p>
     <EntitlementsManager client:load />
   </div>
 </AdminLayout>

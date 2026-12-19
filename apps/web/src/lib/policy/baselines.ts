@@ -147,7 +147,7 @@ export async function approveBaseline(db: Database, input: ApproveBaselineInput)
   if (input.domain.ownerUserId !== input.userId)
     throw new ApiError("NOT_FOUND", "This domain does not exist.");
 
-  const plan = await getPlan(db, input.planId);
+  const plan = await getPlan(db, input.planId, input.userId);
   const registry = await getActiveRegistry(db);
   if (!registry)
     throw new ApiError("SERVICE_UNAVAILABLE", "No active crawler registry release is configured.");
@@ -438,8 +438,13 @@ export async function verifyActiveBaselineAfterScan(
   return verification ? { verification, details } : null;
 }
 
-export async function listBaselineHistory(db: Database, domainId: string, planId: string) {
-  const plan = await getPlan(db, planId);
+export async function listBaselineHistory(
+  db: Database,
+  domainId: string,
+  planId: string,
+  userId: string,
+) {
+  const plan = await getPlan(db, planId, userId);
   const baselines = await db
     .select()
     .from(schema.policyBaselines)
