@@ -548,6 +548,8 @@ describe("scan history and retention (real D1)", () => {
     const boundary = await retentionBoundaryFor(db, domainId, 730);
     expect(boundary.retentionDays).toBe(730);
     expect(boundary.retentionMonths).toBe(24);
+    const agency = await retentionBoundaryFor(db, domainId, 1095);
+    expect(agency.retentionMonths).toBe(36);
     expect(boundary.oldestRetainedScanAt).not.toBeNull();
     expect(boundary.hasExpiredHistory).toBe(false);
   });

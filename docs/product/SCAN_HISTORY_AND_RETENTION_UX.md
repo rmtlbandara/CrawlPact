@@ -27,11 +27,11 @@ Every scan-history and timeline response includes a `retentionBoundary` object:
 change takes effect on the _next_ retention sweep, per existing `purgeExpiredDomainScans()`
 behaviour — Phase 8 does not change when purges run, only surfaces their result honestly).
 
-Exact copy, matching the Phase 8 prompt's required wording:
+Buyer-facing copy:
 
-- Normal: _"This account retains domain audit history for {N} months under the {Plan} plan."_
-  ({N} derived by dividing `historyRetentionDays` by 30 and rounding to the nearest whole month
-  for display only — the stored value and all comparisons remain in days).
+- Normal: _"This account retains domain audit history for {duration} under the {Plan} plan."_
+  Pricing and saved domains both display 30 days for Free and 12, 24 or 36 months for the
+  corresponding whole-year retention periods. The database measures retention in days.
 - Expired-row reference: _"Earlier scan details are outside the retained history for this
   account."_
 - Retention-aware no-change copy (never "no changes ever"): _"No material policy change was
