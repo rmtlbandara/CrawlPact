@@ -16,6 +16,10 @@ Every endpoint returns one of:
 `requestId` is a fresh UUID per request, always present, and safe to show to the caller for
 support purposes (see `docs/api/ERROR_CATALOGUE.md` for the `code` vocabulary).
 
+## Partner licensing
+
+The app-host `POST /api/appsumo/webhook` uses the provider's signed, timestamped raw JSON contract. It acknowledges committed deliveries with HTTP 200 and `{"success":true,"event":"<accepted event>","requestId":"…"}`. The app-host `GET /api/appsumo/callback` accepts the provider's bare readiness probe and exchanges a buyer code for a short-lived claim before redirecting to `/app/appsumo`. A recent CrawlPact session and same-origin confirmation complete the claim. The support viewer's `POST /api/admin/appsumo-lookup` accepts a license key in the request body and returns the standard envelope with redacted state and delivery history. [AppSumo decision](../architecture/adr/ADR-0013-APPSUMO-LIFETIME-GRANTS.md)
+
 ## Pagination
 
 Cursor-based, not offset-based, so results stay stable under concurrent writes on large,

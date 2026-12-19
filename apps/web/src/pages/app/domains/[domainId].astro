@@ -16,6 +16,7 @@ import { getOwnedDomain } from "../../../lib/domains";
 import { getPlan } from "../../../lib/plan";
 import { loadReportViewData } from "../../../lib/report-view-data";
 import { listDomainChangeEvents } from "../../../lib/domain-timeline";
+import { formatHistoryRetention } from "../../../lib/pricing-comparison";
 import { retentionBoundaryFor } from "../../../lib/scan-history";
 import { computePolicySummary } from "../../../lib/policy-summary";
 import { trackEvent } from "../../../lib/analytics";
@@ -29,7 +30,7 @@ const { user } = result;
 const { domainId } = Astro.params;
 const domain = domainId ? await getOwnedDomain(db, user.id, domainId) : null;
 
-const plan = domain ? await getPlan(db, user.planId) : null;
+const plan = domain ? await getPlan(db, user.planId, user.id) : null;
 const reportData = domain?.lastScanId ? await loadReportViewData(db, domain.lastScanId) : null;
 const { events: recentEvents } = domain
   ? await listDomainChangeEvents(db, domain.id, { limit: 1 })
@@ -264,9 +265,9 @@ const monitoringDisplayState = !domain
             <h2 class="text-card-heading text-neutral-950">History retention</h2>
             {retentionBoundary && (
               <p class="mt-2 text-body text-neutral-700">
-                This account retains domain audit history for {retentionBoundary.retentionMonths}{" "}
-                month
-                {retentionBoundary.retentionMonths === 1 ? "" : "s"} under the {plan.name} plan.
+                This account retains domain audit history for{" "}
+                {formatHistoryRetention(retentionBoundary.retentionDays)} under the {plan.name}{" "}
+                plan.
                 {retentionBoundary.hasExpiredHistory &&
                   " Earlier scan details are outside the retained history for this account."}
               </p>

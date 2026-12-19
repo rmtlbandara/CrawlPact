@@ -61,6 +61,8 @@ if (continuationId && continuationId.length > 0 && continuationId.length <= 128)
   // the accurate outcome (ready to save / expired, with a way back to the report / already saved).
   const target = `/app/continue?continuation=${encodeURIComponent(continuationId)}`;
   if (isSafeRelativeRedirect(target)) redirectTo = target;
+} else if (Astro.url.searchParams.get("activation") === "appsumo") {
+  redirectTo = "/app/appsumo";
 } else if (requestedPlan) {
   // Only takes effect when no Phase 5 audit continuation is present — a visitor never arrives
   // with both a live continuation and a plan selection at once in practice, and the

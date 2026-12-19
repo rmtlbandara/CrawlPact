@@ -7,3 +7,4 @@ export * from "./sharing";
 export * from "./admin";
 export * from "./portfolio";
 export * from "./policy-workflows";
+export * from "./appsumo";

@@ -63,7 +63,7 @@ export const POST: APIRoute = async ({ request }) => {
       );
     }
 
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
     if (
       (parsed.data.action === "assign_group" || parsed.data.action === "move_group") &&
       !plan.domainGroupsEnabled

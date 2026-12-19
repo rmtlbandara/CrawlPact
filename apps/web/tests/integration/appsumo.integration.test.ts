@@ -1,0 +1,502 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
+import { createDb } from "@crawlpact/database";
+import { createD1TestHarness, type D1TestHarness } from "./d1-harness";
+import {
+  applyDelivery,
+  exchangeLicense,
+  issueClaim,
+  redeem,
+  type LicenseEvent,
+} from "../../src/lib/billing/appsumo";
+import { getPlan } from "../../src/lib/plan";
+import { createDomain, batchImportDomains, domainWithinLicenseLimit } from "../../src/lib/domains";
+import { createSession } from "../../src/lib/auth/session";
+import { POST as evaluate } from "../../src/pages/api/app/scenarios";
+import { POST as feed } from "../../src/pages/api/notifications/feed-token";
+import { POST as group } from "../../src/pages/api/groups";
+import { GET as csv } from "../../src/pages/api/domains/export.csv";
+import { POST as scan } from "../../src/pages/api/domains/[domainId]/scan";
+import { POST as lookup } from "../../src/pages/api/admin/appsumo-lookup";
+import { runDataRetentionPurge } from "../../src/lib/data-retention";
+import { ctx, jsonRequest, getRequest } from "./test-helpers";
+import { POST } from "../../src/pages/api/appsumo/webhook";
+import { GET } from "../../src/pages/api/appsumo/callback";
+
+let env: Cloudflare.Env;
+vi.mock("../../src/lib/env", () => ({ getEnv: () => env }));
+const bindings = JSON.stringify(["Fixture A", "Fixture B", "Fixture C", "Fixture D"]);
+let h: D1TestHarness;
+beforeAll(async () => {
+  h = await createD1TestHarness();
+  env = {
+    DB: h.db,
+    APPSUMO_PRIVATE_KEY: "integration fixture",
+    APPSUMO_PLAN_NAMES: bindings,
+    PUBLIC_SITE_URL: "http://localhost:4321",
+  } as Cloudflare.Env;
+});
+afterAll(async () => {
+  await h.dispose();
+});
+async function account(test = false, plan = "free") {
+  const id = crypto.randomUUID();
+  await h.db
+    .prepare("INSERT INTO users(id,display_name,is_internal_test,plan_id) VALUES (?,?,?,?)")
+    .bind(id, "Local fixture", Number(test), plan)
+    .run();
+  return id;
+}
+function event(
+  key: string,
+  tier: number,
+  kind: LicenseEvent["event"] = "activate",
+  time = 10,
+): LicenseEvent {
+  return {
+    license_key: key,
+    tier,
+    created_at: time,
+    event_timestamp: time,
+    event: kind,
+    partner_plan_name: "Fixture " + String.fromCharCode(64 + tier),
+  };
+}
+async function deliver(e: LicenseEvent, time = Date.now(), secret = "integration fixture") {
+  const body = JSON.stringify(e);
+  const signature = createHmac("sha256", secret)
+    .update(time + body)
+    .digest("hex");
+  return POST(
+    ctx(
+      new Request("http://localhost:4321/api/appsumo/webhook", {
+        method: "POST",
+        body,
+        headers: { "X-Appsumo-Timestamp": String(time), "X-Appsumo-Signature": signature },
+      }),
+    ),
+  );
+}
+async function link(user: string, key: string) {
+  return redeem(env.DB, user, await issueClaim(env.DB, key));
+}
+describe("AppSumo lifetime licensing", () => {
+  it.each([
+    [1, 1, 2, 365, 0, 30, 5, 3, 2],
+    [2, 5, 5, 365, 0, 75, 10, 15, 3],
+    [3, 10, 10, 730, 10, 150, 15, 50, 5],
+    [4, 20, 20, 1095, 20, 300, 25, 100, 10],
+  ])(
+    "delivers tier %i and enforces the saved-origin and import boundaries",
+    async (tier, domains, rescans, days, batch, evaluations, paths, saves, revisions) => {
+      const user = await account(),
+        key = crypto.randomUUID(),
+        db = createDb(h.db);
+      expect((await deliver(event(key, tier, "purchase", 1))).status).toBe(200);
+      expect(await link(user, key)).toBe(false);
+      const proof = await issueClaim(env.DB, key);
+      expect((await deliver(event(key, tier))).status).toBe(200);
+      expect(await redeem(env.DB, user, proof)).toBe(true);
+      expect(await redeem(env.DB, user, proof)).toBe(false);
+      const plan = await getPlan(db, "free", user);
+      expect(plan).toMatchObject({
+        savedDomainLimit: domains,
+        manualRescansPerDomainPerMonth: rescans,
+        historyRetentionDays: days,
+        monitoringFrequency: tier < 3 ? "monthly" : "weekly",
+        batchImportLimit: batch,
+        privateAtomFeedEnabled: true,
+        domainGroupsEnabled: tier >= 3,
+        csvExportEnabled: tier >= 3,
+        agencyBrandingEnabled: tier === 4,
+        scenarioEvaluationsPerMonth: evaluations,
+        scenarioPathsPerRun: paths,
+        savedScenariosLimit: saves,
+        baselineRevisionsRetained: revisions,
+      });
+      const params = {
+        groupId: null,
+        savedDomainLimit: domains,
+        monitoringFrequency: plan.monitoringFrequency,
+        batchImportLimit: batch,
+      };
+      expect(
+        (
+          await batchImportDomains(db, user, {
+            ...params,
+            targets: Array.from({ length: batch + 1 }, (_, i) => "d" + i + ".example.org"),
+          })
+        ).savedCount,
+      ).toBe(0);
+      for (let i = 0; i <= domains; i++) {
+        const origin = "https://d" + i + ".example.org";
+        expect(
+          (
+            await createDomain(db, user, {
+              ...params,
+              canonicalOrigin: origin,
+              originalInput: origin,
+              displayName: "Fixture",
+              preset: undefined,
+            })
+          ).ok,
+        ).toBe(i < domains);
+      }
+    },
+  );
+  it.each([
+    [1, 2, 30, 5, 3],
+    [2, 5, 75, 10, 15],
+    [3, 10, 150, 15, 50],
+    [4, 20, 300, 25, 100],
+  ])(
+    "checks signed-in tier %i policy, rescan, feed and portfolio routes at their boundaries",
+    async (tier, rescans, evaluations, paths, saves) => {
+      const user = await account(true),
+        key = crypto.randomUUID(),
+        db = createDb(h.db);
+      await applyDelivery(env.DB, { ...event(key, tier), test: true }, bindings);
+      expect(await link(user, key)).toBe(true);
+      const cookie = "crawlpact_session=" + (await createSession(db, user)).token;
+      expect(
+        (await group(ctx(jsonRequest("http://x/api/groups", "POST", { name: "Sites" }, cookie))))
+          .status,
+      ).toBe(tier >= 3 ? 201 : 403);
+      expect((await csv(ctx(getRequest("http://x/api/domains/export.csv", cookie)))).status).toBe(
+        tier >= 3 ? 200 : 403,
+      );
+      expect(
+        (await feed(ctx(jsonRequest("http://x/api/notifications/feed-token", "POST", {}, cookie))))
+          .status,
+      ).toBe(200);
+      expect(
+        (
+          await lookup(
+            ctx(
+              jsonRequest(
+                "http://x/api/admin/appsumo-lookup",
+                "POST",
+                { licenseKey: key, test: true },
+                cookie,
+              ),
+            ),
+          )
+        ).status,
+      ).toBe(403);
+      const scenario = (n: number, save = false) => {
+        const request = jsonRequest(
+          "http://x/api/app/scenarios",
+          "POST",
+          {
+            preset: "allow_search_block_training",
+            currentSource: "pasted",
+            currentText: "User-agent: *\nAllow: /",
+            candidateText: "User-agent: *\nDisallow: /private/",
+            paths: Array.from({ length: n }, (_, i) => (i === 0 ? "/" : "/p" + i)),
+            ...(save ? { save: { name: "Work" } } : {}),
+          },
+          cookie,
+        );
+        request.headers.set("Idempotency-Key", crypto.randomUUID());
+        return evaluate(ctx(request));
+      };
+      expect((await scenario(paths + 1)).status).toBe(400);
+      for (let i = 0; i < saves; i++) {
+        const response = await scenario(paths, true);
+        if (!response.ok) throw new Error(await response.text());
+      }
+      expect((await scenario(paths, true)).status).toBe(403);
+      await h.db
+        .prepare(
+          `WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<?)
+    INSERT INTO scenario_usage(id,user_id,period,idempotency_key,payload_hash,kind,status,created_at)
+    SELECT lower(hex(randomblob(16))),?,strftime('%Y-%m','now'),lower(hex(randomblob(16))),'fixture','fix_pack','finalized',strftime('%Y-%m-%dT%H:%M:%fZ','now') FROM seq`,
+        )
+        .bind(evaluations - saves - 1, user)
+        .run();
+      expect((await scenario(paths)).ok).toBe(true);
+      expect((await scenario(paths)).status).toBe(429);
+      const d = await createDomain(db, user, {
+        displayName: "Controlled fixture",
+        canonicalOrigin: "https://example.org",
+        originalInput: "example.org",
+        preset: undefined,
+        savedDomainLimit: 1,
+        monitoringFrequency: "monthly",
+        groupId: null,
+      });
+      if (!d.ok) throw new Error("fixture setup failed");
+      const addScan = () =>
+        h.db
+          .prepare(
+            "INSERT INTO scans(id,domain_id,triggered_by,target_input,canonical_origin,status) VALUES (?,?, 'manual','fixture','https://example.org','completed')",
+          )
+          .bind(crypto.randomUUID(), d.domain.id)
+          .run();
+      for (let i = 0; i < rescans - 1; i++) await addScan();
+      const rescan = () =>
+        scan(
+          ctx(jsonRequest("http://x/api/domains/scan", "POST", {}, cookie), {
+            domainId: d.domain.id,
+          }),
+        );
+      expect(await (await rescan()).json()).toMatchObject({
+        error: { code: "AUDIT_ENGINE_DISABLED" },
+      });
+      await addScan();
+      expect(await (await rescan()).json()).toMatchObject({
+        error: { code: "AUDIT_QUOTA_EXCEEDED" },
+      });
+      expect(
+        (
+          await h.db
+            .prepare(
+              "SELECT count(*) n FROM product_events WHERE user_id=? AND sample_source='real'",
+            )
+            .bind(user)
+            .first<{ n: number }>()
+        )?.n,
+      ).toBe(0);
+    },
+    45000,
+  );
+  it("keeps history through an AppSumo refund grace period, then applies the surviving source", async () => {
+    const user = await account(),
+      key = crypto.randomUUID(),
+      db = createDb(h.db);
+    await applyDelivery(env.DB, event(key, 3), bindings);
+    expect(await link(user, key)).toBe(true);
+    const d = await createDomain(db, user, {
+      displayName: "History fixture",
+      canonicalOrigin: "https://example.org",
+      originalInput: "fixture",
+      preset: undefined,
+      savedDomainLimit: 10,
+      groupId: null,
+      monitoringFrequency: "weekly",
+    });
+    if (!d.ok) throw new Error("fixture setup failed");
+    const scanId = crypto.randomUUID();
+    await h.db
+      .prepare(
+        "INSERT INTO scans(id,domain_id,triggered_by,target_input,canonical_origin,status,started_at) VALUES (?,?,'manual','fixture','https://example.org','completed',strftime('%Y-%m-%dT%H:%M:%fZ','now','-100 days'))",
+      )
+      .bind(scanId, d.domain.id)
+      .run();
+    const exists = async () =>
+      !!(await h.db.prepare("SELECT 1 FROM scans WHERE id=?").bind(scanId).first());
+    await runDataRetentionPurge(db, new Date(Date.now() + 31 * 86400000));
+    expect(await exists()).toBe(true);
+    await applyDelivery(env.DB, event(key, 3, "deactivate", 20), bindings);
+    await runDataRetentionPurge(db, new Date(Date.now() + 29 * 86400000));
+    expect(await exists()).toBe(true);
+    await runDataRetentionPurge(db, new Date(Date.now() + 31 * 86400000));
+    expect(await exists()).toBe(false);
+  });
+  it("preserves lineage across out-of-order replacements, duplicates, cancellation and reactivation", async () => {
+    const user = await account(false, "pro"),
+      db = createDb(h.db);
+    const k1 = crypto.randomUUID(),
+      k2 = crypto.randomUUID(),
+      k3 = crypto.randomUUID();
+    await applyDelivery(env.DB, event(k1, 1), bindings);
+    expect(await link(user, k1)).toBe(true);
+    await applyDelivery(env.DB, { ...event(k3, 4, "upgrade", 40), prev_license_key: k2 }, bindings);
+    await applyDelivery(env.DB, event(k2, 2, "deactivate", 41), bindings);
+    const middle = { ...event(k2, 2, "upgrade", 30), prev_license_key: k1 };
+    await Promise.all([
+      applyDelivery(env.DB, middle, bindings),
+      applyDelivery(env.DB, middle, bindings),
+    ]);
+    await applyDelivery(env.DB, event(k1, 1, "deactivate", 32), bindings);
+    expect(await getPlan(db, "pro", user)).toMatchObject({
+      savedDomainLimit: 25,
+      agencyBrandingEnabled: true,
+      batchImportLimit: 20,
+    });
+    expect(await link(await account(), k3)).toBe(false);
+    await h.db.prepare("UPDATE users SET plan_id='free' WHERE id=?").bind(user).run();
+    expect(await getPlan(db, "free", user)).toMatchObject({ savedDomainLimit: 20 });
+    await applyDelivery(env.DB, event(k3, 4, "deactivate", 50), bindings);
+    await applyDelivery(env.DB, event(k3, 4, "activate", 50), bindings);
+    expect((await getPlan(db, "free", user)).id).toBe("free");
+    await applyDelivery(env.DB, event(k3, 4, "activate", 60), bindings);
+    const k4 = crypto.randomUUID();
+    await applyDelivery(
+      env.DB,
+      { ...event(k4, 2, "downgrade", 70), prev_license_key: k3 },
+      bindings,
+    );
+    expect((await getPlan(db, "free", user)).savedDomainLimit).toBe(5);
+    await h.db.prepare("UPDATE users SET plan_id='solo' WHERE id=?").bind(user).run();
+    await applyDelivery(env.DB, event(k4, 2, "deactivate", 80), bindings);
+    expect((await getPlan(db, "solo", user)).id).toBe("solo");
+  });
+  it("holds unbound names and unknown tiers, and keeps signed QA isolated", async () => {
+    const user = await account(),
+      qa = await account(true),
+      key = crypto.randomUUID();
+    const test = { ...event(key, 4), partner_plan_name: undefined, test: true as const };
+    expect((await deliver(test)).status).toBe(200);
+    expect(await link(user, key)).toBe(false);
+    expect(await link(qa, key)).toBe(true);
+    for (const e of [
+      { ...event(key, 4), partner_plan_name: undefined },
+      event(key, 6, "activate", 20),
+    ]) {
+      expect((await deliver(e)).status).toBe(200);
+      expect(await link(user, key)).toBe(false);
+    }
+    expect((await getPlan(createDb(h.db), "free", qa)).savedDomainLimit).toBe(20);
+  });
+  it("checks signature and delivery window before writing and returns the documented envelope", async () => {
+    const key = crypto.randomUUID(),
+      e = event(key, 1);
+    for (const res of [
+      await deliver(e, Date.now(), "other fixture"),
+      await deliver(e, Date.now() - 600000),
+      await deliver(e, Date.now() + 600000),
+    ])
+      expect(res.status).toBe(401);
+    for (const response of [await deliver(e), await deliver(e)]) {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        success: true,
+        event: "activate",
+        requestId: expect.any(String),
+      });
+    }
+    const q = await h.db
+      .prepare(
+        "SELECT count(*) AS n FROM appsumo_receipts WHERE key_hash=(SELECT key_hash FROM appsumo_licenses WHERE key_hash=?)",
+      )
+      .bind(await applyDelivery(env.DB, e, bindings))
+      .first<{ n: number }>();
+    expect(q?.n).toBe(1);
+  });
+  it("pauses excess origins on downgrade and protects the remaining monthly cadence", async () => {
+    const user = await account(),
+      k1 = crypto.randomUUID(),
+      k2 = crypto.randomUUID(),
+      db = createDb(h.db);
+    await applyDelivery(env.DB, event(k1, 4), bindings);
+    expect(await link(user, k1)).toBe(true);
+
+    for (let i = 0; i < 2; i++) {
+      const d = await createDomain(db, user, {
+        canonicalOrigin: "https://" + i + ".example.org",
+        originalInput: "fixture",
+        displayName: "Fixture",
+        groupId: null,
+        preset: undefined,
+        savedDomainLimit: 20,
+        monitoringFrequency: "weekly",
+      });
+      expect(d.ok).toBe(true);
+    }
+    await applyDelivery(
+      env.DB,
+      { ...event(k2, 1, "downgrade", 20), prev_license_key: k1 },
+      bindings,
+    );
+    const states = await h.db
+      .prepare(
+        "SELECT id,monitoring_state AS state,monitoring_frequency AS frequency FROM domains WHERE owner_user_id=? ORDER BY created_at,id",
+      )
+      .bind(user)
+      .all<{ id: string; state: string; frequency: string }>();
+    expect(states.results.map((d) => [d.state, d.frequency])).toEqual([
+      ["active", "monthly"],
+      ["paused", "monthly"],
+    ]);
+    expect(await domainWithinLicenseLimit(db, states.results[1]!.id)).toBe(false);
+  });
+  it("enforces claim expiry, exclusive account ownership and highest-tier nonstacking", async () => {
+    const first = await account(),
+      second = await account(),
+      key = crypto.randomUUID(),
+      other = crypto.randomUUID();
+    await applyDelivery(env.DB, event(key, 2), bindings);
+    const expired = await issueClaim(env.DB, key);
+    await h.db.prepare("UPDATE appsumo_claims SET expires_at=0").run();
+    expect(await redeem(env.DB, first, expired)).toBe(false);
+    const proof = await issueClaim(env.DB, key);
+    const outcomes = await Promise.all([
+      redeem(env.DB, first, proof),
+      redeem(env.DB, second, proof),
+    ]);
+    expect(outcomes.filter(Boolean)).toHaveLength(1);
+    const winner = outcomes[0] ? first : second;
+    await applyDelivery(env.DB, event(other, 3), bindings);
+    expect(await link(winner, other)).toBe(true);
+    expect((await getPlan(createDb(h.db), "free", winner)).savedDomainLimit).toBe(10);
+    await applyDelivery(env.DB, event(other, 3, "deactivate", 20), bindings);
+    expect((await getPlan(createDb(h.db), "free", winner)).savedDomainLimit).toBe(5);
+  });
+  it("shows redacted support history to a recently authenticated support administrator", async () => {
+    const admin = await account(),
+      key = crypto.randomUUID();
+    await applyDelivery(env.DB, event(key, 2), bindings);
+    await h.db.prepare("UPDATE users SET is_admin=1 WHERE id=?").bind(admin).run();
+    await h.db
+      .prepare(
+        "INSERT OR IGNORE INTO admin_roles(id,name,description) VALUES ('support_viewer','Support','Fixture')",
+      )
+      .run();
+    await h.db
+      .prepare(
+        "INSERT INTO admin_role_assignments(id,user_id,role_id) VALUES (?,?,'support_viewer')",
+      )
+      .bind(crypto.randomUUID(), admin)
+      .run();
+    const { token } = await createSession(createDb(h.db), admin, { isAdminSession: true });
+    const response = await lookup(
+      ctx(
+        jsonRequest(
+          "http://x/api/admin/appsumo-lookup",
+          "POST",
+          { licenseKey: key },
+          "crawlpact_session=" + token,
+        ),
+      ),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).not.toContain(key);
+    expect(JSON.parse(body).data).toMatchObject({
+      license: { tier: 2, state: "active" },
+      events: [{ event: "activate" }],
+    });
+  });
+  it("probes the bare callback and exchanges a single-use code only at the fixed provider URLs", async () => {
+    const probe = await GET(ctx(new Request("http://localhost:4321/api/appsumo/callback")));
+    expect(probe.status).toBe(200);
+    expect(probe.headers.has("Location")).toBe(false);
+    const key = crypto.randomUUID(),
+      send = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ access_token: "fixture-token" }))
+        .mockResolvedValueOnce(Response.json({ license_key: key, status: "active" }));
+    const config = { APPSUMO_CLIENT_ID: "fixture-client", APPSUMO_CLIENT_SECRET: "fixture-secret" };
+    expect(
+      await exchangeLicense(
+        "fixture-code",
+        "https://app.example.org/api/appsumo/callback",
+        config,
+        send,
+      ),
+    ).toBe(key);
+    expect(send.mock.calls[0]![1].body.get("redirect_uri")).toBe(
+      "https://app.example.org/api/appsumo/callback",
+    );
+    expect(new URL(send.mock.calls[1]![0]).pathname).toBe("/openid/license_key/");
+    await expect(
+      exchangeLicense(
+        "expired",
+        "https://app.example.org/api/appsumo/callback",
+        config,
+        vi.fn().mockResolvedValue(new Response(null, { status: 401 })),
+      ),
+    ).rejects.toThrow();
+  });
+});

@@ -121,3 +121,7 @@ review link added by SRS §41.6); automatic downgrade-domain selection or guaran
 auto-pausing; separate support tiers; usage-based/overage billing; per-user or seat-based
 pricing; add-on products; setup fees; lifetime plans; coupon campaigns; introductory pricing;
 location-based price overrides; "Basic report"/"Full report" artificial tiers.
+
+## Marketplace entitlements
+
+The recurring prices above apply to Paddle. The separate AppSumo catalog is defined in migration 0051. Account-facing entitlement checks pass the authenticated owner to `getPlan`. License identity, combined access, monitoring overages and retention transitions follow [ADR-0013](../architecture/adr/ADR-0013-APPSUMO-LIFETIME-GRANTS.md).

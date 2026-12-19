@@ -53,3 +53,9 @@ view/retry UI for failed webhooks is implemented (`/admin/webhooks`). Checkout i
 (Paddle.js overlay) and the customer portal session endpoint are implemented but not yet
 exercised against a real **paid** transaction — that remains open for a later, separately
 authorized phase.
+
+## AppSumo license grants
+
+The app host verifies the delivery timestamp and the HMAC over the exact request bytes before decoding a webhook. A D1 batch records the receipt, advances the license state and reconciles scheduled monitoring. A live grant requires both a known tier and a confirmed partner plan name. The signed test namespace requires an internal test account.
+
+The activation callback exchanges a code at the fixed AppSumo endpoints. Its HttpOnly browser proof expires after 15 minutes. Linking requires a same-origin POST, a recently authenticated CrawlPact account and an active license. The callback itself grants no access. The support lookup checks the administrative support role and recent authentication before returning redacted status and receipt history. [ADR-0013](../architecture/adr/ADR-0013-APPSUMO-LIFETIME-GRANTS.md)

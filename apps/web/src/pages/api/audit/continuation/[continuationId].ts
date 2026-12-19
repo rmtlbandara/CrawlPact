@@ -56,7 +56,7 @@ export const POST: APIRoute = async ({ request, params }) => {
     // The opaque per-journey key (lib/journey-key.ts) — joins these events to the anonymous
     // `audit_continuation_created`, and is why the raw continuation id never reaches the events.
     const journey = await journeyKey(continuationId);
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
 
     await trackEvent(db, "audit_domain_save_started", {
       userId: user.id,
@@ -101,6 +101,24 @@ export const POST: APIRoute = async ({ request, params }) => {
         await giveBackLink();
         throw new ApiError("INTERNAL_ERROR", "Could not save this domain.");
       }
+      if (plan.id.startsWith("as231510_")) {
+        return jsonResponse(
+          ok(
+            {
+              domainId: existing.id,
+              canonicalOrigin,
+              baselineEstablished: !!existing.lastScanId,
+              baselineStrategy: null,
+              scoreValue: existing.currentScore,
+              monitoringEligible: plan.monitoringFrequency !== "none",
+              warning:
+                "This origin is already saved. Open its domain page to review the current report or request a manual re-scan.",
+            },
+            requestId,
+          ),
+          200,
+        );
+      }
       domainId = existing.id;
       domainPreset = existing.preset;
     } else if (created.reason === "limit_reached") {
@@ -127,6 +145,7 @@ export const POST: APIRoute = async ({ request, params }) => {
       userId: user.id,
       monitoringFrequency: plan.monitoringFrequency,
       auditEngineEnabled,
+      includedInitialScan: plan.id.startsWith("as231510_"),
       onRerunStarting: () => {
         void trackEvent(db, "audit_baseline_rerun_started", {
           userId: user.id,

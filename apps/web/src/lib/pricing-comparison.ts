@@ -53,6 +53,10 @@ export function formatAutomaticMonitoring(
   }
 }
 
+export function historyRetentionMonths(days: number): number {
+  return Math.round((days * 12) / 365);
+}
+
 /**
  * Audit-history retention label from the raw day count. Deliberately avoids `days / 30` (the
  * previous single-table implementation's approach): for Free's 30 days that rounds to 1 month —
@@ -65,7 +69,7 @@ export function formatAutomaticMonitoring(
  */
 export function formatHistoryRetention(days: number): string {
   if (days < 60) return `${days} day${days === 1 ? "" : "s"}`;
-  const months = Math.round((days * 12) / 365);
+  const months = historyRetentionMonths(days);
   return `${months} month${months === 1 ? "" : "s"}`;
 }
 

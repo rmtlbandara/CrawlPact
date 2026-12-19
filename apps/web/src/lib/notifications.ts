@@ -306,7 +306,7 @@ export async function getFeedAccessByToken(
     .limit(1);
   if (!user || user.deletedAt || user.status !== "active") return null;
 
-  const plan = await getPlan(db, user.planId);
+  const plan = await getPlan(db, user.planId, tokenRow.userId);
   if (!plan.privateAtomFeedEnabled) return null;
 
   return { userId: tokenRow.userId };

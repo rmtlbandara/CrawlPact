@@ -2,6 +2,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { createDb, schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { eq } from "drizzle-orm";
+import { applyDelivery, issueClaim, redeem } from "../../src/lib/billing/appsumo";
+import { countManualScansThisMonth } from "../../src/lib/domains";
 import type { DnsResolver } from "@crawlpact/scanner";
 import { createD1TestHarness } from "./d1-harness";
 import { createFakeR2Bucket } from "./fake-r2-bucket";
@@ -283,6 +285,33 @@ describe("anonymous audit continuation and account conversion (real D1)", () => 
     const [claimedScan] = await db.select().from(schema.scans).where(eq(schema.scans.id, scanId));
     expect(claimedScan!.domainId).toBe(body.data.domainId);
     expect(claimedScan!.triggeredBy).toBe("manual");
+    expect(await countManualScansThisMonth(db, body.data.domainId)).toBe(1);
+  });
+
+  it("includes only the first saved baseline in lifetime rights before the monthly rescans", async () => {
+    const { cookie, userId } = await signUpUser("Lifetime baseline fixture");
+    await db.update(schema.users).set({ isInternalTest: true }).where(eq(schema.users.id, userId));
+    const key = crypto.randomUUID();
+    await applyDelivery(mockEnv.DB, {
+      license_key: key,
+      tier: 1,
+      event: "activate",
+      event_timestamp: 1,
+      created_at: 1,
+      test: true,
+    });
+    expect(await redeem(mockEnv.DB, userId, await issueClaim(mockEnv.DB, key))).toBe(true);
+    for (const expectedStrategy of ["adopted", null]) {
+      const { scanId } = await seedAnonymousScan("https://lifetime-baseline.example");
+      const { continuationId } = await createContinuation(scanId, "save_and_monitor");
+      const response = await completeContinuationRoute(
+        ctx(mutatingRequest("http://x/audit/continuation", "POST", cookie), { continuationId }),
+      );
+      const body = await readJson<{ domainId: string; baselineStrategy: string | null }>(response);
+      if (!body.ok) throw new Error("Expected an owned baseline");
+      expect(body.data.baselineStrategy).toBe(expectedStrategy);
+      expect(await countManualScansThisMonth(db, body.data.domainId)).toBe(0);
+    }
   });
 
   it("rejects an expired continuation with AUDIT_CONTINUATION_INVALID", async () => {

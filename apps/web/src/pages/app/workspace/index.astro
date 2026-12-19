@@ -15,7 +15,7 @@ const result = await getPageSession(db, Astro.request);
 if (!result) return Astro.redirect("/sign-in");
 const { user } = result;
 
-const plan = await getPlan(db, user.planId);
+const plan = await getPlan(db, user.planId, user.id);
 const [domainCount, monitoringCount] = await Promise.all([
   countActiveDomains(db, user.id),
   countActiveMonitoring(db, user.id),

@@ -77,6 +77,9 @@ export const scans = sqliteTable("scans", {
   triggeredBy: text("triggered_by")
     .notNull()
     .$type<"anonymous" | "manual" | "scheduled" | "admin">(),
+  includedInitialScan: integer("included_initial_scan", { mode: "boolean" })
+    .notNull()
+    .default(false),
   triggeredByUserId: text("triggered_by_user_id").references(() => users.id),
   targetInput: text("target_input").notNull(),
   canonicalOrigin: text("canonical_origin").notNull(),

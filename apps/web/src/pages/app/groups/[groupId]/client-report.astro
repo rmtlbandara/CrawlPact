@@ -24,7 +24,7 @@ const db = createDb(getEnv().DB);
 const result = await getPageSession(db, Astro.request);
 if (!result) return Astro.redirect("/sign-in");
 const { user } = result;
-const plan = await getPlan(db, user.planId);
+const plan = await getPlan(db, user.planId, user.id);
 const { groupId } = Astro.params;
 if (!groupId) return Astro.redirect("/app/groups");
 if (!plan.agencyBrandingEnabled) return Astro.redirect(`/app/groups/${groupId}`);

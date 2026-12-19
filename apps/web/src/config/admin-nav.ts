@@ -47,6 +47,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: "Subscriptions", href: "/admin/subscriptions" },
       { label: "Transactions", href: "/admin/transactions" },
       { label: "Entitlements", href: "/admin/entitlements" },
+      { label: "AppSumo licenses", href: "/admin/appsumo" },
       { label: "Plans", href: "/admin/plans" },
     ],
   },
