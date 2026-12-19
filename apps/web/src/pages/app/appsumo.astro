@@ -65,7 +65,8 @@ const linkedPlans =
             </p>
             <p>Your current access is {plan.name}.</p>
             <p>
-              You can save {plan.savedDomainLimit} domains and run{" "}
+              You can save {plan.savedDomainLimit}{" "}
+              {plan.savedDomainLimit === 1 ? "domain" : "domains"} and run{" "}
               {plan.manualRescansPerDomainPerMonth} manual rescans per domain each UTC calendar
               month.
             </p>
