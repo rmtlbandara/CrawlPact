@@ -207,7 +207,7 @@ export const TOOL_PAGES: Record<string, ToolPageContent> = {
       {
         question: "What happens if my site has no robots.txt?",
         answer:
-          "RFC 9309 treats an unavailable (4xx) robots.txt as allowing everything. CrawlPact reports the file as unavailable rather than inventing rules.",
+          "If robots.txt returns 404, RFC 9309 permits crawlers to access resources. A server or network failure leaves the declared policy unknown. CrawlPact shows the observed response and any rules it could read.",
       },
     ],
     sources: [RFC_9309],
