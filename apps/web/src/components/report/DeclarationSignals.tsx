@@ -332,6 +332,19 @@ export function RslPanel({ signal }: { signal: RslSignal }) {
   );
 }
 
+function missingRobotsExplanation(status: number | null): string {
+  if (status === 429) {
+    return "The server rate-limited the request. CrawlPact could not determine the declared policy. Retry after the rate limit clears.";
+  }
+  if (status !== null && status >= 400 && status < 500) {
+    return "RFC 9309 permits crawlers to access resources after this response. No explicit robots.txt rule was observed.";
+  }
+  if (status === null || (status >= 500 && status < 600)) {
+    return "The site's declared policy is unknown. For a server or network failure, RFC 9309 requires crawlers to assume complete disallow. A crawler may use a cached copy while the file is unreachable. After a reasonably long outage (for example, 30 days), it may continue using a cached copy or treat the file as unavailable.";
+  }
+  return "CrawlPact could not determine the declared policy from this response.";
+}
+
 export function RobotsTxtPanel({ signal }: { signal: RobotsTxtSignal }) {
   const captionId = useId();
   if (!signal.checked)
@@ -339,8 +352,8 @@ export function RobotsTxtPanel({ signal }: { signal: RobotsTxtSignal }) {
   if (!signal.found) {
     return (
       <p className="text-body text-neutral-600">
-        No robots.txt was retrieved{signal.statusCode ? ` (HTTP ${signal.statusCode})` : ""}. Under
-        RFC 9309, crawlers treat an unavailable (4xx) robots.txt as allowing everything.
+        No robots.txt rules could be read{signal.statusCode ? ` (HTTP ${signal.statusCode})` : ""}.{" "}
+        {missingRobotsExplanation(signal.statusCode)}
       </p>
     );
   }

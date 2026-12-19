@@ -3,7 +3,8 @@
   "name": "crawlpact-web",
   "main": "./src/worker.ts",
   "compatibility_date": "2026-07-01",
-  "compatibility_flags": ["nodejs_compat"],
+  // Same-zone scanner requests must see the public front door, including its Worker routes.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // Phase 2 of the app-subdomain migration (ADR-0010,
   // docs/baseline/2026-09-09-app-subdomain-phase1/CLOUDFLARE_HOST_BOUNDARY_DESIGN.md):
   // production previously had no `run_worker_first`, so a prerendered public

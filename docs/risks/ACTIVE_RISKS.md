@@ -967,9 +967,11 @@ summary through the research correction process, or record that an immutable pub
 - **Fix**: a 5xx robots.txt is not parsed; the audit is `incomplete`, unscored, and every crawler
   shows `resource_unavailable` (`orchestrator.ts`, `run-audit.ts`). 4xx behaviour is unchanged.
   Regression test in `audit-report-signals.integration.test.ts` (fails without the fix).
-- **Known limitation**: the production Worker cannot audit crawlpact.com itself (same-zone
-  fetch → 522). Fetching its own assets another way would add a fetch path outside the scanner
-  chokepoint (ADR-0005), so self-audits are run with the scanner outside the Worker.
+- **Self-audit routing**: in the original configuration, same-zone global fetches went to the
+  origin and returned 522 for the Worker-served apex. The Worker configuration now sets
+  `global_fetch_strictly_public` so scans traverse the public routes and edge controls using
+  the existing ADR-0005 scanner. The report explains unreachable robots.txt separately from
+  404 and rate limiting. A previously stored 522 remains an incomplete historical observation.
 - **Owner**: Engineering · **Status**: resolved — live in production 2026-10-15 (Worker bb01a0e0), confirmed by a real audit
 
 ### RISK-056 — Retained robots.txt snapshots are capped at 100,000 characters (found 2026-12-08)
