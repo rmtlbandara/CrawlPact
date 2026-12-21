@@ -38,12 +38,12 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
-    "@cloudflare/workers-types": "5.20261210.1",
+    "@cloudflare/workers-types": "5.20261216.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
     "miniflare": "4.20260730.0",
     "typescript": "6.0.3",
-    "wrangler": "4.173.1"
+    "wrangler": "4.176.0"
   }
 }
