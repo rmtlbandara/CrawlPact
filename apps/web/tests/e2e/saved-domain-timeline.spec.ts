@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { addVirtualAuthenticator } from "./helpers/webauthn";
 import { registerNewAccount } from "./helpers/auth";
@@ -81,6 +82,56 @@ test.describe("Saved-domain experience", () => {
     await page.waitForURL("**/app/domains/*");
     await ensureRealPage(page);
   }
+
+  test("a customer creates a report link, then revokes it from their account page", async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    await saveAFixtureDomain(page);
+
+    const shareButton = page.getByRole("button", { name: "Share report" });
+    await waitForIslandHydrated(shareButton);
+    await shareButton.click();
+    await page.getByRole("button", { name: "Create link" }).click();
+    const url = await page.getByLabel("Share link").inputValue();
+    const path = new URL(url).pathname;
+    await page.getByRole("link", { name: "Shared report links" }).click();
+    await page.waitForURL("**/app/account#report-links");
+    await ensureRealPage(page);
+
+    const visitor = await browser.newContext();
+    expect((await visitor.request.get(new URL(path, page.url()).href)).status()).toBe(200);
+
+    const revoke = page.getByRole("button", { name: /^Revoke the https:/ });
+    await expect(revoke).toBeVisible();
+    for (const width of [360, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await revoke.scrollIntoViewIfNeeded();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+      const results = await new AxeBuilder({ page }).include("#report-links").analyze();
+      expect(results.violations).toEqual([]);
+      if (process.env.SHOT_DIR)
+        await page
+          .locator("#report-links")
+          .screenshot({ path: `${process.env.SHOT_DIR}/links-${width}.png` });
+    }
+
+    await revoke.click();
+    await expect(page.getByRole("heading", { name: "Revoke this report link?" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    expect((await visitor.request.get(new URL(path, page.url()).href)).status()).toBe(200);
+
+    await revoke.click();
+    await page.getByRole("button", { name: "Revoke link" }).click();
+    await expect(page.getByText("You have no working report links.")).toBeVisible();
+    expect((await visitor.request.get(new URL(path, page.url()).href)).status()).toBe(404);
+    await visitor.close();
+  });
 
   test("a newly saved domain shows the current-policy summary, a real first-baseline message, monitoring status, and scan history with human-readable status labels", async ({
     page,

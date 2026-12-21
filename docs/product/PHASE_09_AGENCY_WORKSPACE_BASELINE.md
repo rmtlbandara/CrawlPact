@@ -43,7 +43,8 @@ specifically to prevent rebuilding them. Confirmed by direct code/schema inspect
 - Any client entity separate from `domain_groups`.
 - A customer-facing (non-admin) share-revocation route — only the admin route
   (`/api/admin/shared-reports/[shareId]/revoke.ts`) and the library function `revokeShare` (in
-  `lib/sharing.ts`, currently unused by any route) exist.
+  `lib/sharing.ts`, currently unused by any route) exist. _(Closed on 2026-12-21: customers list and
+  revoke their links on the account page through `/api/app/report-shares`.)_
 - A bulk/multi-domain rescan action of any kind.
 - A multi-domain "portfolio report" artifact distinct from CSV export, group overview, and
   per-domain private reports.

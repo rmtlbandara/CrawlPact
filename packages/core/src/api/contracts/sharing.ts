@@ -53,3 +53,13 @@ export const shareSummarySchema = z.object({
   revoked: z.boolean(),
 });
 export type ShareSummary = z.infer<typeof shareSummarySchema>;
+
+/** One of the caller's own report links that still works. Never carries the link's token. */
+export const reportShareLinkSchema = z.object({
+  shareId: z.string(),
+  origin: z.string(),
+  scannedAt: z.string().nullable(),
+  createdAt: z.string(),
+  expiresAt: z.string().nullable(),
+});
+export type ReportShareLink = z.infer<typeof reportShareLinkSchema>;
