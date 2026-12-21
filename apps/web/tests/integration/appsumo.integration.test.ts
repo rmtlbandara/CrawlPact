@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createHmac } from "node:crypto";
+import { signedDeliveryRequest } from "./appsumo-fixture";
 import { createDb } from "@crawlpact/database";
 import { createD1TestHarness, type D1TestHarness } from "./d1-harness";
 import {
   applyDelivery,
+  digest,
+  resolveReceipt,
+  type HeldReceipt,
   exchangeLicense,
   issueClaim,
   redeem,
@@ -17,6 +20,7 @@ import { POST as feed } from "../../src/pages/api/notifications/feed-token";
 import { POST as group } from "../../src/pages/api/groups";
 import { GET as csv } from "../../src/pages/api/domains/export.csv";
 import { POST as scan } from "../../src/pages/api/domains/[domainId]/scan";
+import { POST as resolve } from "../../src/pages/api/admin/appsumo-resolve";
 import { POST as lookup } from "../../src/pages/api/admin/appsumo-lookup";
 import { runDataRetentionPurge } from "../../src/lib/data-retention";
 import { ctx, jsonRequest, getRequest } from "./test-helpers";
@@ -31,7 +35,10 @@ beforeAll(async () => {
   h = await createD1TestHarness();
   env = {
     DB: h.db,
-    APPSUMO_PRIVATE_KEY: "integration fixture",
+    APPSUMO_STAGE: "live",
+    APPSUMO_CLIENT_ID: "fixture-client",
+    APPSUMO_CLIENT_SECRET: "fixture-secret",
+    APPSUMO_PRIVATE_KEY: "local-fixture-signing-secret",
     APPSUMO_PLAN_NAMES: bindings,
     PUBLIC_SITE_URL: "http://localhost:4321",
   } as Cloudflare.Env;
@@ -62,20 +69,12 @@ function event(
     partner_plan_name: "Fixture " + String.fromCharCode(64 + tier),
   };
 }
-async function deliver(e: LicenseEvent, time = Date.now(), secret = "integration fixture") {
-  const body = JSON.stringify(e);
-  const signature = createHmac("sha256", secret)
-    .update(time + body)
-    .digest("hex");
-  return POST(
-    ctx(
-      new Request("http://localhost:4321/api/appsumo/webhook", {
-        method: "POST",
-        body,
-        headers: { "X-Appsumo-Timestamp": String(time), "X-Appsumo-Signature": signature },
-      }),
-    ),
-  );
+async function deliver(
+  e: LicenseEvent,
+  time = Date.now(),
+  secret = "local-fixture-signing-secret",
+) {
+  return POST(ctx(signedDeliveryRequest(e, time, secret)));
 }
 async function link(user: string, key: string) {
   return redeem(env.DB, user, await issueClaim(env.DB, key));
@@ -155,7 +154,7 @@ describe("AppSumo lifetime licensing", () => {
       const user = await account(true),
         key = crypto.randomUUID(),
         db = createDb(h.db);
-      await applyDelivery(env.DB, { ...event(key, tier), test: true }, bindings);
+      expect((await deliver({ ...event(key, tier), test: true })).status).toBe(200);
       expect(await link(user, key)).toBe(true);
       const cookie = "crawlpact_session=" + (await createSession(db, user)).token;
       expect(
@@ -348,6 +347,153 @@ describe("AppSumo lifetime licensing", () => {
       expect(await link(user, key)).toBe(false);
     }
     expect((await getPlan(createDb(h.db), "free", qa)).savedDomainLimit).toBe(20);
+  });
+  it("keeps confirmed rights through an unknown upgrade and applies one audited remap", async () => {
+    const user = await account(),
+      old = crypto.randomUUID(),
+      next = crypto.randomUUID();
+    await deliver(event(old, 1));
+    expect(await link(user, old)).toBe(true);
+    const upgrade = {
+      ...event(next, 3, "upgrade", 20),
+      prev_license_key: old,
+      partner_plan_name: "Partner renamed Pro",
+    };
+    expect((await deliver(upgrade)).status).toBe(200);
+    await deliver(event(old, 1, "deactivate", 21));
+    const plan = () => getPlan(createDb(h.db), "free", user);
+    expect((await plan()).savedDomainLimit).toBe(1);
+    expect((await plan()).privateAtomFeedEnabled).toBe(true);
+    const receipt = await h.db
+      .prepare("SELECT * FROM appsumo_receipts WHERE plan_name=?")
+      .bind(upgrade.partner_plan_name)
+      .first<HeldReceipt>();
+    expect(receipt).toMatchObject({ raw_tier: 3, quantity: 1, hold_reason: "unmapped" });
+    const corrected = JSON.stringify([
+      "Fixture A",
+      "Fixture B",
+      ["Fixture C", upgrade.partner_plan_name],
+      "Fixture D",
+    ]);
+    expect(await resolveReceipt(env.DB, receipt!, bindings, "remap", "failed-case")).toBe(false);
+    expect(await resolveReceipt(env.DB, receipt!, corrected, "remap", "approved-case")).toBe(true);
+    await deliver(upgrade);
+    expect((await plan()).savedDomainLimit).toBe(10);
+    expect(await resolveReceipt(env.DB, receipt!, corrected, "remap", "second-case")).toBe(false);
+    expect(
+      await h.db
+        .prepare("SELECT resolution_ref FROM appsumo_receipts WHERE id=?")
+        .bind(receipt!.id)
+        .first("resolution_ref"),
+    ).toBe("approved-case");
+  });
+
+  it("recovers an unnamed upgrade after the predecessor deactivation arrives first", async () => {
+    const user = await account(),
+      old = crypto.randomUUID(),
+      key = crypto.randomUUID();
+    await deliver(event(old, 2));
+    await link(user, old);
+    await deliver(event(old, 2, "deactivate", 31));
+    const upgrade = {
+      ...event(key, 3, "upgrade", 30),
+      prev_license_key: old,
+      partner_plan_name: undefined,
+    };
+    await deliver(upgrade);
+    expect((await getPlan(createDb(h.db), "free", user)).savedDomainLimit).toBe(5);
+    const receipt = await h.db
+      .prepare("SELECT * FROM appsumo_receipts WHERE key_hash=?")
+      .bind("live:" + (await digest(key)))
+      .first<HeldReceipt>();
+    const admin = await account();
+    await h.db.batch([
+      h.db.prepare("UPDATE users SET is_admin=1 WHERE id=?").bind(admin),
+      h.db
+        .prepare(
+          "INSERT INTO admin_role_assignments(id,user_id,role_id) VALUES (?,?,'super_admin')",
+        )
+        .bind(crypto.randomUUID(), admin),
+    ]);
+    const cookie =
+      "crawlpact_session=" +
+      (await createSession(createDb(h.db), admin, { isAdminSession: true })).token;
+    const response = await resolve(
+      ctx(
+        jsonRequest(
+          "http://x/api/admin/appsumo-resolve",
+          "POST",
+          {
+            receiptId: receipt!.id,
+            action: "remap",
+            verifiedTier: 3,
+            caseReference: "issuer-confirmed",
+          },
+          cookie,
+        ),
+      ),
+    );
+    expect(response.status).toBe(200);
+    const audit = await h.db
+      .prepare(
+        `SELECT a.administrator_user_id,a.reason FROM admin_audit_logs a JOIN appsumo_receipts r
+      ON r.resolution_ref=a.request_id WHERE r.id=?`,
+      )
+      .bind(receipt!.id)
+      .first();
+    expect(audit).toEqual({ administrator_user_id: admin, reason: "issuer-confirmed" });
+    expect((await getPlan(createDb(h.db), "free", user)).savedDomainLimit).toBe(10);
+  });
+  it("acknowledges conflicting signed successors once and preserves the accepted chain", async () => {
+    const user = await account(),
+      old = crypto.randomUUID(),
+      accepted = crypto.randomUUID(),
+      fork = crypto.randomUUID();
+    await deliver(event(old, 1));
+    await link(user, old);
+    await deliver({ ...event(accepted, 2, "upgrade", 20), prev_license_key: old });
+    await deliver(event(fork, 4, "activate", 25));
+    const e = { ...event(fork, 4, "upgrade", 30), prev_license_key: old };
+    for (let i = 0; i < 2; i++) expect((await deliver(e)).status).toBe(200);
+    const key = "live:" + (await digest(fork));
+    const held = await h.db
+      .prepare("SELECT * FROM appsumo_receipts WHERE key_hash=? AND hold_reason IS NOT NULL")
+      .bind(key)
+      .all<HeldReceipt>();
+    expect(held.results).toHaveLength(1);
+    expect(held.results[0]).toMatchObject({ hold_reason: "replacement_conflict", raw_tier: 4 });
+    expect(
+      await resolveReceipt(env.DB, held.results[0]!, bindings, "dismiss", "partner-refused-fork"),
+    ).toBe(true);
+    await deliver(event(fork, 4, "activate", 40));
+    expect(await link(await account(), fork)).toBe(false);
+    expect((await getPlan(createDb(h.db), "free", user)).savedDomainLimit).toBe(5);
+  });
+  it("reports configuration readiness and keeps signed live fulfillment outside setup and QA", async () => {
+    const original = env.APPSUMO_STAGE;
+    try {
+      for (const stage of ["setup", "test"] as const) {
+        env.APPSUMO_STAGE = stage;
+        const probe = await GET(ctx(new Request("http://localhost:4321/api/appsumo/callback")));
+        expect(probe.status).toBe(200);
+        expect(await probe.json()).toMatchObject({ data: { stage, ready: stage === "test" } });
+        expect(
+          (
+            await POST(
+              ctx(
+                new Request("http://localhost:4321/api/appsumo/webhook", {
+                  method: "POST",
+                  body: "{}",
+                }),
+              ),
+            )
+          ).status,
+        ).toBe(401);
+        expect((await deliver(event(crypto.randomUUID(), 1))).status).toBe(503);
+      }
+    } finally {
+      env.APPSUMO_STAGE = original;
+    }
   });
   it("checks signature and delivery window before writing and returns the documented envelope", async () => {
     const key = crypto.randomUUID(),

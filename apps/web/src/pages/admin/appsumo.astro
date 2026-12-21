@@ -4,14 +4,45 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
 import { createDb } from "@crawlpact/database";
 import { getAdminPageSession } from "../../lib/auth/require-admin";
 import { getEnv } from "../../lib/env";
+import { isRecentlyAuthenticated } from "../../lib/auth/session";
 const admin = await getAdminPageSession(Astro.request, createDb(getEnv().DB), {
   role: "support_viewer",
 });
 if (!admin) return Astro.redirect("/sign-in");
+const holds = isRecentlyAuthenticated(admin.session)
+  ? await getEnv()
+      .DB.prepare(
+        "SELECT id,event,raw_tier,plan_name,hold_reason FROM appsumo_receipts WHERE hold_reason IS NOT NULL AND resolved_at IS NULL ORDER BY received_at LIMIT 50",
+      )
+      .all<{
+        id: string;
+        event: string;
+        raw_tier: number | null;
+        plan_name: string | null;
+        hold_reason: string;
+      }>()
+  : { results: [] };
 ---
 
 <AdminLayout title="AppSumo license lookup" displayName={admin.user.displayName}>
   <h1 class="text-h1">AppSumo license lookup</h1>
+  {
+    holds.results.length > 0 && (
+      <section>
+        <>
+          <h2>Open receipts</h2>
+          <ul>
+            {holds.results.map((r) => (
+              <li>
+                <code>{r.id}</code> · {r.event} · {r.hold_reason} · issuer tier{" "}
+                {r.raw_tier ?? "unknown"} · {r.plan_name ?? "unnamed"}
+              </li>
+            ))}
+          </ul>
+        </>
+      </section>
+    )
+  }
   <form id="license-lookup" method="post" class="mt-4 grid max-w-lg gap-3">
     <label for="license-key">License key</label>
     <input

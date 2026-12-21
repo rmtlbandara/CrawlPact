@@ -119,7 +119,7 @@ on a shared report is Agency-only); portfolio risk overview, cross-domain compar
 policy presets, client-specific report views (other than the Agency client-scoped baseline
 review link added by SRS §41.6); automatic downgrade-domain selection or guaranteed
 auto-pausing; separate support tiers; usage-based/overage billing; per-user or seat-based
-pricing; add-on products; setup fees; lifetime plans; coupon campaigns; introductory pricing;
+pricing; add-on products; setup fees; Paddle lifetime plans; coupon campaigns; introductory pricing;
 location-based price overrides; "Basic report"/"Full report" artificial tiers.
 
 ## Marketplace entitlements

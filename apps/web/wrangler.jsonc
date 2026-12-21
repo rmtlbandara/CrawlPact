@@ -61,6 +61,7 @@
   },
   "vars": {
     "PUBLIC_APP_ENV": "production",
+    "APPSUMO_STAGE": "setup",
     "PUBLIC_SITE_URL": "https://crawlpact.com",
     "GOOGLE_CLIENT_ID": "913355566806-nk8ut4qmjqpigmife8q213vlc4ifdksp.apps.googleusercontent.com",
     "PADDLE_ENVIRONMENT": "production",
@@ -236,6 +237,7 @@
       "workers_dev": true,
       "vars": {
         "PUBLIC_APP_ENV": "preview",
+        "APPSUMO_STAGE": "setup",
         // Canonical preview origin: the CrawlPact-owned Custom Domain
         // declared above. Cloudflare provisions its DNS/TLS once the
         // Custom Domain is attached (see the `routes` comment above) —

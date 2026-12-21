@@ -20,6 +20,7 @@ type CloudflareRuntimeEnv = {
   ABUSE_MONITORING_SECRET: string;
   WEBAUTHN_RP_ID: string;
   GOOGLE_CLIENT_ID: string;
+  APPSUMO_STAGE?: "setup" | "test" | "live";
   APPSUMO_PRIVATE_KEY?: string;
   APPSUMO_CLIENT_ID?: string;
   APPSUMO_CLIENT_SECRET?: string;

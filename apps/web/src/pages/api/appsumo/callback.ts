@@ -1,3 +1,4 @@
+import { appSumoReady } from "@crawlpact/config";
 import type { APIRoute } from "astro";
 import { ok, appsumoCallbackSchema } from "@crawlpact/core";
 import { CLAIM_COOKIE, exchangeLicense, issueClaim } from "../../../lib/billing/appsumo";
@@ -8,8 +9,14 @@ export const prerender = false;
 export const GET: APIRoute = async ({ request, cookies }) => {
   const query = new URL(request.url).searchParams;
   const requestId = crypto.randomUUID();
-  if (!query.size) return Response.json(ok({ service: "AppSumo activation" }, requestId));
   const env = getEnv();
+  const ready = appSumoReady(env);
+  if (!query.size)
+    return Response.json(
+      ok({ service: "AppSumo activation", stage: env.APPSUMO_STAGE ?? "setup", ready }, requestId),
+      { headers: { "Cache-Control": "no-store" } },
+    );
+
   const options = {
     httpOnly: true,
     secure: env.PUBLIC_APP_ENV !== "local",
@@ -20,7 +27,7 @@ export const GET: APIRoute = async ({ request, cookies }) => {
   // Marketplace-initiated OAuth carries a single-use code. This callback issues a
   // browser-local pending proof only. The customer confirms the separate account link.
   try {
-    if (!code.success || query.has("error") || query.getAll("code").length !== 1)
+    if (!ready || !code.success || query.has("error") || query.getAll("code").length !== 1)
       throw new Error("Invalid callback");
     const key = await exchangeLicense(
       code.data,

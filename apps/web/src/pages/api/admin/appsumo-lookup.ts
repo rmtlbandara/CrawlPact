@@ -26,7 +26,7 @@ export const POST: APIRoute = async ({ request }) => {
       .first();
     if (!license) throw new ApiError("NOT_FOUND", "No matching license.");
     const history = await env.DB.prepare(
-      "SELECT event,created_at AS createdAt,received_at AS receivedAt,tier FROM appsumo_receipts WHERE key_hash=? ORDER BY created_at DESC LIMIT 50",
+      "SELECT id,event,created_at AS createdAt,received_at AS receivedAt,tier,raw_tier AS rawTier,plan_name AS planName,hold_reason AS holdReason,resolution_ref AS resolutionRef FROM appsumo_receipts WHERE key_hash=? ORDER BY created_at DESC LIMIT 50",
     )
       .bind(key)
       .all();

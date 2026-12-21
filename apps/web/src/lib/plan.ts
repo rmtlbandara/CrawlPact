@@ -14,15 +14,19 @@ async function catalogPlan(db: Database, id: string) {
   return plan;
 }
 
+export function activeLifetimeTier(db: Database, userId: string) {
+  return db
+    .select({ tier: sql<number | null>`max(tier)`.as("tier") })
+    .from(sql`appsumo_account_licenses`)
+    .where(sql`user_id=${userId} AND state='active'`);
+}
+
 /** Catalog callers omit userId. Account callers combine each independently owned grant.
  * Paid-source identity remains in the subscription and license tables. */
 export async function getPlan(db: Database, planId: string, userId?: string): Promise<Plan> {
   const base = await catalogPlan(db, planId);
   if (!userId) return base;
-  const active = await db.get<{ tier: number }>(
-    sql`SELECT CASE WHEN EXISTS(SELECT 1 FROM appsumo_licenses WHERE owner_id=${userId}) THEN
-      (SELECT max(tier) FROM appsumo_account_licenses WHERE user_id=${userId} AND state='active') END AS tier`,
-  );
+  const active = await activeLifetimeTier(db, userId).get();
   if (!active?.tier) return base;
   const lifetime = await catalogPlan(db, "as231510_" + active.tier);
   const combined = {

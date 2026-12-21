@@ -9,7 +9,9 @@ export const POST: APIRoute = async ({ request }) => {
   const reply = (success: boolean, status: number) =>
     Response.json({ success, requestId }, { status });
   const env = getEnv();
-  if (!env.APPSUMO_PRIVATE_KEY) return reply(false, 503);
+  if (!request.headers.has("X-Appsumo-Signature")) return reply(false, 401);
+  if (!env.APPSUMO_PRIVATE_KEY || (env.APPSUMO_STAGE !== "test" && env.APPSUMO_STAGE !== "live"))
+    return reply(false, 503);
   // Buffer only the small signed JSON envelope, including for chunked transfers.
   const reader = request.body?.getReader();
   if (!reader) return reply(false, 400);
@@ -35,6 +37,7 @@ export const POST: APIRoute = async ({ request }) => {
   }
   const event = appsumoEventSchema.safeParse(body);
   if (!event.success) return reply(false, 422);
+  if (env.APPSUMO_STAGE === "test" && !event.data.test) return reply(false, 503);
   try {
     await applyDelivery(env.DB, event.data, env.APPSUMO_PLAN_NAMES);
     return Response.json({ success: true, event: event.data.event, requestId });

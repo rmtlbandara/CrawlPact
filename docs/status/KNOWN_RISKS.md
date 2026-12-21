@@ -633,3 +633,7 @@ compare-and-swap against a new `subscriptions.last_applied_occurred_at` column (
 replacing a separate, racy `SELECT` against `webhook_events`. Verified with 40 consecutive clean
 runs of the previously-flaky test (vs. 1 failure in 34 before the fix) plus 3 consecutive full
 integration-suite runs.
+
+## AppSumo rollback and capacity
+
+A pre-lifetime Worker can shorten a claimed buyer’s history on its first retention run. Check live historical claims before any Worker rollback and follow the [billing rollback runbook](../billing/BILLING_DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md). Keep sale closed pending confirmed issuer plan names, official OAuth and portal conformance, enforceable intake limits for sales and upgrades, and funded storage and scan throughput. The 20-domain sweep batch is a selection ceiling. At six requests per scan and 50 requests per invocation, the theoretical ceiling is eight before other requests. Measure CPU, backlog and storage on the target plan before setting an intake cap.

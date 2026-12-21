@@ -24,3 +24,10 @@ export const appsumoLookupSchema = z.object({
   test: z.boolean().default(false),
 });
 export const appsumoCallbackSchema = z.string().min(1).max(1024);
+
+export const appsumoResolutionSchema = z.object({
+  receiptId: z.string().min(1).max(160),
+  action: z.enum(["remap", "dismiss"]),
+  caseReference: z.string().trim().min(3).max(120),
+  verifiedTier: z.number().int().min(1).max(4).optional(),
+});

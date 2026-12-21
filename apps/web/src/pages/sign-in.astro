@@ -74,7 +74,9 @@ if (continuationId && continuationId.length > 0 && continuationId.length <= 128)
 // Already-authenticated users should never see the sign-in form again (SRS-adjacent Phase 5
 // requirement: "already authenticated users skip unnecessary authentication").
 const session = await getPageSession(db, Astro.request);
-if (session) {
+const activationReauth =
+  redirectTo === "/app/appsumo" && Astro.url.searchParams.get("reauth") === "1";
+if (session && !activationReauth) {
   return Astro.redirect(redirectTo);
 }
 

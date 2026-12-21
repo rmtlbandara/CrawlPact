@@ -34,6 +34,31 @@ const realProductionPaddle = {
 };
 
 describe("parseEnv", () => {
+  it("checks AppSumo configuration at each release stage", () => {
+    const credentials = {
+      APPSUMO_CLIENT_ID: "client",
+      APPSUMO_CLIENT_SECRET: "secret",
+      APPSUMO_PRIVATE_KEY: "key",
+    };
+    const parse = (vars: Record<string, string>) =>
+      parseEnv({ ...validEnv, ...deployedOrigins, PUBLIC_APP_ENV: "production", ...vars });
+    expect(parse({ APPSUMO_STAGE: "setup" }).APPSUMO_STAGE).toBe("setup");
+    expect(() => parse({ APPSUMO_STAGE: "test" })).toThrow();
+    expect(parse({ ...credentials, APPSUMO_STAGE: "test" }).APPSUMO_STAGE).toBe("test");
+    for (const names of ["invalid", '["A","B","B","D"]', '["A","B","C","Not stated"]']) {
+      expect(() =>
+        parse({ ...credentials, APPSUMO_STAGE: "live", APPSUMO_PLAN_NAMES: names }),
+      ).toThrow();
+    }
+    const live = {
+      ...credentials,
+      APPSUMO_STAGE: "live",
+      APPSUMO_PLAN_NAMES: '["A","B",["C","Former C"],"D"]',
+    };
+    expect(parse(live).APPSUMO_STAGE).toBe("live");
+    expect(() => parse({ ...live, PUBLIC_APP_ENV: "preview" })).toThrow();
+  });
+
   it("parses a fully valid environment", () => {
     const env = parseEnv(validEnv);
     expect(env.PUBLIC_APP_ENV).toBe("local");

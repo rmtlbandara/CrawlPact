@@ -142,14 +142,15 @@ async function purgeAnonymousScans(
   return { ...emptyCategoryResult(), affected, backlogRemaining };
 }
 
-function domainsForRetention(db: Database, retentionDays: number, now: Date) {
+export function domainsForRetention(db: Database, retentionDays: number, now: Date) {
   return db
     .select({ id: schema.domains.id })
     .from(schema.domains)
     .innerJoin(schema.users, eq(schema.domains.ownerUserId, schema.users.id))
     .innerJoin(schema.plans, eq(schema.plans.id, schema.users.planId))
-    .where(sql`coalesce((SELECT a.retention_days FROM appsumo_account_policy a WHERE a.user_id=${schema.users.id}),${schema.plans.historyRetentionDays})=${retentionDays}
-      AND NOT EXISTS(SELECT 1 FROM appsumo_account_policy a WHERE a.user_id=${schema.users.id} AND a.changed_at>${daysAgo(30, now)})`);
+    .leftJoin(sql`appsumo_account_policy AS lifetime`, sql`lifetime.user_id=${schema.users.id}`)
+    .where(sql`coalesce(lifetime.retention_days,${schema.plans.historyRetentionDays})=${retentionDays}
+      AND (lifetime.changed_at IS NULL OR lifetime.changed_at<=${daysAgo(30, now)})`);
 }
 
 /**

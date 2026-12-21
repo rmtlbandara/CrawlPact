@@ -1,9 +1,11 @@
 ---
 export const prerender = false;
+import { ApiError } from "@crawlpact/core";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../lib/env";
 import { getPageSession } from "../../lib/auth/page-session";
 import { requireRecentAuthentication, requireSession } from "../../lib/auth/require-session";
+import { isRecentlyAuthenticated } from "../../lib/auth/session";
 import { CLAIM_COOKIE, redeem } from "../../lib/billing/appsumo";
 import { getPlan } from "../../lib/plan";
 import BaseLayout from "../../layouts/BaseLayout.astro";
@@ -26,9 +28,10 @@ if (Astro.request.method === "POST") {
     } else
       message =
         "We could not link this license. Its activation may still be arriving, or it may belong to another account. Retry here, or restart activation from your AppSumo products.";
-  } catch {
-    message =
-      "Sign in again to confirm this account, then restart activation from your AppSumo products.";
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "AUTH_STEP_UP_REQUIRED")
+      return Astro.redirect("/sign-in?activation=appsumo&reauth=1", 303);
+    message = "We could not confirm this account. Return to activation and try again.";
   }
 }
 const plan = account ? await getPlan(db, account.user.planId, account.user.id) : null;
@@ -73,7 +76,10 @@ const linkedPlans =
             <a href={toPublicUrl("/audit/")} class="underline">
               Run your first audit
             </a>
-            ·{" "}
+            <p>
+              Previously paused domains stay paused. In Manage saved domains, select Paused beside
+              an included domain to resume monitoring.
+            </p>
             <a href="/app/domains" class="underline">
               Manage saved domains
             </a>
@@ -92,6 +98,13 @@ const linkedPlans =
               Sign in or create your CrawlPact account
             </a>{" "}
             to choose where to use this license. You can use a different email address.
+          </p>
+        ) : !isRecentlyAuthenticated(account.session) ? (
+          <p>
+            <a class="underline" href="/sign-in?activation=appsumo&reauth=1">
+              Sign in again to confirm your account
+            </a>
+            . Your pending license stays in this browser for 15 minutes from activation.
           </p>
         ) : (
           <form method="post">

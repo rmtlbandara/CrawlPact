@@ -463,6 +463,21 @@ describe("fetchWithPreviewSearchIsolation — Phase 2 host boundary", () => {
       handleMock.mockClear();
     });
 
+    it.each([
+      ["GET", "callback"],
+      ["POST", "webhook"],
+    ])("routes the AppSumo %s %s endpoint only on the app host", async (method, path) => {
+      const request = (host: string) => new Request(host + "/api/appsumo/" + path, { method });
+      expect(
+        (await fetchWithPreviewSearchIsolation(request(PUBLIC_SITE_URL), env, ctx)).status,
+      ).toBe(404);
+      expect(handleMock).not.toHaveBeenCalled();
+      expect(
+        (await fetchWithPreviewSearchIsolation(request(PUBLIC_APP_URL), env, ctx)).status,
+      ).toBe(200);
+      expect(handleMock).toHaveBeenCalledOnce();
+    });
+
     it("rejects (404) an APP_ONLY API reached on the public apex", async () => {
       const request = new Request(`${PUBLIC_SITE_URL}/api/domains`, { method: "POST" });
       const response = await fetchWithPreviewSearchIsolation(request, env, ctx);
