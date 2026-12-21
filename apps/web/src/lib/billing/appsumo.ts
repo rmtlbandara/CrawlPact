@@ -331,6 +331,8 @@ export async function resolveReceipt(
   return results[0]!.meta.changes === 1;
 }
 
+/** Carries a fixed, loggable reason. Never include a code, token, key or provider body. */
+export class ActivationError extends Error {}
 type OAuthConfig = { APPSUMO_CLIENT_ID?: string; APPSUMO_CLIENT_SECRET?: string };
 export async function exchangeLicense(
   code: string,
@@ -339,7 +341,7 @@ export async function exchangeLicense(
   send: typeof fetch = fetch,
 ) {
   if (!config.APPSUMO_CLIENT_ID || !config.APPSUMO_CLIENT_SECRET)
-    throw new Error("OAuth configuration unavailable");
+    throw new ActivationError("configuration_unavailable");
   const token = await send("https://appsumo.com/openid/token/", {
     method: "POST",
     redirect: "manual",
@@ -352,16 +354,24 @@ export async function exchangeLicense(
       grant_type: "authorization_code",
     }),
   });
-  if (!token.ok) throw new Error("Exchange failed");
+  if (!token.ok) throw new ActivationError("exchange_http_" + token.status);
   const data = (await token.json()) as { access_token?: unknown; error?: unknown };
   if (data.error || typeof data.access_token !== "string" || !data.access_token)
-    throw new Error("Exchange failed");
+    throw new ActivationError("exchange_refused");
   const url = new URL("https://appsumo.com/openid/license_key/");
   url.searchParams.set("access_token", data.access_token);
   const response = await send(url, { redirect: "manual", signal: AbortSignal.timeout(8000) });
-  if (!response.ok) throw new Error("License lookup failed");
+  if (!response.ok) throw new ActivationError("lookup_http_" + response.status);
   const license = (await response.json()) as { license_key?: unknown; status?: unknown };
-  if (license.status !== "active") throw new Error("License unavailable");
+  // The issuer documents "inactive" as valid but not yet activated. This proof grants nothing:
+  // redeem() still requires the signed activation to have reached the ledger.
+  if (license.status !== "active" && license.status !== "inactive")
+    throw new ActivationError(
+      "license_" +
+        (typeof license.status === "string" && /^[a-z_]{1,24}$/i.test(license.status)
+          ? license.status
+          : "status_unrecognized"),
+    );
   return appsumoKeySchema.parse(license.license_key).toLowerCase();
 }
 export const CLAIM_COOKIE = "crawlpact_appsumo_claim";

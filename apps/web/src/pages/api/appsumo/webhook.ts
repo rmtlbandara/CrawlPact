@@ -37,9 +37,13 @@ export const POST: APIRoute = async ({ request }) => {
   }
   const event = appsumoEventSchema.safeParse(body);
   if (!event.success) return reply(false, 422);
-  if (env.APPSUMO_STAGE === "test" && !event.data.test) return reply(false, 503);
+  // The portal's free "Test as a customer" orders are signed like real sales, without a test flag.
+  // While the stage is test (sales closed) every delivery stays in the QA namespace, which only an
+  // internal test account can redeem. No live row can be written before the live stage.
+  const delivery =
+    env.APPSUMO_STAGE === "test" ? { ...event.data, test: true as const } : event.data;
   try {
-    await applyDelivery(env.DB, event.data, env.APPSUMO_PLAN_NAMES);
+    await applyDelivery(env.DB, delivery, env.APPSUMO_PLAN_NAMES);
     return Response.json({ success: true, event: event.data.event, requestId });
   } catch {
     return reply(false, 503);

@@ -1,7 +1,12 @@
 import { appSumoReady } from "@crawlpact/config";
 import type { APIRoute } from "astro";
 import { ok, appsumoCallbackSchema } from "@crawlpact/core";
-import { CLAIM_COOKIE, exchangeLicense, issueClaim } from "../../../lib/billing/appsumo";
+import {
+  ActivationError,
+  CLAIM_COOKIE,
+  exchangeLicense,
+  issueClaim,
+} from "../../../lib/billing/appsumo";
 import { getEnv } from "../../../lib/env";
 import { getAppOrigin, getPublicOrigin } from "../../../lib/origin";
 
@@ -28,7 +33,7 @@ export const GET: APIRoute = async ({ request, cookies }) => {
   // browser-local pending proof only. The customer confirms the separate account link.
   try {
     if (!ready || !code.success || query.has("error") || query.getAll("code").length !== 1)
-      throw new Error("Invalid callback");
+      throw new ActivationError("invalid_callback");
     const key = await exchangeLicense(
       code.data,
       (getAppOrigin() ?? getPublicOrigin()) + "/api/appsumo/callback",
@@ -36,7 +41,11 @@ export const GET: APIRoute = async ({ request, cookies }) => {
     );
     const claim = await issueClaim(env.DB, key);
     cookies.set(CLAIM_COOKIE, claim, { ...options, maxAge: 900 });
-  } catch {
+  } catch (error) {
+    console.error("AppSumo activation callback failed", {
+      requestId,
+      reason: error instanceof ActivationError ? error.message : "unexpected",
+    });
     cookies.delete(CLAIM_COOKIE, options);
     return new Response(null, {
       status: 303,
