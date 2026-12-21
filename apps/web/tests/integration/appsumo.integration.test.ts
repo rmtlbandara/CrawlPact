@@ -12,6 +12,7 @@ import {
   redeem,
   type LicenseEvent,
 } from "../../src/lib/billing/appsumo";
+import { requestAccountDeletion, cancelAccountDeletion } from "../../src/lib/account";
 import { getPlan } from "../../src/lib/plan";
 import { createDomain, batchImportDomains, domainWithinLicenseLimit } from "../../src/lib/domains";
 import { createSession } from "../../src/lib/auth/session";
@@ -567,6 +568,25 @@ describe("AppSumo lifetime licensing", () => {
     expect(await histories()).toBe(2);
     await purge(31);
     expect(await histories()).toBe(1);
+  });
+  it("keeps a paid upgrade when its sole owner cancels a deletion request", async () => {
+    const db = createDb(h.db);
+    const user = await account();
+    const old = crypto.randomUUID();
+    const next = crypto.randomUUID();
+    await deliver(event(old, 1));
+    expect(await link(user, old)).toBe(true);
+    await requestAccountDeletion(db, user);
+    const upgrade = { ...event(next, 3, "upgrade", 20), prev_license_key: old };
+    expect((await deliver(upgrade)).status).toBe(200);
+    await deliver(event(old, 1, "deactivate", 30));
+    await cancelAccountDeletion(db, user);
+    expect((await getPlan(db, "free", user)).savedDomainLimit).toBe(10);
+    await deliver(upgrade);
+    expect(await link(user, next)).toBe(true);
+    expect(await link(await account(), next)).toBe(false);
+    await deliver(event(next, 3, "deactivate", 40));
+    expect((await getPlan(db, "free", user)).id).toBe("free");
   });
   it.each(["pending", "deleted"] as const)(
     "refuses a new edge to a %s owner without consuming the other account's grant",

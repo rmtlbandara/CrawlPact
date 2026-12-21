@@ -88,7 +88,7 @@ const conflictingOwners = `EXISTS(
   WHERE owned.claimed=1 AND owned.root_hash IN
     (SELECT root_hash FROM appsumo_licenses WHERE key_hash IN (?2,?10))
   HAVING count(*)>count(u.id) OR count(DISTINCT owned.owner_id)>1
-    OR max(u.deleted_at IS NOT NULL OR u.status='pending_deletion')=1)`;
+    OR max(u.deleted_at IS NOT NULL)=1)`;
 
 // A refused edge targeting an already accepted child does not quarantine its valid parent.
 // New claims and remaps must also check the root when the independently observed key has children.
