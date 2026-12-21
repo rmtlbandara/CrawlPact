@@ -809,8 +809,50 @@ describe("AppSumo lifetime licensing", () => {
             )
           ).status,
         ).toBe(401);
-        expect((await deliver(event(crypto.randomUUID(), 1))).status).toBe(503);
+        const key = crypto.randomUUID();
+        expect((await deliver(event(key, 1))).status).toBe(stage === "test" ? 200 : 503);
+        const rows = await h.db
+          .prepare("SELECT key_hash FROM appsumo_licenses WHERE key_hash IN (?,?)")
+          .bind("qa:" + (await digest(key)), "live:" + (await digest(key)))
+          .all<{ key_hash: string }>();
+        expect(rows.results.map((row) => row.key_hash)).toEqual(
+          stage === "test" ? ["qa:" + (await digest(key))] : [],
+        );
       }
+    } finally {
+      env.APPSUMO_STAGE = original;
+    }
+  });
+  it("keeps unflagged customer-test orders in the QA namespace through purchase, upgrade and refund", async () => {
+    const original = env.APPSUMO_STAGE;
+    const [first, second] = [crypto.randomUUID(), crypto.randomUUID()];
+    const buyer = await account();
+    const internal = await account(true);
+    const db = createDb(h.db);
+    try {
+      env.APPSUMO_STAGE = "test";
+      // An unconfirmed plan name is recorded for the live binding and does not hold a QA tier.
+      const order = { ...event(first, 1, "purchase", 1), partner_plan_name: "Unconfirmed name" };
+      expect((await deliver(order)).status).toBe(200);
+      expect(await link(internal, first)).toBe(false);
+      expect((await deliver({ ...order, event: "activate", created_at: 2 })).status).toBe(200);
+      expect(await link(buyer, first)).toBe(false);
+      expect(await link(internal, first)).toBe(true);
+      expect((await getPlan(db, "free", internal)).id).toBe("as231510_1");
+      expect(
+        await h.db
+          .prepare("SELECT plan_name FROM appsumo_receipts WHERE key_hash=? AND event='activate'")
+          .bind("qa:" + (await digest(first)))
+          .first("plan_name"),
+      ).toBe("Unconfirmed name");
+      expect(
+        (await deliver({ ...event(second, 2, "upgrade", 3), prev_license_key: first })).status,
+      ).toBe(200);
+      expect((await deliver(event(first, 1, "deactivate", 4))).status).toBe(200);
+      expect((await getPlan(db, "free", internal)).id).toBe("as231510_2");
+      expect((await deliver(event(second, 2, "deactivate", 5))).status).toBe(200);
+      expect((await getPlan(db, "free", internal)).id).toBe("free");
+      expect((await getPlan(db, "free", buyer)).id).toBe("free");
     } finally {
       env.APPSUMO_STAGE = original;
     }
@@ -963,6 +1005,114 @@ describe("AppSumo lifetime licensing", () => {
         config,
         vi.fn().mockResolvedValue(new Response(null, { status: 401 })),
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow("exchange_http_401");
+    const lookupStatus = (status: unknown) =>
+      exchangeLicense(
+        "fixture-code",
+        "https://app.example.org/api/appsumo/callback",
+        config,
+        vi
+          .fn()
+          .mockResolvedValueOnce(Response.json({ access_token: "fixture-token" }))
+          .mockResolvedValueOnce(Response.json({ license_key: key, status })),
+      );
+    expect(await lookupStatus("inactive")).toBe(key);
+    await expect(lookupStatus("deactivated")).rejects.toThrow("license_deactivated");
+    await expect(lookupStatus("secret " + key)).rejects.toThrow("license_status_unrecognized");
+    await expect(lookupStatus(undefined)).rejects.toThrow("license_status_unrecognized");
+  });
+  describe("activation callback route", () => {
+    const code = "fixture-secret-code";
+    const accessToken = "fixture-access-token";
+    async function callback(...replies: (Response | Error)[]) {
+      const send = vi.fn();
+      for (const reply of replies)
+        if (reply instanceof Error) send.mockRejectedValueOnce(reply);
+        else send.mockResolvedValueOnce(reply);
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const cookies = { set: vi.fn(), delete: vi.fn() };
+      vi.stubGlobal("fetch", send);
+      try {
+        const request = new Request("http://localhost:4321/api/appsumo/callback?code=" + code);
+        const response = await GET({ request, cookies } as never);
+        return {
+          location: response.headers.get("Location"),
+          claim: cookies.set.mock.calls[0]?.[1] as string | undefined,
+          logged: log.mock.calls,
+        };
+      } finally {
+        vi.unstubAllGlobals();
+        log.mockRestore();
+      }
+    }
+    const token = () => Response.json({ access_token: accessToken });
+
+    it("grants nothing for an inactive license until its own signed activation arrives", async () => {
+      const original = env.APPSUMO_STAGE;
+      const db = createDb(h.db);
+      const [key, other] = [crypto.randomUUID(), crypto.randomUUID()];
+      const internal = await account(true);
+      const buyer = await account();
+      const count = (table: string) =>
+        h.db.prepare("SELECT count(*) AS n FROM " + table).first<number>("n");
+      try {
+        env.APPSUMO_STAGE = "test";
+        const before = [await count("appsumo_licenses"), await count("appsumo_grants")];
+        const result = await callback(
+          token(),
+          Response.json({ license_key: key, status: "inactive" }),
+        );
+        expect(result.location).toBe("/app/appsumo");
+        expect(result.logged).toEqual([]);
+        const claim = result.claim!;
+        // The callback writes no license and no grant, and its proof cannot be redeemed alone.
+        expect([await count("appsumo_licenses"), await count("appsumo_grants")]).toEqual(before);
+        expect(await redeem(env.DB, internal, claim)).toBe(false);
+        // Another license's activation, a forged activation and a bare purchase do not satisfy it.
+        expect((await deliver(event(other, 4))).status).toBe(200);
+        expect((await deliver(event(key, 4), Date.now(), "wrong-secret")).status).toBe(401);
+        expect((await deliver(event(key, 1, "purchase", 1))).status).toBe(200);
+        expect(await redeem(env.DB, internal, claim)).toBe(false);
+        expect((await getPlan(db, "free", internal)).id).toBe("free");
+        // The matching signed activation does, for the designated internal account only.
+        expect((await deliver(event(key, 1, "activate", 2))).status).toBe(200);
+        expect(await redeem(env.DB, buyer, claim)).toBe(false);
+        expect(await redeem(env.DB, internal, claim)).toBe(true);
+        expect((await getPlan(db, "free", internal)).id).toBe("as231510_1");
+        expect((await getPlan(db, "free", buyer)).id).toBe("free");
+      } finally {
+        env.APPSUMO_STAGE = original;
+      }
+    });
+
+    it("logs only a request ID and a fixed reason when activation fails", async () => {
+      const key = crypto.randomUUID();
+      const secrets = [code, accessToken, key, "fixture-client", "fixture-secret"];
+      const detail = secrets.join(" ");
+      const cases: [string, (Response | Error)[]][] = [
+        ["exchange_http_401", [new Response(detail, { status: 401 })]],
+        ["exchange_refused", [Response.json({ error: detail })]],
+        ["lookup_http_403", [token(), new Response(detail, { status: 403 })]],
+        [
+          "license_deactivated",
+          [token(), Response.json({ license_key: key, status: "deactivated" })],
+        ],
+        [
+          "license_status_unrecognized",
+          [token(), Response.json({ license_key: key, status: detail })],
+        ],
+        ["unexpected", [token(), Response.json({ license_key: detail, status: "active" })]],
+        ["unexpected", [token(), new Error("request failed: " + detail)]],
+      ];
+      for (const [reason, replies] of cases) {
+        const result = await callback(...replies);
+        expect(result.location).toBe("/app/appsumo?recovery=1");
+        expect(result.claim).toBeUndefined();
+        expect(result.logged).toEqual([
+          ["AppSumo activation callback failed", { requestId: expect.any(String), reason }],
+        ]);
+        for (const secret of secrets) expect(JSON.stringify(result.logged)).not.toContain(secret);
+      }
+    });
   });
 });
