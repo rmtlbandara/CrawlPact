@@ -150,7 +150,13 @@ export function domainsForRetention(db: Database, retentionDays: number, now: Da
     .innerJoin(schema.plans, eq(schema.plans.id, schema.users.planId))
     .leftJoin(sql`appsumo_account_policy AS lifetime`, sql`lifetime.user_id=${schema.users.id}`)
     .where(sql`coalesce(lifetime.retention_days,${schema.plans.historyRetentionDays})=${retentionDays}
-      AND (lifetime.changed_at IS NULL OR lifetime.changed_at<=${daysAgo(30, now)})`);
+      AND (lifetime.changed_at IS NULL OR lifetime.changed_at<=${daysAgo(30, now)})
+      AND NOT EXISTS (
+        SELECT 1 FROM appsumo_licenses l WHERE l.owner_id=${schema.users.id} AND l.claimed=1
+        AND (lifetime.user_id IS NULL OR NOT EXISTS (
+          SELECT 1 FROM appsumo_grants g WHERE g.root=l.root_hash AND g.user_id=l.owner_id
+        ))
+      )`);
 }
 
 /**

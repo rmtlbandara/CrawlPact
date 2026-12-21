@@ -54,7 +54,7 @@ function mappedTier(
 
 // Run inside the same D1 batch as the entitlement mutation. Existing user pauses
 // survive tier changes. Retained excess domains are read-only until a slot opens.
-function reconcileDomains(db: D1Database, ownerQuery: string, value: string) {
+function reconcileDomains(db: D1Database, ownerQuery: string, ...values: string[]) {
   return db
     .prepare(
       `UPDATE domains AS d SET
@@ -66,7 +66,7 @@ function reconcileDomains(db: D1Database, ownerQuery: string, value: string) {
  FROM appsumo_domain_policy p WHERE d.id=p.id AND d.owner_user_id IN (${ownerQuery})
  AND d.monitoring_state='active' AND (p.included=0 OR p.frequency<>d.monitoring_frequency OR p.frequency='none')`,
     )
-    .bind(value);
+    .bind(...values);
 }
 /** Keep scheduled domains within the combined rights when another source changes. */
 export async function updateBaseEntitlement(
@@ -81,30 +81,71 @@ export async function updateBaseEntitlement(
   ]);
 }
 
-// Keep one indexed leaf per consistently owned chain. Rebuild just the two
-// connected segments in the same transaction as the edge or claim.
-function refreshGrant(db: D1Database, key: string) {
-  const root = "(SELECT root_hash FROM appsumo_licenses WHERE key_hash=?1)";
-  return [
-    db.prepare(`DELETE FROM appsumo_grants WHERE root=?1 OR root=${root}`).bind(key),
-    db
-      .prepare(
-        `INSERT INTO appsumo_grants(root,key_hash,user_id)
-      SELECT b.root,l.key_hash,b.user_id FROM appsumo_bound_licenses b
-      JOIN appsumo_licenses l ON l.root_hash=b.root
-      WHERE b.root=${root} AND NOT EXISTS(SELECT 1 FROM appsumo_licenses n WHERE n.predecessor=l.key_hash)`,
-      )
-      .bind(key),
-  ];
+// Ownership is recorded on the claimed keys, including tombstones left by user deletion.
+// Compare both complete segments before attaching a new edge, in the delivery transaction.
+const conflictingOwners = `EXISTS(
+  SELECT count(*) FROM appsumo_licenses owned LEFT JOIN users u ON u.id=owned.owner_id
+  WHERE owned.claimed=1 AND owned.root_hash IN
+    (SELECT root_hash FROM appsumo_licenses WHERE key_hash IN (?2,?10))
+  HAVING count(*)>count(u.id) OR count(DISTINCT owned.owner_id)>1
+    OR max(u.deleted_at IS NOT NULL OR u.status='pending_deletion')=1)`;
+
+// A refused edge targeting an already accepted child does not quarantine its valid parent.
+// New claims and remaps must also check the root when the independently observed key has children.
+const quarantinedRoot = `SELECT r.key_hash FROM appsumo_receipts r
+  JOIN appsumo_licenses root ON root.key_hash=r.key_hash
+  WHERE r.key_hash=l.root_hash AND root.predecessor IS NULL AND r.hold_reason='replacement_conflict'
+  AND NOT EXISTS(SELECT 1 FROM appsumo_licenses parent
+    WHERE parent.key_hash=r.previous_hash AND parent.root_hash=root.key_hash)`;
+
+const acceptedDelivery =
+  "EXISTS(SELECT 1 FROM appsumo_receipts WHERE id=?1 AND delivery_id=?2 AND hold_reason IS NOT 'replacement_conflict')";
+
+const grantForRoot = (
+  keyParameter: string,
+) => `SELECT b.root,l.key_hash,b.user_id FROM appsumo_bound_licenses b
+  JOIN appsumo_licenses l ON l.root_hash=b.root
+  WHERE b.root=(SELECT root_hash FROM appsumo_licenses WHERE key_hash=${keyParameter})
+  AND NOT EXISTS(SELECT 1 FROM appsumo_licenses n WHERE n.predecessor=l.key_hash)`;
+
+// A replacement can arrive after its own successor or after the predecessor's
+// deactivation. Resolve an unknown leaf against accepted facts along this chain
+// only. A refund on the leaf takes precedence over any inherited tier.
+function reconcileHeldTier(
+  db: D1Database,
+  id: string,
+  delivery: string,
+  hash: string,
+  now: string,
+) {
+  const retainedTier = `WITH RECURSIVE ancestors(key_hash, predecessor, depth, through_time) AS (
+    SELECT l.key_hash,l.predecessor,0,l.event_time
+    UNION ALL SELECT p.key_hash,p.predecessor,a.depth+1,
+      min(a.through_time,coalesce((SELECT min(r.created_at) FROM appsumo_receipts r
+        WHERE r.key_hash=a.key_hash AND r.previous_hash=p.key_hash AND r.hold_reason IS NOT 'replacement_conflict'),a.through_time))
+    FROM ancestors a JOIN appsumo_licenses p ON p.key_hash=a.predecessor)
+    SELECT CASE WHEN r.event<>'deactivate' THEN r.tier END
+    FROM ancestors a JOIN appsumo_receipts r ON r.key_hash=a.key_hash
+    WHERE r.created_at<=a.through_time AND r.hold_reason IS NOT 'replacement_conflict'
+    AND ((r.event='deactivate' AND (a.depth=0 OR EXISTS(
+      SELECT 1 FROM appsumo_receipts reactivated WHERE reactivated.key_hash=r.key_hash
+      AND reactivated.event='activate' AND reactivated.hold_reason IS NOT 'replacement_conflict'
+      AND reactivated.created_at>r.created_at AND reactivated.created_at<=a.through_time))) OR
+      (r.event IN ('activate','upgrade','downgrade') AND r.tier IS NOT NULL))
+    ORDER BY a.depth,r.created_at DESC,(r.event='deactivate') DESC,r.id DESC LIMIT 1`;
+  return db
+    .prepare(
+      `UPDATE appsumo_licenses AS l SET tier=(${retainedTier}),changed_at=?4
+    WHERE root_hash=(SELECT root_hash FROM appsumo_licenses WHERE key_hash=?3)
+    AND state='unmapped' AND event_rank=1 AND ${acceptedDelivery}
+    AND NOT EXISTS(SELECT 1 FROM appsumo_licenses n WHERE n.predecessor=l.key_hash)
+    AND tier IS NOT (${retainedTier})`,
+    )
+    .bind(id, delivery, hash, now);
 }
 
-function reconcileLicenseOwner(db: D1Database, hash: string) {
-  return reconcileDomains(
-    db,
-    "SELECT user_id FROM appsumo_grants WHERE root=(SELECT root_hash FROM appsumo_licenses WHERE key_hash=?)",
-    hash,
-  );
-}
+const ownerOfLicense = (keyParameter: string) =>
+  `SELECT user_id FROM appsumo_grants WHERE root=(SELECT root_hash FROM appsumo_licenses WHERE key_hash=${keyParameter})`;
 
 export async function applyDelivery(db: D1Database, e: LicenseEvent, bindings?: string) {
   const prefix = e.test ? "qa:" : "live:";
@@ -137,10 +178,12 @@ export async function applyDelivery(db: D1Database, e: LicenseEvent, bindings?: 
     WHEN (?10 IS NOT NULL AND
        (EXISTS(SELECT 1 FROM appsumo_licenses WHERE predecessor=?10 AND key_hash<>?2)
        OR EXISTS(SELECT 1 FROM appsumo_licenses WHERE key_hash=?2 AND predecessor<>?10)
-       OR EXISTS(SELECT 1 FROM appsumo_licenses WHERE key_hash=?10 AND root_hash=?2)))
-       OR EXISTS(SELECT 1 FROM appsumo_receipts r JOIN appsumo_licenses l USING(key_hash)
-       WHERE r.key_hash IN (?2,?10) AND r.hold_reason='replacement_conflict'
-       AND l.predecessor IS NULL AND (?3<>'deactivate' OR ?10 IS NOT NULL))
+       OR EXISTS(SELECT 1 FROM appsumo_licenses WHERE key_hash=?10 AND root_hash=?2)
+       OR (EXISTS(SELECT 1 FROM appsumo_licenses WHERE key_hash=?2 AND predecessor IS NULL)
+         AND ${conflictingOwners})))
+       OR (?3<>'deactivate' AND EXISTS(SELECT 1 FROM appsumo_licenses l
+          WHERE l.key_hash IN (?2,?10) AND EXISTS(${quarantinedRoot})
+          AND (l.key_hash=?2 OR NOT EXISTS(SELECT 1 FROM appsumo_grants g WHERE g.root=l.root_hash))))
     THEN 'replacement_conflict'
     WHEN ?6 IS NULL AND ?3<>'deactivate' THEN 'unmapped' END
     WHERE true ON CONFLICT(id) DO NOTHING`,
@@ -167,35 +210,47 @@ export async function applyDelivery(db: D1Database, e: LicenseEvent, bindings?: 
       )
       .bind(e.tier, e.partner_plan_name ?? null, e.unit_quantity ?? 1, prev, id),
   );
-  const accepted =
-    "EXISTS(SELECT 1 FROM appsumo_receipts WHERE id=?1 AND delivery_id=?2 AND hold_reason IS NOT 'replacement_conflict')";
   if (prev) {
     statements.push(
       db
         .prepare(
-          `UPDATE appsumo_licenses SET predecessor=?3 WHERE key_hash=?4 AND predecessor IS NULL AND ${accepted}`,
+          `UPDATE appsumo_licenses SET predecessor=?3 WHERE key_hash=?4 AND predecessor IS NULL AND ${acceptedDelivery}`,
         )
         .bind(id, delivery, prev, hash),
       db
         .prepare(
-          `UPDATE appsumo_licenses SET root_hash=(SELECT root_hash FROM appsumo_licenses WHERE key_hash=?3)
-     WHERE root_hash=?4 AND ${accepted}`,
+          `UPDATE appsumo_licenses SET changed_at=?5,root_hash=(SELECT root_hash FROM appsumo_licenses WHERE key_hash=?3)
+     WHERE root_hash=?4 AND ${acceptedDelivery}`,
         )
-        .bind(id, delivery, prev, hash),
+        .bind(id, delivery, prev, hash, now),
     );
   }
   statements.push(
     db
       .prepare(
-        `UPDATE appsumo_licenses AS l SET tier=CASE
-    WHEN ?3='unmapped' AND ?8<>0 THEN coalesce(CASE WHEN state IN ('active','unmapped') THEN tier END,
-       (SELECT coalesce(last_active_tier,CASE WHEN state='unmapped' THEN tier END) FROM appsumo_licenses WHERE key_hash=l.predecessor AND (l.event_time=-1 OR l.event_rank=0))) ELSE ?4 END,
+        `UPDATE appsumo_licenses AS l SET tier=?4,
     last_active_tier=CASE WHEN ?3='active' THEN ?4 ELSE last_active_tier END,last_receipt_id=?1,state=?3,event_time=?5,event_rank=?8,changed_at=?6
-    WHERE key_hash=?7 AND (event_time<?5 OR (event_time=?5 AND event_rank<=?8)) AND ${accepted}`,
+    WHERE key_hash=?7 AND (event_time<?5 OR (event_time=?5 AND event_rank<=?8)) AND ${acceptedDelivery}`,
       )
       .bind(id, delivery, state, tier, e.created_at, now, hash, rank),
-    ...(prev ? refreshGrant(db, hash) : []),
-    reconcileLicenseOwner(db, hash),
+    reconcileHeldTier(db, id, delivery, hash, now),
+    ...(prev
+      ? [
+          db
+            .prepare(
+              `DELETE FROM appsumo_grants WHERE root=?3 AND root<>(
+        SELECT root_hash FROM appsumo_licenses WHERE key_hash=?3) AND ${acceptedDelivery}`,
+            )
+            .bind(id, delivery, hash),
+          db
+            .prepare(
+              `INSERT INTO appsumo_grants(root,key_hash,user_id) ${grantForRoot("?3")}
+        AND ${acceptedDelivery} ON CONFLICT(root) DO UPDATE SET key_hash=excluded.key_hash,user_id=excluded.user_id`,
+            )
+            .bind(id, delivery, hash),
+        ]
+      : []),
+    reconcileDomains(db, ownerOfLicense("?3") + " AND " + acceptedDelivery, id, delivery, hash),
   );
   await db.batch(statements);
   return hash;
@@ -251,9 +306,10 @@ export async function resolveReceipt(
   const results = await db.batch([
     db
       .prepare(
-        `UPDATE appsumo_licenses SET state=?1,tier=?2,last_active_tier=CASE WHEN ?1='active' THEN ?2 ELSE last_active_tier END,changed_at=? WHERE key_hash=? AND state='unmapped' AND event_time=?
+        `UPDATE appsumo_licenses AS l SET state=?1,tier=?2,last_active_tier=CASE WHEN ?1='active' THEN ?2 ELSE last_active_tier END,changed_at=? WHERE key_hash=? AND state='unmapped' AND event_time=?
       AND event_rank=? AND last_receipt_id=? AND EXISTS(SELECT 1 FROM appsumo_receipts WHERE id=? AND resolved_at IS NULL)
-      AND NOT EXISTS(SELECT 1 FROM appsumo_licenses child WHERE child.predecessor=appsumo_licenses.key_hash)`,
+      AND NOT EXISTS(${quarantinedRoot})
+      AND NOT EXISTS(SELECT 1 FROM appsumo_licenses child WHERE child.predecessor=l.key_hash)`,
       )
       .bind(
         state,
@@ -270,7 +326,7 @@ export async function resolveReceipt(
         "UPDATE appsumo_receipts SET resolved_at=?,resolution_ref=?,tier=? WHERE id=? AND changes()=1",
       )
       .bind(now, requestId, tier, receipt.id),
-    reconcileLicenseOwner(db, receipt.key_hash),
+    reconcileDomains(db, ownerOfLicense("?"), receipt.key_hash),
   ]);
   return results[0]!.meta.changes === 1;
 }
@@ -341,7 +397,7 @@ export async function redeem(db: D1Database, userId: string, token: string) {
  AND p.token_hash=?2 AND p.expires_at>?3
  AND NOT EXISTS(SELECT 1 FROM appsumo_licenses other WHERE other.key_hash=(CASE WHEN u.is_internal_test THEN 'live:' ELSE 'qa:' END)||p.license_digest))
  AND state='active' AND tier IS NOT NULL
- AND NOT EXISTS(SELECT 1 FROM appsumo_receipts r WHERE l.predecessor IS NULL AND r.key_hash=l.key_hash AND r.hold_reason='replacement_conflict')
+ AND NOT EXISTS(${quarantinedRoot})
  AND NOT EXISTS(SELECT 1 FROM appsumo_licenses n WHERE n.predecessor=l.key_hash)
  AND EXISTS(SELECT 1 FROM appsumo_lineage c WHERE c.key_hash=l.key_hash AND NOT EXISTS(
  SELECT 1 FROM appsumo_lineage siblings JOIN appsumo_licenses s USING(key_hash)
@@ -349,7 +405,12 @@ export async function redeem(db: D1Database, userId: string, token: string) {
       )
       .bind(userId, proof, now),
     db.prepare("DELETE FROM appsumo_claims WHERE token_hash=? AND changes()>0").bind(proof),
-    ...refreshGrant(db, candidate.key),
+    db
+      .prepare(
+        `INSERT INTO appsumo_grants(root,key_hash,user_id) ${grantForRoot("?1")}
+        AND changes()>0 ON CONFLICT(root) DO UPDATE SET key_hash=excluded.key_hash,user_id=excluded.user_id`,
+      )
+      .bind(candidate.key),
     reconcileDomains(db, "SELECT ?", userId),
   ]);
   return result[0]!.meta.changes > 0;

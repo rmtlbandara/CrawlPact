@@ -1,5 +1,6 @@
 import { createDb } from "@crawlpact/database";
 import { expect, it } from "vitest";
+import { applyDelivery, digest } from "../../src/lib/billing/appsumo";
 import { activeLifetimeTier } from "../../src/lib/plan";
 import { domainsForRetention } from "../../src/lib/data-retention";
 import { createD1TestHarness } from "./d1-harness";
@@ -45,6 +46,42 @@ it("bounds D1 reads across growing linked cohorts with five domains per account"
         .all<{ included: number }>();
       expect(domain.results[0]?.included).toBe(1);
       expect(domain.meta.rows_read).toBeLessThan(60);
+      // Measure the real transactional webhook queries against both owner segments.
+      const from = crypto.randomUUID(),
+        to = crypto.randomUUID();
+      for (const [key, owner] of [
+        [from, "u1"],
+        [to, "u2"],
+      ] as const) {
+        const hash = "live:" + (await digest(key));
+        await h.db.batch([
+          h.db
+            .prepare(
+              "INSERT INTO appsumo_licenses(key_hash,root_hash,tier,state,changed_at,claimed,owner_id) VALUES (?1,?1,2,'active','2025-01-01',1,?2)",
+            )
+            .bind(hash, owner),
+          h.db
+            .prepare("INSERT INTO appsumo_grants(root,key_hash,user_id) VALUES (?1,?1,?2)")
+            .bind(hash, owner),
+        ]);
+      }
+      let edgeReads = 0;
+      const measured = {
+        prepare: h.db.prepare.bind(h.db),
+        batch: async (statements: D1PreparedStatement[]) => {
+          const results = await h.db.batch(statements);
+          edgeReads = results.reduce((sum, result) => sum + result.meta.rows_read, 0);
+          return results;
+        },
+      } as D1Database;
+      await applyDelivery(measured, {
+        event: "upgrade",
+        license_key: to,
+        prev_license_key: from,
+        tier: 3,
+        created_at: 10,
+        event_timestamp: 10,
+      });
       process.stdout.write(
         "AppSumo D1 budget " +
           JSON.stringify({
@@ -53,10 +90,20 @@ it("bounds D1 reads across growing linked cohorts with five domains per account"
             retentionRows: reads,
             lookupRows: lookup.meta.rows_read,
             domainRows: domain.meta.rows_read,
+            edgeReads,
           }) +
           "\n",
       );
       expect(reads).toBeLessThan(size * 360);
+      expect(edgeReads).toBeLessThan(80);
+      for (const key of [from, to]) {
+        const hash = "live:" + (await digest(key));
+        await h.db.batch([
+          h.db.prepare("DELETE FROM appsumo_grants WHERE root=?").bind(hash),
+          h.db.prepare("DELETE FROM appsumo_licenses WHERE key_hash=?").bind(hash),
+          h.db.prepare("DELETE FROM appsumo_receipts WHERE key_hash=?").bind(hash),
+        ]);
+      }
     }
   } finally {
     await h.dispose();

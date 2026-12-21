@@ -22,6 +22,8 @@ import { GET as csv } from "../../src/pages/api/domains/export.csv";
 import { POST as scan } from "../../src/pages/api/domains/[domainId]/scan";
 import { POST as resolve } from "../../src/pages/api/admin/appsumo-resolve";
 import { POST as lookup } from "../../src/pages/api/admin/appsumo-lookup";
+import { computeAlertCandidates } from "../../src/lib/admin/operational-alerts";
+import { createFakeR2Bucket } from "./fake-r2-bucket";
 import { runDataRetentionPurge } from "../../src/lib/data-retention";
 import { ctx, jsonRequest, getRequest } from "./test-helpers";
 import { POST } from "../../src/pages/api/appsumo/webhook";
@@ -468,6 +470,304 @@ describe("AppSumo lifetime licensing", () => {
     await deliver(event(fork, 4, "activate", 40));
     expect(await link(await account(), fork)).toBe(false);
     expect((await getPlan(createDb(h.db), "free", user)).savedDomainLimit).toBe(5);
+  });
+  it("holds a late join across two claimed segments and preserves both histories during the purge", async () => {
+    const db = createDb(h.db);
+    const x = await account(false, "solo"),
+      y = await account();
+    const [a, b, c, d] = Array.from({ length: 4 }, () => crypto.randomUUID()) as [
+      string,
+      string,
+      string,
+      string,
+    ];
+    await deliver(event(a, 3));
+    expect(await link(x, a)).toBe(true);
+    await deliver({ ...event(b, 3, "upgrade", 20), prev_license_key: a });
+    // The other segment is already bound at its leaf, not at the proposed join.
+    await deliver({ ...event(d, 4, "upgrade", 40), prev_license_key: c });
+    expect(await link(y, d)).toBe(true);
+    const scanIds: string[] = [];
+    for (const owner of [x, y]) {
+      const origin = await createDomain(db, owner, {
+        displayName: "History",
+        canonicalOrigin: "https://history.example",
+        originalInput: "fixture",
+        preset: undefined,
+        savedDomainLimit: 10,
+        groupId: null,
+        monitoringFrequency: "weekly",
+      });
+      if (!origin.ok) throw new Error("Domain fixture failed");
+      const scanId = crypto.randomUUID();
+      scanIds.push(scanId);
+      await h.db
+        .prepare(
+          "INSERT INTO scans(id,domain_id,triggered_by,target_input,canonical_origin,status,started_at) VALUES (?,?,'manual','fixture','https://history.example','completed',strftime('%Y-%m-%dT%H:%M:%fZ','now','-100 days'))",
+        )
+        .bind(scanId, origin.domain.id)
+        .run();
+    }
+    const join = { ...event(c, 4, "upgrade", 30), prev_license_key: b };
+    await Promise.all([deliver(join), deliver(join)]);
+    const heldKey = "live:" + (await digest(c));
+    const holds = await h.db
+      .prepare("SELECT * FROM appsumo_receipts WHERE key_hash=? AND hold_reason IS NOT NULL")
+      .bind(heldKey)
+      .all<HeldReceipt>();
+    expect(holds.results).toHaveLength(1);
+    expect(holds.results[0]?.hold_reason).toBe("replacement_conflict");
+    expect(
+      await h.db
+        .prepare("SELECT predecessor FROM appsumo_licenses WHERE key_hash=?")
+        .bind(heldKey)
+        .first(),
+    ).toEqual({ predecessor: null });
+    expect(
+      (await computeAlertCandidates(db, env.DB, createFakeR2Bucket())).map((item) => item.alertKey),
+    ).toContain("billing.appsumo_quarantine");
+    expect((await getPlan(db, "solo", x)).historyRetentionDays).toBe(730);
+    expect((await getPlan(db, "free", y)).historyRetentionDays).toBe(1095);
+    // An outstanding OAuth proof cannot bind the disputed segment through its leaf.
+    expect(await link(await account(), d)).toBe(false);
+    const histories = async () =>
+      h.db
+        .prepare("SELECT count(*) n FROM scans WHERE id IN (?,?)")
+        .bind(...scanIds)
+        .first("n");
+    const purge = async (days: number) => {
+      const result = await runDataRetentionPurge(db, new Date(Date.now() + days * 86400000));
+      expect(result.categories.domain_scans.error).toBeNull();
+    };
+    await purge(31);
+    expect(await histories()).toBe(2);
+    // Simulate loss of the projection itself. A paid claim survives even with
+    // no policy row. Retention must hold history until the projection is repaired.
+    const grant = await h.db
+      .prepare("DELETE FROM appsumo_grants WHERE user_id=? RETURNING root,key_hash,user_id")
+      .bind(y)
+      .first<{ root: string; key_hash: string; user_id: string }>();
+    await purge(31);
+    expect(await histories()).toBe(2);
+    await h.db
+      .prepare("INSERT INTO appsumo_grants(root,key_hash,user_id) VALUES (?,?,?)")
+      .bind(grant!.root, grant!.key_hash, y)
+      .run();
+    expect(await resolveReceipt(env.DB, holds.results[0]!, bindings, "remap", "invalid")).toBe(
+      false,
+    );
+    const next = crypto.randomUUID();
+    await deliver({ ...event(next, 2, "downgrade", 50), prev_license_key: d });
+    expect((await getPlan(db, "free", y)).savedDomainLimit).toBe(5);
+    await deliver(event(next, 2, "deactivate", 60));
+    await deliver(event(b, 3, "deactivate", 60));
+    expect((await getPlan(db, "solo", x)).id).toBe("solo");
+    expect((await getPlan(db, "free", y)).id).toBe("free");
+    await purge(29);
+    expect(await histories()).toBe(2);
+    await purge(31);
+    expect(await histories()).toBe(1);
+  });
+  it.each(["pending", "deleted"] as const)(
+    "refuses a new edge to a %s owner without consuming the other account's grant",
+    async (state) => {
+      const old = crypto.randomUUID(),
+        next = crypto.randomUUID(),
+        buyer = await account(),
+        departing = await account();
+      await deliver(event(old, 2));
+      await deliver(event(next, 3));
+      await link(departing, old);
+      await link(buyer, next);
+      if (state === "pending")
+        await h.db
+          .prepare("UPDATE users SET status='pending_deletion' WHERE id=?")
+          .bind(departing)
+          .run();
+      else await h.db.prepare("DELETE FROM users WHERE id=?").bind(departing).run();
+      const edge = { ...event(next, 3, "upgrade", 20), prev_license_key: old };
+      await deliver(edge);
+      expect(
+        await h.db
+          .prepare("SELECT hold_reason FROM appsumo_receipts WHERE key_hash=? AND event='upgrade'")
+          .bind("live:" + (await digest(next)))
+          .first("hold_reason"),
+      ).toBe("replacement_conflict");
+      expect((await getPlan(createDb(h.db), "free", buyer)).savedDomainLimit).toBe(10);
+      await deliver(event(next, 3, "deactivate", 30));
+      expect((await getPlan(createDb(h.db), "free", buyer)).id).toBe("free");
+    },
+  );
+  it("joins two grants owned by one account and refreshes retention for a delayed accepted downgrade", async () => {
+    const user = await account(),
+      old = crypto.randomUUID(),
+      next = crypto.randomUUID();
+    await deliver(event(old, 4));
+    await deliver(event(next, 2, "activate", 30));
+    await link(user, old);
+    await link(user, next);
+    await h.db
+      .prepare("UPDATE appsumo_licenses SET changed_at='2020-01-01' WHERE owner_id=?")
+      .bind(user)
+      .run();
+    await deliver({ ...event(next, 2, "downgrade", 20), prev_license_key: old });
+    const row = await h.db
+      .prepare("SELECT retention_days,changed_at FROM appsumo_account_policy WHERE user_id=?")
+      .bind(user)
+      .first<{ retention_days: number; changed_at: string }>();
+    expect(row!.retention_days).toBe(365);
+    expect(Date.parse(row!.changed_at)).toBeGreaterThan(Date.now() - 60000);
+    expect(
+      await h.db
+        .prepare("SELECT count(*) FROM appsumo_grants WHERE user_id=?")
+        .bind(user)
+        .first("count(*)"),
+    ).toBe(1);
+  });
+  it.each([false, true])(
+    "retains the verified tier across consecutive unknown replacements (reverse arrival %s)",
+    async (reverse) => {
+      const user = await account(),
+        old = crypto.randomUUID(),
+        middle = crypto.randomUUID(),
+        last = crypto.randomUUID();
+      await deliver(event(old, 2));
+      await link(user, old);
+      const first = {
+        ...event(middle, 3, "upgrade", 20),
+        partner_plan_name: undefined,
+        prev_license_key: old,
+      };
+      const second = {
+        ...event(last, 4, "upgrade", 40),
+        partner_plan_name: undefined,
+        prev_license_key: middle,
+      };
+      if (!reverse) await deliver(first);
+      await deliver(event(middle, 3, "deactivate", 41));
+      await deliver(second);
+      if (reverse) await deliver(first);
+      await deliver(second);
+      const plan = () => getPlan(createDb(h.db), "free", user);
+      expect((await plan()).savedDomainLimit).toBe(5);
+      const receipt = async (key: string) =>
+        h.db
+          .prepare("SELECT * FROM appsumo_receipts WHERE key_hash=? AND hold_reason='unmapped'")
+          .bind("live:" + (await digest(key)))
+          .first<HeldReceipt>();
+      expect(
+        await resolveReceipt(env.DB, (await receipt(middle))!, bindings, "remap", "old-case", 3),
+      ).toBe(false);
+      expect(
+        await resolveReceipt(
+          env.DB,
+          (await receipt(last))!,
+          bindings,
+          "remap",
+          "confirmed-case",
+          4,
+        ),
+      ).toBe(true);
+      expect((await plan()).historyRetentionDays).toBe(1095);
+      await deliver(event(last, 4, "deactivate", 50));
+      await deliver({ ...event(last, 4, "activate", 49), partner_plan_name: undefined });
+      expect((await plan()).id).toBe("free");
+    },
+  );
+  it("keeps an accepted chain usable after refusing a cycle and holds unclaimed detached descendants", async () => {
+    const a = crypto.randomUUID(),
+      b = crypto.randomUUID(),
+      c = crypto.randomUUID();
+    const owner = await account();
+    await deliver(event(a, 2));
+    await link(owner, a);
+    await deliver({ ...event(b, 4, "upgrade", 20), prev_license_key: a });
+    await deliver({ ...event(a, 2, "downgrade", 30), prev_license_key: b });
+    await deliver({ ...event(c, 1, "downgrade", 40), prev_license_key: b });
+    expect((await getPlan(createDb(h.db), "free", owner)).historyRetentionDays).toBe(365);
+    const detached = crypto.randomUUID(),
+      leaf = crypto.randomUUID(),
+      buyer = await account();
+    await deliver({ ...event(leaf, 2, "upgrade", 20), prev_license_key: detached });
+    const proof = await issueClaim(env.DB, leaf);
+    await deliver({ ...event(detached, 4, "upgrade", 25), prev_license_key: a });
+    expect(await redeem(env.DB, buyer, proof)).toBe(false);
+    const refused = await h.db
+      .prepare(
+        "SELECT * FROM appsumo_receipts WHERE key_hash=? AND hold_reason='replacement_conflict'",
+      )
+      .bind("live:" + (await digest(detached)))
+      .first<HeldReceipt>();
+    expect(await resolveReceipt(env.DB, refused!, bindings, "dismiss", "verified-refusal")).toBe(
+      true,
+    );
+    expect(await redeem(env.DB, buyer, proof)).toBe(false);
+    await deliver({ ...event(crypto.randomUUID(), 4, "upgrade", 40), prev_license_key: leaf });
+    expect(
+      await h.db
+        .prepare("SELECT count(*) n FROM appsumo_licenses WHERE predecessor=?")
+        .bind("live:" + (await digest(leaf)))
+        .first("n"),
+    ).toBe(0);
+    expect((await getPlan(createDb(h.db), "free", buyer)).id).toBe("free");
+  });
+  it("checks the last synthetic state for each fixed QA key on two signed lifecycle runs", async () => {
+    const keys = Array.from({ length: 3 }, () => crypto.randomUUID());
+    const [a, b, c] = keys as [string, string, string];
+    const live = await account();
+    const liveKey = crypto.randomUUID();
+    await deliver(event(liveKey, 4));
+    await link(live, liveKey);
+    const stage = env.APPSUMO_STAGE;
+    try {
+      env.APPSUMO_STAGE = "test";
+      for (const offset of [100, 200]) {
+        const qa = (
+          key: string,
+          tier: number,
+          kind: LicenseEvent["event"],
+          t: number,
+          prev?: string,
+        ) => ({
+          ...event(key, tier, kind, offset + t),
+          partner_plan_name: undefined,
+          test: true as const,
+          prev_license_key: prev,
+        });
+        const activate = qa(a, 1, "activate", 1);
+        for (const item of [
+          activate,
+          activate,
+          qa(b, 2, "upgrade", 2, a),
+          qa(a, 1, "deactivate", 3),
+          qa(c, 1, "downgrade", 4, b),
+          qa(b, 2, "deactivate", 5),
+          qa(c, 1, "deactivate", 6),
+        ]) {
+          expect((await deliver(item)).status).toBe(200);
+        }
+        for (const key of keys) {
+          const hash = "qa:" + (await digest(key));
+          expect(
+            await h.db
+              .prepare("SELECT state FROM appsumo_licenses WHERE key_hash=?")
+              .bind(hash)
+              .first("state"),
+          ).toBe("inactive");
+          expect(
+            await h.db
+              .prepare(
+                "SELECT count(*) n FROM appsumo_receipts WHERE key_hash=? AND hold_reason IS NOT NULL",
+              )
+              .bind(hash)
+              .first("n"),
+          ).toBe(0);
+        }
+      }
+      expect((await getPlan(createDb(h.db), "free", live)).historyRetentionDays).toBe(1095);
+    } finally {
+      env.APPSUMO_STAGE = stage;
+    }
   });
   it("reports configuration readiness and keeps signed live fulfillment outside setup and QA", async () => {
     const original = env.APPSUMO_STAGE;
