@@ -191,7 +191,11 @@ export function ShareReportDialog({ auditId, agencyBrandingAllowed, publicOrigin
               {share.expiresAt
                 ? `Expires ${formatDateUtc(share.expiresAt)}.`
                 : "This link does not expire."}{" "}
-              You can revoke it from the report's share history at any time.
+              You can revoke it at any time under{" "}
+              <a href="/app/account#report-links" className="underline">
+                Shared report links
+              </a>{" "}
+              on your account page.
             </p>
           </div>
         ) : (

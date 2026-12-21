@@ -141,6 +141,10 @@ failing the D1 write would leave a live D1 reference pointing at nothing.
   `lib/sharing.ts`) follows this order — the D1 `revokedAt` update runs and returns the logo's R2
   object key (if any) from the row it just updated, and only then is `AGENCY_LOGOS.delete(...)`
   called.
+- **Kept on purpose**: `DELETE /api/app/report-shares/:shareId` (`revokeReportShare`), the owner's
+  own revocation, ends access to the report but does not delete the logo. The same object can also
+  be the owner's branding profile logo or be used by another working link. The revoked row still
+  references it, so the orphan cleanup below keeps it as well.
 - **Known gap, still not fixed at the source**: bulk revocation
   (`revokeAllSharedReportsForUser` in `lib/admin/users.ts`, used by
   `POST /api/admin/users/:userId/revoke-shared-reports`) does not look up or delete any logo

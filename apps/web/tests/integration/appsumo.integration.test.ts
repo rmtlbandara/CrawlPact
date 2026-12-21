@@ -21,6 +21,10 @@ import { POST as feed } from "../../src/pages/api/notifications/feed-token";
 import { POST as group } from "../../src/pages/api/groups";
 import { GET as csv } from "../../src/pages/api/domains/export.csv";
 import { POST as scan } from "../../src/pages/api/domains/[domainId]/scan";
+import { POST as shareReport } from "../../src/pages/api/audit/[auditId]/share";
+import { GET as reportLinks } from "../../src/pages/api/app/report-shares/index";
+import { DELETE as revokeReportLink } from "../../src/pages/api/app/report-shares/[shareId]";
+import { getShareForToken } from "../../src/lib/sharing";
 import { POST as resolve } from "../../src/pages/api/admin/appsumo-resolve";
 import { POST as lookup } from "../../src/pages/api/admin/appsumo-lookup";
 import { computeAlertCandidates } from "../../src/lib/admin/operational-alerts";
@@ -261,6 +265,90 @@ describe("AppSumo lifetime licensing", () => {
       ).toBe(0);
     },
     45000,
+  );
+  it.each([1, 2, 3, 4])(
+    "lets a tier %i customer list and revoke one report link, and no one else's",
+    async (tier) => {
+      const db = createDb(h.db),
+        user = await account(),
+        stranger = await account(),
+        key = crypto.randomUUID();
+      expect((await deliver(event(key, tier))).status).toBe(200);
+      expect(await link(user, key)).toBe(true);
+      const cookie = "crawlpact_session=" + (await createSession(db, user)).token;
+      const strangerCookie = "crawlpact_session=" + (await createSession(db, stranger)).token;
+      const d = await createDomain(db, user, {
+        displayName: "Controlled fixture",
+        canonicalOrigin: "https://example.org",
+        originalInput: "example.org",
+        preset: undefined,
+        savedDomainLimit: 1,
+        monitoringFrequency: "monthly",
+        groupId: null,
+      });
+      if (!d.ok) throw new Error("fixture setup failed");
+      const auditId = crypto.randomUUID();
+      await h.db
+        .prepare(
+          "INSERT INTO scans(id,domain_id,triggered_by,target_input,canonical_origin,status) VALUES (?,?,'manual','fixture','https://example.org','completed')",
+        )
+        .bind(auditId, d.domain.id)
+        .run();
+      const share = async () => {
+        const response = await shareReport(
+          ctx(
+            jsonRequest(
+              "http://x/api/audit/x/share",
+              "POST",
+              tier === 4 ? { agencyBranding: { agencyName: "Fixture Agency" } } : {},
+              cookie,
+            ),
+            { auditId },
+          ),
+        );
+        expect(response.status).toBe(201);
+        const { data } = (await response.json()) as { data: { shareId: string; url: string } };
+        return { id: data.shareId, token: data.url.split("/").pop()! };
+      };
+      const list = async (as: string) => {
+        const response = await reportLinks(ctx(getRequest("http://x/api/app/report-shares", as)));
+        const text = await response.text();
+        return {
+          text,
+          ids: (JSON.parse(text) as { data: { shareId: string }[] }).data.map((l) => l.shareId),
+        };
+      };
+      const revoke = async (shareId: string, as?: string) =>
+        (
+          await revokeReportLink(
+            ctx(jsonRequest("http://x/api/app/report-shares/x", "DELETE", {}, as), { shareId }),
+          )
+        ).status;
+
+      const first = await share(),
+        second = await share(),
+        expired = await share();
+      await h.db
+        .prepare("UPDATE shared_reports SET expires_at='2020-01-01T00:00:00.000Z' WHERE id=?")
+        .bind(expired.id)
+        .run();
+      const listed = await list(cookie);
+      expect(listed.ids.sort()).toEqual([first.id, second.id].sort());
+      expect(listed.text).not.toContain(first.token);
+      expect((await list(strangerCookie)).ids).toEqual([]);
+
+      expect(await revoke(first.id)).toBe(401);
+      expect(await revoke(first.id, strangerCookie)).toBe(404);
+      expect(await getShareForToken(db, first.token)).toMatchObject({ status: "valid" });
+
+      // Losing the license must not take away the ability to withdraw a link.
+      expect((await deliver(event(key, tier, "deactivate", 20))).status).toBe(200);
+      expect(await revoke(first.id, cookie)).toBe(200);
+      expect(await getShareForToken(db, first.token)).toEqual({ status: "revoked" });
+      expect(await getShareForToken(db, second.token)).toMatchObject({ status: "valid" });
+      expect((await list(cookie)).ids).toEqual([second.id]);
+      expect(await revoke(first.id, cookie)).toBe(404);
+    },
   );
   it("keeps history through an AppSumo refund grace period, then applies the surviving source", async () => {
     const user = await account(),

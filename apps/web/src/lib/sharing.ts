@@ -1,7 +1,7 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
-import type { AgencyBranding } from "@crawlpact/core";
+import type { AgencyBranding, ReportShareLink } from "@crawlpact/core";
 import { bytesToBase64Url } from "./base64url";
 import { objectKeyFromLogoUrl } from "./agency-logo";
 
@@ -65,39 +65,60 @@ export async function createShare(
   return { ok: true, shareId: id, token, expiresAt, createdAt };
 }
 
-export async function listShares(db: Database, userId: string, scanId: string) {
-  return db
-    .select()
+/** Every link of this customer that still opens a report, newest first, whichever scan or saved
+ * origin it belongs to — so none of them can be out of the owner's reach (SRS §23). The token
+ * itself is stored only as a hash and can never be listed. */
+export async function listActiveReportShares(
+  db: Database,
+  userId: string,
+): Promise<ReportShareLink[]> {
+  const rows = await db
+    .select({
+      shareId: schema.sharedReports.id,
+      origin: schema.scans.canonicalOrigin,
+      scannedAt: schema.scans.completedAt,
+      createdAt: schema.sharedReports.createdAt,
+      expiresAt: schema.sharedReports.expiresAt,
+    })
     .from(schema.sharedReports)
+    .innerJoin(schema.scans, eq(schema.sharedReports.scanId, schema.scans.id))
     .where(
       and(
         eq(schema.sharedReports.ownerUserId, userId),
-        eq(schema.sharedReports.scanId, scanId),
         isNull(schema.sharedReports.revokedAt),
+        or(
+          isNull(schema.sharedReports.expiresAt),
+          gt(schema.sharedReports.expiresAt, new Date().toISOString()),
+        ),
       ),
-    );
+    )
+    .orderBy(desc(schema.sharedReports.createdAt));
+  return rows;
 }
 
-export type RevokeShareResult = { revoked: boolean; logoObjectKey: string | null };
-
-export async function revokeShare(
+/**
+ * Customer revocation (SRS §23 "Be revocable"): owner only, on every plan, effective on the next
+ * request. False when the link is unknown, someone else's, or already revoked. A branded link's
+ * logo object is deliberately kept — the owner's branding profile or another link may use the
+ * same object.
+ */
+export async function revokeReportShare(
   db: Database,
   userId: string,
   shareId: string,
-): Promise<RevokeShareResult> {
-  const [row] = await db
+): Promise<boolean> {
+  const rows = await db
     .update(schema.sharedReports)
     .set({ revokedAt: new Date().toISOString() })
-    .where(and(eq(schema.sharedReports.id, shareId), eq(schema.sharedReports.ownerUserId, userId)))
-    .returning({
-      id: schema.sharedReports.id,
-      agencyBranding: schema.sharedReports.agencyBranding,
-    });
-  if (!row) return { revoked: false, logoObjectKey: null };
-  return {
-    revoked: true,
-    logoObjectKey: logoObjectKeyFromStoredBranding(row.agencyBranding),
-  };
+    .where(
+      and(
+        eq(schema.sharedReports.id, shareId),
+        eq(schema.sharedReports.ownerUserId, userId),
+        isNull(schema.sharedReports.revokedAt),
+      ),
+    )
+    .returning({ id: schema.sharedReports.id });
+  return rows.length > 0;
 }
 
 /** SRS §28.9 (Super Admin "Shared reports" nav item): every shared report
@@ -114,7 +135,7 @@ export async function listAllSharedReports(db: Database) {
 }
 
 /** Admin revocation needs no ownership check — that's the whole point of
- * an administrative override — unlike the customer-facing `revokeShare`. */
+ * an administrative override — unlike the customer-facing `revokeReportShare`. */
 export async function adminRevokeShare(
   db: Database,
   shareId: string,
