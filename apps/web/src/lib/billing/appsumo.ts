@@ -363,15 +363,14 @@ export async function exchangeLicense(
   const response = await send(url, { redirect: "manual", signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new ActivationError("lookup_http_" + response.status);
   const license = (await response.json()) as { license_key?: unknown; status?: unknown };
-  // The issuer documents "inactive" as valid but not yet activated. This proof grants nothing:
+  // The issuer documents lowercase values but its license endpoint answers "Active", so letter case
+  // is ignored. "inactive" is documented as valid but not yet activated. This proof grants nothing:
   // redeem() still requires the signed activation to have reached the ledger.
-  if (license.status !== "active" && license.status !== "inactive")
-    throw new ActivationError(
-      "license_" +
-        (typeof license.status === "string" && /^[a-z_]{1,24}$/i.test(license.status)
-          ? license.status
-          : "status_unrecognized"),
-    );
+  const status =
+    typeof license.status === "string" && /^[a-z_]{1,24}$/i.test(license.status)
+      ? license.status.toLowerCase()
+      : "status_unrecognized";
+  if (status !== "active" && status !== "inactive") throw new ActivationError("license_" + status);
   return appsumoKeySchema.parse(license.license_key).toLowerCase();
 }
 export const CLAIM_COOKIE = "crawlpact_appsumo_claim";

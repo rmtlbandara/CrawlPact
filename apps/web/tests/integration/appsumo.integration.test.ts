@@ -1016,7 +1016,10 @@ describe("AppSumo lifetime licensing", () => {
           .mockResolvedValueOnce(Response.json({ access_token: "fixture-token" }))
           .mockResolvedValueOnce(Response.json({ license_key: key, status })),
       );
-    expect(await lookupStatus("inactive")).toBe(key);
+    // Production returned "Active" on December 21, 2026 where the documentation shows "active".
+    for (const status of ["Active", "inactive", "Inactive"])
+      expect(await lookupStatus(status)).toBe(key);
+    await expect(lookupStatus("Deactivated")).rejects.toThrow("license_deactivated");
     await expect(lookupStatus("deactivated")).rejects.toThrow("license_deactivated");
     await expect(lookupStatus("secret " + key)).rejects.toThrow("license_status_unrecognized");
     await expect(lookupStatus(undefined)).rejects.toThrow("license_status_unrecognized");
