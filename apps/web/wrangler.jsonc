@@ -61,7 +61,7 @@
   },
   "vars": {
     "PUBLIC_APP_ENV": "production",
-    "APPSUMO_STAGE": "setup",
+    "APPSUMO_STAGE": "test",
     "PUBLIC_SITE_URL": "https://crawlpact.com",
     "GOOGLE_CLIENT_ID": "913355566806-nk8ut4qmjqpigmife8q213vlc4ifdksp.apps.googleusercontent.com",
     "PADDLE_ENVIRONMENT": "production",
