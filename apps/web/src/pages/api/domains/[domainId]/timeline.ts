@@ -41,7 +41,7 @@ export const GET: APIRoute = async ({ request, params, url }) => {
       cursor: cursorObservedAt && cursorId ? { observedAt: cursorObservedAt, id: cursorId } : null,
     });
 
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
     const retentionBoundary = await retentionBoundaryFor(db, domainId, plan.historyRetentionDays);
 
     await trackEvent(db, "domain_timeline_viewed", { userId: user.id });

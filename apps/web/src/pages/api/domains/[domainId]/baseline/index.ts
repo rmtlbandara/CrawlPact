@@ -21,7 +21,7 @@ export const GET: APIRoute = async ({ request, params }) => {
     const { user } = await requireSession(request, db);
     const domain = params.domainId ? await getOwnedDomain(db, user.id, params.domainId) : null;
     if (!domain) throw new ApiError("NOT_FOUND", "This domain does not exist.");
-    const history = await listBaselineHistory(db, domain.id, user.planId);
+    const history = await listBaselineHistory(db, domain.id, user.planId, user.id);
     return jsonResponse(
       ok({ ...history, approvalStatement: BASELINE_APPROVAL_STATEMENT }, requestId),
       200,

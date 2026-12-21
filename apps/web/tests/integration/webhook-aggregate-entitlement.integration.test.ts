@@ -1,3 +1,5 @@
+import { applyDelivery, issueClaim, redeem } from "../../src/lib/billing/appsumo";
+import { getPlan } from "../../src/lib/plan";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import type { D1Database } from "@cloudflare/workers-types";
@@ -230,6 +232,48 @@ describe("Webhook entitlement reconciliation uses aggregate billing state (real 
     return domain!;
   }
 
+  it("preserves a claimed lifetime tier and bounds scheduled origins after a Paddle cancellation", async () => {
+    const user = await signUpTestUser("Lifetime and subscription fixture");
+    const { billingCustomerId, paddleCustomerId } = await setupCustomer(user, "agency");
+    await seedSubscription(billingCustomerId, { paddleSubscriptionId: "sub_lifetime_coexistence" });
+    const first = await seedDomain(user, "weekly"),
+      second = await seedDomain(user, "weekly");
+    const key = crypto.randomUUID();
+    await applyDelivery(
+      mockEnv.DB,
+      {
+        event: "activate",
+        license_key: key,
+        tier: 1,
+        event_timestamp: 1,
+        created_at: 1,
+        partner_plan_name: "Bound A",
+      },
+      JSON.stringify(["Bound A", "Bound B", "Bound C", "Bound D"]),
+    );
+    expect(await redeem(mockEnv.DB, user, await issueClaim(mockEnv.DB, key))).toBe(true);
+    expect(
+      (
+        await postWebhook(
+          cancelPayload({
+            eventId: "evt_ltd_cancel",
+            paddleSubscriptionId: "sub_lifetime_coexistence",
+            paddleCustomerId,
+            occurredAt: "2026-12-19T00:00:00Z",
+          }),
+        )
+      ).ok,
+    ).toBe(true);
+    expect((await getUser(user)).planId).toBe("free");
+    expect(await getPlan(db, "free", user)).toMatchObject({
+      id: "as231510_1",
+      savedDomainLimit: 1,
+      monitoringFrequency: "monthly",
+    });
+    expect(
+      [(await getDomain(first)).monitoringState, (await getDomain(second)).monitoringState].sort(),
+    ).toEqual(["active", "paused"]);
+  });
   it("cancelling one of two active subscriptions never downgrades the account — the remaining one still controls entitlement", async () => {
     const userId = await signUpTestUser("Aggregate Two Active Cancel One");
     const { billingCustomerId, paddleCustomerId } = await setupCustomer(userId, "agency");

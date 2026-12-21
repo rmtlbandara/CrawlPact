@@ -17,7 +17,7 @@ const result = await getPageSession(db, Astro.request);
 if (!result) return Astro.redirect("/sign-in");
 const { user } = result;
 
-const plan = await getPlan(db, user.planId);
+const plan = await getPlan(db, user.planId, user.id);
 if (!plan.domainGroupsEnabled) return Astro.redirect("/app/groups");
 
 const { groupId } = Astro.params;

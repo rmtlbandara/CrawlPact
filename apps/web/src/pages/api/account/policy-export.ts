@@ -1,3 +1,4 @@
+import { getPlan } from "../../../lib/plan";
 import type { APIRoute } from "astro";
 import { ApiError, policyExportQuerySchema } from "@crawlpact/core";
 import { createDb } from "@crawlpact/database";
@@ -49,7 +50,11 @@ export const GET: APIRoute = async ({ request, url }) => {
     }
 
     const now = new Date();
-    const data = await buildPolicyExport(db, { id: user.id, planId: user.planId }, now);
+    const data = await buildPolicyExport(
+      db,
+      { id: user.id, planId: (await getPlan(db, user.planId, user.id)).id },
+      now,
+    );
 
     if (ipHash) {
       await recordSecurityEvent(db, "rate_limit", {

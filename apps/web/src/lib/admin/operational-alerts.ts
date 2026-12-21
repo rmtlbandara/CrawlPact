@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { detectSchedulerAnomalies } from "./scheduler";
@@ -57,6 +57,7 @@ export async function computeAlertCandidates(
     problematicBillingAccounts,
     paddleKeyCheck,
     heldCheckoutMismatchCount,
+    openLicenseHold,
   ] = await Promise.all([
     detectSchedulerAnomalies(db),
     getComponentHealth(db),
@@ -66,6 +67,16 @@ export async function computeAlertCandidates(
     findProblematicBillingAccounts(db),
     latestPaddleKeyCheck(db).catch(() => null),
     getRecentHeldCheckoutMismatchCount(db),
+    db
+      .select({ id: schema.appsumoReceipts.id })
+      .from(schema.appsumoReceipts)
+      .where(
+        and(
+          isNotNull(schema.appsumoReceipts.holdReason),
+          isNull(schema.appsumoReceipts.resolvedAt),
+        ),
+      )
+      .limit(1),
   ]);
 
   // RISK-060 follow-up: the Worker's own Paddle API key (expiry, revocation, missing
@@ -124,6 +135,15 @@ export async function computeAlertCandidates(
         `for these accounts until resolved. See /admin/subscriptions.`,
     });
   }
+
+  if (openLicenseHold.length)
+    candidates.push({
+      alertKey: "billing.appsumo_quarantine",
+      severity: "critical",
+      source: "appsumo_receipts",
+      detail:
+        "An AppSumo event needs partner reconciliation. Inspect the open receipts on /admin/appsumo.",
+    });
 
   if (heldCheckoutMismatchCount > 0) {
     candidates.push({

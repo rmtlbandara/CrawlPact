@@ -35,7 +35,7 @@ export const GET: APIRoute = async ({ request, url }) => {
     const db = createDb(getEnv().DB);
     const { user } = await requireSession(request, db);
 
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
     if (!plan.csvExportEnabled) {
       throw new ApiError("FORBIDDEN", "CSV export is not available on your current plan.");
     }

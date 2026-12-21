@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { getOwnedGroup } from "./groups";
-import { updateDomain } from "./domains";
+import { updateDomain, setDomainMonitoring } from "./domains";
 
 /**
  * Bounded bulk organisational actions (docs/product/BULK_ACTION_MODEL.md).
@@ -103,9 +103,13 @@ export async function executeBulkAction(
           results.push({ domainId, outcome: "skipped", reason: "already_in_target_state" });
           continue;
         }
-        const updated = await updateDomain(db, ownerUserId, domainId, {
-          monitoringState: "active",
-        });
+        const updated = await setDomainMonitoring(
+          db,
+          ownerUserId,
+          domainId,
+          "active",
+          options.monitoringFrequency,
+        );
         results.push({
           domainId,
           outcome: updated.ok ? "succeeded" : "failed",

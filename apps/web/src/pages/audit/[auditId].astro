@@ -42,7 +42,7 @@ if (report && !isCrawlerUserAgent(Astro.request.headers.get("user-agent"))) {
 // customers. The share endpoint itself re-checks real ownership.
 const session = report ? await getPageSession(db, Astro.request) : null;
 const agencyBrandingAllowed = session
-  ? (await getPlan(db, session.user.planId)).agencyBrandingEnabled
+  ? (await getPlan(db, session.user.planId, session.user.id)).agencyBrandingEnabled
   : false;
 
 // Phase 5: the "Save and monitor this domain" CTA only makes sense for a report that actually

@@ -1,4 +1,5 @@
-import { and, count, eq, inArray, isNotNull, isNull, lt, notInArray, or } from "drizzle-orm";
+import { updateBaseEntitlement } from "./billing/appsumo";
+import { and, count, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { schema } from "@crawlpact/database";
@@ -141,6 +142,23 @@ async function purgeAnonymousScans(
   return { ...emptyCategoryResult(), affected, backlogRemaining };
 }
 
+export function domainsForRetention(db: Database, retentionDays: number, now: Date) {
+  return db
+    .select({ id: schema.domains.id })
+    .from(schema.domains)
+    .innerJoin(schema.users, eq(schema.domains.ownerUserId, schema.users.id))
+    .innerJoin(schema.plans, eq(schema.plans.id, schema.users.planId))
+    .leftJoin(sql`appsumo_account_policy AS lifetime`, sql`lifetime.user_id=${schema.users.id}`)
+    .where(sql`coalesce(lifetime.retention_days,${schema.plans.historyRetentionDays})=${retentionDays}
+      AND (lifetime.changed_at IS NULL OR lifetime.changed_at<=${daysAgo(30, now)})
+      AND NOT EXISTS (
+        SELECT 1 FROM appsumo_licenses l WHERE l.owner_id=${schema.users.id} AND l.claimed=1
+        AND (lifetime.user_id IS NULL OR NOT EXISTS (
+          SELECT 1 FROM appsumo_grants g WHERE g.root=l.root_hash AND g.user_id=l.owner_id
+        ))
+      )`);
+}
+
 /**
  * Owned-domain scan history: retention is the domain owner's *current*
  * plan (`plans.history_retention_days`) — matches the documented table
@@ -148,7 +166,7 @@ async function purgeAnonymousScans(
  * kept regardless of age, so a rarely-rescanned domain never loses its
  * current baseline/score.
  *
- * Grouped by plan (always exactly 4 rows) rather than looping per domain
+ * Grouped by distinct retention window rather than looping per domain
  * (Part 3 Step 19 fix) — the previous shape fetched every domain in the
  * system and issued one DELETE per domain on every single daily cron run,
  * which scaled with total domain count regardless of how many domains
@@ -163,7 +181,7 @@ async function purgeExpiredDomainScans(
   maxChunks: number,
 ): Promise<CategoryResult> {
   const plans = await db
-    .select({ id: schema.plans.id, retentionDays: schema.plans.historyRetentionDays })
+    .selectDistinct({ retentionDays: schema.plans.historyRetentionDays })
     .from(schema.plans);
 
   const keptBaselines = db
@@ -177,11 +195,7 @@ async function purgeExpiredDomainScans(
 
   for (const plan of plans) {
     const cutoff = daysAgo(plan.retentionDays, now);
-    const domainIdsOnPlan = db
-      .select({ id: schema.domains.id })
-      .from(schema.domains)
-      .innerJoin(schema.users, eq(schema.domains.ownerUserId, schema.users.id))
-      .where(eq(schema.users.planId, plan.id));
+    const domainIdsOnPlan = domainsForRetention(db, plan.retentionDays, now);
     const where = and(
       inArray(schema.scans.domainId, domainIdsOnPlan),
       lt(schema.scans.startedAt, cutoff),
@@ -357,10 +371,7 @@ async function revertExpiredEntitlements(
       .where(eq(schema.temporaryEntitlements.id, entitlement.id));
 
     const realPlanId = await resolveRealEntitledPlan(db, entitlement.userId);
-    await db
-      .update(schema.users)
-      .set({ planId: realPlanId as never, updatedAt: now.toISOString() })
-      .where(eq(schema.users.id, entitlement.userId));
+    await updateBaseEntitlement(db.$client, entitlement.userId, realPlanId, now.toISOString());
   }
   const backlogRemaining =
     expired.length === cap
@@ -686,16 +697,12 @@ async function purgeExpiredBaselineVerifications(
   maxChunks: number,
 ): Promise<CategoryResult> {
   const plans = await db
-    .select({ id: schema.plans.id, retentionDays: schema.plans.historyRetentionDays })
+    .selectDistinct({ retentionDays: schema.plans.historyRetentionDays })
     .from(schema.plans);
   const total = emptyCategoryResult();
   if (dryRun) total.wouldAffect = 0;
   for (const plan of plans) {
-    const domainIdsOnPlan = db
-      .select({ id: schema.domains.id })
-      .from(schema.domains)
-      .innerJoin(schema.users, eq(schema.domains.ownerUserId, schema.users.id))
-      .where(eq(schema.users.planId, plan.id));
+    const domainIdsOnPlan = domainsForRetention(db, plan.retentionDays, now);
     const where = and(
       inArray(schema.baselineVerifications.domainId, domainIdsOnPlan),
       lt(schema.baselineVerifications.createdAt, daysAgo(plan.retentionDays, now)),

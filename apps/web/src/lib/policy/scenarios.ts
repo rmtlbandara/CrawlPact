@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { ApiError } from "@crawlpact/core";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
@@ -228,37 +228,21 @@ export async function saveScenario(
     result: ScenarioResult;
   },
 ) {
-  const existing = await countSavedScenarios(db, params.userId);
-  if (existing >= params.limit) {
-    throw new ApiError(
-      "SCENARIO_LIMIT_REACHED",
-      `Your plan keeps up to ${params.limit} saved scenario${params.limit === 1 ? "" : "s"}. Delete one to save another — existing scenarios stay readable and exportable.`,
-      { limit: params.limit, saved: existing },
-    );
-  }
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
-  await db.insert(schema.policyScenarios).values({
-    id,
-    userId: params.userId,
-    domainId: params.domainId,
-    name: params.name.trim().slice(0, 120) || "Untitled scenario",
-    preset: params.request.preset,
-    sourceKind: params.sourceKind,
-    sourceScanId: params.sourceScanId,
-    currentText: params.currentText,
-    currentHash: params.result.currentHash,
-    candidateText: params.request.candidateText,
-    candidateHash: params.result.candidateHash,
-    candidateHeader: params.request.candidateHeader,
-    pathsJson: JSON.stringify(params.result.paths),
-    registryVersionId: params.result.registryVersion,
-    rulesetVersionId: params.result.rulesetVersion,
-    inputHash: params.result.inputHash,
-    summaryJson: JSON.stringify({ summary: params.result.summary, impact: params.result.impact }),
-    createdAt: now,
-    updatedAt: now,
-  });
+  const inserted =
+    await db.run(sql`INSERT INTO policy_scenarios(id,user_id,domain_id,name,preset,source_kind,source_scan_id,
+ current_text,current_hash,candidate_text,candidate_hash,candidate_header,paths_json,registry_version_id,ruleset_version_id,input_hash,summary_json,created_at,updated_at)
+ SELECT ${id},${params.userId},${params.domainId},${params.name.trim().slice(0, 120) || "Untitled scenario"},${params.request.preset},${params.sourceKind},${params.sourceScanId},
+ ${params.currentText},${params.result.currentHash},${params.request.candidateText},${params.result.candidateHash},${params.request.candidateHeader},${JSON.stringify(params.result.paths)},
+ ${params.result.registryVersion},${params.result.rulesetVersion},${params.result.inputHash},${JSON.stringify({ summary: params.result.summary, impact: params.result.impact })},${now},${now}
+ WHERE (SELECT count(*) FROM policy_scenarios WHERE user_id=${params.userId})<${params.limit}`);
+  if (!inserted.meta.changes)
+    throw new ApiError(
+      "SCENARIO_LIMIT_REACHED",
+      `Your plan keeps up to ${params.limit} saved scenarios. Delete one before saving another.`,
+      { limit: params.limit },
+    );
   return { id, createdAt: now };
 }
 

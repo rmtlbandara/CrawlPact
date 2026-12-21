@@ -1,4 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { issueClaim, redeem } from "../../src/lib/billing/appsumo";
+import { POST as webhook } from "../../src/pages/api/appsumo/webhook";
+import { signedDeliveryRequest } from "./appsumo-fixture";
+import { ctx } from "./test-helpers";
+let fixtureEnv: Cloudflare.Env;
+vi.mock("../../src/lib/env", () => ({ getEnv: () => fixtureEnv }));
 import { eq, inArray } from "drizzle-orm";
 import { createDb, schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
@@ -185,12 +191,63 @@ describe("scheduled monitoring sweep (real D1)", () => {
     const harness = await createD1TestHarness();
     dispose = harness.dispose;
     db = createDb(harness.db);
+    fixtureEnv = {
+      DB: harness.db,
+      APPSUMO_STAGE: "test",
+      APPSUMO_PRIVATE_KEY: "local-fixture-signing-secret",
+    } as Cloudflare.Env;
   });
 
   afterAll(async () => {
     await dispose();
   });
 
+  it.each([
+    [1, "monthly", 30],
+    [3, "weekly", 7],
+  ] as const)(
+    "runs the tier %i lifetime schedule on its included cadence",
+    async (tier, frequency, days) => {
+      const { userId, domainId } = await insertTestUserAndDomain(db, {
+        monitoringFrequency: frequency,
+        nextScanAt: null,
+      });
+      await db
+        .update(schema.users)
+        .set({ planId: "free", isInternalTest: true })
+        .where(eq(schema.users.id, userId));
+      const key = crypto.randomUUID(),
+        now = Date.now();
+      const delivered = await webhook(
+        ctx(
+          signedDeliveryRequest({
+            license_key: key,
+            event: "activate",
+            tier,
+            created_at: now,
+            event_timestamp: now,
+            test: true,
+          }),
+        ),
+      );
+      expect(delivered.status).toBe(200);
+      expect(await redeem(db.$client, userId, await issueClaim(db.$client, key))).toBe(true);
+      const result = await runMonitoringSweep(
+        db,
+        queueRunAudit([
+          fakeAuditResult({ status: "completed", score: 88, crawlerResult: "allowed" }),
+        ]),
+      );
+      expect(result.scansCompleted).toBe(1);
+      const [domain] = await db
+        .select()
+        .from(schema.domains)
+        .where(eq(schema.domains.id, domainId));
+      expect(new Date(domain!.nextScanAt!).getTime() - now).toBeGreaterThan((days - 1) * 86400000);
+      expect(new Date(domain!.nextScanAt!).getTime() - now).toBeLessThanOrEqual(days * 86400000);
+      await db.delete(schema.users).where(eq(schema.users.id, userId));
+    },
+  );
   it("scans a due domain, records the result, and does not re-select it before its next scan is due", async () => {
     const { domainId } = await insertTestUserAndDomain(db, {
       monitoringFrequency: "weekly",

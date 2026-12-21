@@ -61,6 +61,10 @@ function secretShapePlaceholders(): Record<string, string> {
     PADDLE_API_KEY: "cloudflare-worker-secret-not-checked-by-this-script",
     PADDLE_WEBHOOK_SECRET: "cloudflare-worker-secret-not-checked-by-this-script",
     SESSION_SIGNING_SECRET: "cloudflare-worker-secret-not-checked-by-this-script-min16",
+    APPSUMO_CLIENT_ID: "shape-only-client",
+    APPSUMO_CLIENT_SECRET: "shape-only-secret",
+    APPSUMO_PRIVATE_KEY: "shape-only-signing-key",
+    APPSUMO_PLAN_NAMES: JSON.stringify(["shape-1", "shape-2", "shape-3", "shape-4"]),
     ABUSE_MONITORING_SECRET: "cloudflare-worker-secret-not-checked-by-this-script-min16",
   };
 }

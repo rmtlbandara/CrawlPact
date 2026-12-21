@@ -136,7 +136,12 @@ async function run(): Promise<void> {
     }
   }
 
-  for (const key of SECRET_NAMES) {
+  const requiredSecrets = [...SECRET_NAMES];
+  if (expected.vars.APPSUMO_STAGE === "test" || expected.vars.APPSUMO_STAGE === "live") {
+    requiredSecrets.push("APPSUMO_CLIENT_ID", "APPSUMO_CLIENT_SECRET", "APPSUMO_PRIVATE_KEY");
+    if (expected.vars.APPSUMO_STAGE === "live") requiredSecrets.push("APPSUMO_PLAN_NAMES");
+  }
+  for (const key of requiredSecrets) {
     const live = byName.get(key);
     if (!live || live.type !== "secret_text") {
       failures.push(

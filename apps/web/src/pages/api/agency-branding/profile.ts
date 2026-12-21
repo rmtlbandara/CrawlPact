@@ -31,7 +31,7 @@ export const PUT: APIRoute = async ({ request }) => {
     const db = createDb(getEnv().DB);
     const { user } = await requireSession(request, db);
 
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
     if (!plan.agencyBrandingEnabled) {
       throw new ApiError("FORBIDDEN", "Agency branding is not available on your current plan.");
     }

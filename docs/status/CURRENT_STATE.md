@@ -629,6 +629,8 @@ re-run (RISK-018); no cookie-consent mechanism for the GA deviation (RISK-021).
 
 ## Known disabled or incomplete capabilities
 
+AppSumo lifetime licensing has a separate account grant source and restricted support lookup. The four catalog tiers have local D1 coverage, with native Worker OAuth fixtures, an indexed grant projection, a returning-buyer sign-in and audited receipt reconciliation. Both deployment targets start in endpoint setup. Enabling live fulfillment requires the deal's confirmed partner plan names, server credentials and partner conformance checks. See [ADR-0013](../architecture/adr/ADR-0013-APPSUMO-LIFETIME-GRANTS.md).
+
 - Real paid Paddle checkout lifecycle: never run (deliberately, requires separate authorization).
 - Super Admin 14-metric usage-analytics dashboard (SRS §28.13): individual events recorded, not
   yet aggregated into a distinct admin view.

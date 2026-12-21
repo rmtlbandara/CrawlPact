@@ -6,6 +6,9 @@
 //
 // Run with:
 //   node --experimental-strip-types scripts/smoke-test.ts <preview|production> <baseUrl>
+import { readFileSync } from "node:fs";
+import { parse } from "jsonc-parser";
+
 type Target = "preview" | "production";
 
 type CheckResult = { name: string; ok: boolean; detail?: string };
@@ -232,6 +235,36 @@ async function run(): Promise<void> {
       "PUBLIC_ONLY API rejected on the app host (wrong host)",
       publicOnlyApiOnAppHost.status === 404,
       `got ${publicOnlyApiOnAppHost.status}`,
+    );
+  }
+
+  if (appBase) {
+    const config = parse(
+      readFileSync(new URL("../apps/web/wrangler.jsonc", import.meta.url), "utf8"),
+    );
+    const stage = (target === "preview" ? config.env.preview : config).vars.APPSUMO_STAGE;
+    const probe = await get(appBase + "/api/appsumo/callback");
+    const body = (await probe.json().catch(() => null)) as {
+      data?: { stage?: string; ready?: boolean };
+    } | null;
+    record(
+      "AppSumo callback and configured readiness",
+      probe.status === 200 &&
+        body?.data?.stage === stage &&
+        body?.data?.ready === (stage !== "setup"),
+    );
+    const post = { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } };
+    record(
+      "AppSumo unsigned webhook",
+      (await get(appBase + "/api/appsumo/webhook", post)).status === 401,
+    );
+    record(
+      "AppSumo callback on public host",
+      (await get(base + "/api/appsumo/callback")).status === 404,
+    );
+    record(
+      "AppSumo webhook on public host",
+      (await get(base + "/api/appsumo/webhook", post)).status === 404,
     );
   }
 

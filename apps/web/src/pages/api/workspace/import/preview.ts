@@ -34,7 +34,7 @@ export const POST: APIRoute = async ({ request }) => {
     const db = createDb(getEnv().DB);
     const { user } = await requireSession(request, db);
 
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
     if (plan.batchImportLimit <= 0) {
       throw new ApiError("FORBIDDEN", "Batch import is not available on your current plan.");
     }

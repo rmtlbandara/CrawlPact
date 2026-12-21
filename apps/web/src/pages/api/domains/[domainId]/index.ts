@@ -66,7 +66,7 @@ export const PATCH: APIRoute = async ({ request, params }) => {
     const { monitoringState, ...otherFields } = parsed.data;
     let monitoring: { state: "active" | "paused"; frequency: string } | null = null;
     if (monitoringState !== undefined) {
-      const plan = await getPlan(db, user.planId);
+      const plan = await getPlan(db, user.planId, user.id);
       const switched = await setDomainMonitoring(
         db,
         user.id,

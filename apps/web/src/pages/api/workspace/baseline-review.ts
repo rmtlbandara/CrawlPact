@@ -20,7 +20,7 @@ export const GET: APIRoute = async ({ request, url }) => {
   try {
     const db = createDb(getEnv().DB);
     const { user } = await requireSession(request, db);
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
     if (!plan.domainGroupsEnabled) {
       throw new ApiError("FORBIDDEN", "Grouped baseline review is included in Pro and Agency.");
     }

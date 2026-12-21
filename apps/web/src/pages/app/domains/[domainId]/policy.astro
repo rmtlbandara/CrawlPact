@@ -29,7 +29,7 @@ const { user } = session;
 
 const { domainId } = Astro.params;
 const domain = domainId ? await getOwnedDomain(db, user.id, domainId) : null;
-const plan = domain ? await getPlan(db, user.planId) : null;
+const plan = domain ? await getPlan(db, user.planId, user.id) : null;
 
 const data =
   domain && plan
@@ -37,7 +37,7 @@ const data =
         used: await countUsage(db, user.id),
         saved: await countSavedScenarios(db, user.id),
         packs: await listFixPacks(db, user.id, domain),
-        baseline: await listBaselineHistory(db, domain.id, user.planId),
+        baseline: await listBaselineHistory(db, domain.id, user.planId, user.id),
         fixPacksEnabled: await getBoolConfig(db, "feature_fix_packs_enabled", true),
         baselinesEnabled: await getBoolConfig(db, "feature_policy_baselines_enabled", true),
       }

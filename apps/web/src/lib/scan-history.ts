@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, exists, inArray, lt, not, or } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
+import { historyRetentionMonths } from "./pricing-comparison";
 
 /**
  * Paginated, filterable scan history and retention-boundary messaging
@@ -149,7 +150,7 @@ export async function retentionBoundaryFor(
 
   return {
     retentionDays,
-    retentionMonths: Math.round(retentionDays / 30),
+    retentionMonths: historyRetentionMonths(retentionDays),
     oldestRetainedScanAt,
     hasExpiredHistory,
   };

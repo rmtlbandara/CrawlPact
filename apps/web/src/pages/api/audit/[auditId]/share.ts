@@ -35,7 +35,7 @@ export const POST: APIRoute = async ({ request, params }) => {
     }
 
     if (parsed.data.agencyBranding) {
-      const plan = await getPlan(db, user.planId);
+      const plan = await getPlan(db, user.planId, user.id);
       if (!plan.agencyBrandingEnabled) {
         throw new ApiError(
           "FORBIDDEN",

@@ -29,7 +29,7 @@ export const POST: APIRoute = async ({ request }) => {
     const db = createDb(getEnv().DB);
     const { user } = await requireSession(request, db);
 
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
     if (!plan.domainGroupsEnabled) {
       throw new ApiError("FORBIDDEN", "Domain groups are not available on your current plan.");
     }

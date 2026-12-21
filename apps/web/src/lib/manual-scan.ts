@@ -2,7 +2,7 @@ import { ApiError } from "@crawlpact/core";
 import type { PolicyPreset } from "@crawlpact/policy";
 import type { Database } from "@crawlpact/database";
 import { getEnv } from "./env";
-import { countManualScansThisMonth, recordScanOnDomain } from "./domains";
+import { countManualScansThisMonth, recordScanOnDomain, domainWithinLicenseLimit } from "./domains";
 import type { getOwnedDomain } from "./domains";
 import { getPlan } from "./plan";
 import { getActiveRegistry } from "./registry-data";
@@ -40,14 +40,22 @@ export async function runManualRescan(
   planId: string,
   domain: OwnedDomain,
 ): Promise<ManualScanOutcome> {
-  const plan = await getPlan(db, planId);
-  const usedThisMonth = await countManualScansThisMonth(db, domain.id);
-  if (usedThisMonth >= plan.manualRescansPerDomainPerMonth) {
+  const plan = await getPlan(db, planId, userId);
+  if (!(await domainWithinLicenseLimit(db, domain.id)))
     throw new ApiError(
       "AUDIT_QUOTA_EXCEEDED",
-      `Your plan allows ${plan.manualRescansPerDomainPerMonth} manual re-scan${plan.manualRescansPerDomainPerMonth === 1 ? "" : "s"} of this domain per month.`,
+      "This saved domain exceeds your current plan limit.",
     );
-  }
+  const checkQuota = async () => {
+    const usedThisMonth = await countManualScansThisMonth(db, domain.id);
+    if (usedThisMonth >= plan.manualRescansPerDomainPerMonth) {
+      throw new ApiError(
+        "AUDIT_QUOTA_EXCEEDED",
+        `Your plan allows ${plan.manualRescansPerDomainPerMonth} manual re-scan${plan.manualRescansPerDomainPerMonth === 1 ? "" : "s"} of this domain per month.`,
+      );
+    }
+  };
+  await checkQuota();
 
   if (getEnv().AUDIT_ENGINE_ENABLED !== "true") {
     throw new ApiError(
@@ -73,6 +81,7 @@ export async function runManualRescan(
   }
 
   try {
+    await checkQuota();
     await trackEvent(db, "audit_started", { userId, properties: { trigger: "manual" } });
     await trackEvent(db, "domain_rescan_started", { userId });
 

@@ -1,0 +1,189 @@
+---
+export const prerender = false;
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { createDb } from "@crawlpact/database";
+import { getAdminPageSession } from "../../lib/auth/require-admin";
+import { getEnv } from "../../lib/env";
+import { isRecentlyAuthenticated } from "../../lib/auth/session";
+const admin = await getAdminPageSession(Astro.request, createDb(getEnv().DB), {
+  role: "support_viewer",
+});
+if (!admin) return Astro.redirect("/sign-in");
+const recent = isRecentlyAuthenticated(admin.session);
+const canResolve = recent && admin.roles.includes("super_admin");
+const holds = recent
+  ? await getEnv()
+      .DB.prepare(
+        "SELECT id,event,raw_tier,plan_name,hold_reason FROM appsumo_receipts WHERE hold_reason IS NOT NULL AND resolved_at IS NULL ORDER BY received_at LIMIT 50",
+      )
+      .all<{
+        id: string;
+        event: string;
+        raw_tier: number | null;
+        plan_name: string | null;
+        hold_reason: string;
+      }>()
+  : { results: [] };
+---
+
+<AdminLayout title="AppSumo license lookup" displayName={admin.user.displayName}>
+  <h1 class="text-h1">AppSumo license lookup</h1>
+  {!recent && <p>Sign in again to review held receipts and look up licenses.</p>}
+  {
+    holds.results.length > 0 && (
+      <section class="mt-4">
+        <h2>Open receipts</h2>
+        <ul class="grid gap-4">
+          {holds.results.map((r) => (
+            <li class="min-w-0 rounded-control border p-3">
+              <code class="break-all">{r.id}</code>
+              <p>
+                {r.event} · {r.hold_reason} · issuer tier {r.raw_tier ?? "unknown"} ·{" "}
+                {r.plan_name ?? "unnamed"}
+              </p>
+              {canResolve && (
+                <form
+                  method="post"
+                  class="receipt-resolution mt-2 grid max-w-lg gap-2"
+                  data-receipt={r.id}
+                >
+                  <label>
+                    Support case reference
+                    <input
+                      class="block w-full rounded-control border p-2"
+                      name="caseReference"
+                      required
+                      minlength="3"
+                      maxlength="120"
+                    />
+                  </label>
+                  {r.hold_reason === "unmapped" && r.plan_name === null && (
+                    <label>
+                      Issuer-confirmed tier for this unnamed sale
+                      <input
+                        class="block w-full rounded-control border p-2"
+                        type="number"
+                        name="verifiedTier"
+                        min="1"
+                        max="4"
+                      />
+                    </label>
+                  )}
+                  <div class="flex flex-wrap gap-2">
+                    {r.hold_reason === "unmapped" && (
+                      <button class="rounded-control border px-3 py-2" type="submit" value="remap">
+                        Apply verified tier
+                      </button>
+                    )}
+                    <button class="rounded-control border px-3 py-2" type="submit" value="dismiss">
+                      Dismiss receipt
+                    </button>
+                  </div>
+                  <p role="status" />
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+  <form id="license-lookup" method="post" class="mt-4 grid max-w-lg gap-3">
+    <label for="license-key">License key</label>
+    <input
+      id="license-key"
+      type="password"
+      required
+      autocomplete="off"
+      class="rounded-control border p-2"
+    />
+    <label><input type="checkbox" id="test-license" /> Search partner test licenses</label>
+    <button type="submit" class="rounded-control bg-brand-600 px-4 py-2 text-white"
+      >Look up license</button
+    >
+  </form>
+  <p id="license-status" role="status" class="mt-4"></p>
+  <ol id="license-events" class="mt-2 list-inside list-decimal"></ol>
+</AdminLayout>
+<script>
+  for (const resolution of document.querySelectorAll<HTMLFormElement>(".receipt-resolution")) {
+    resolution.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = event.submitter;
+      if (!(button instanceof HTMLButtonElement)) return;
+      const data = new FormData(resolution);
+      const feedback = resolution.querySelector<HTMLElement>('[role="status"]')!;
+      const buttons = resolution.querySelectorAll("button");
+      for (const item of buttons) item.disabled = true;
+      feedback.textContent = "Saving resolution…";
+      try {
+        const response = await fetch("/api/admin/appsumo-resolve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            receiptId: resolution.dataset.receipt,
+            action: button.value,
+            caseReference: data.get("caseReference"),
+            verifiedTier:
+              button.value === "remap" && data.get("verifiedTier")
+                ? Number(data.get("verifiedTier"))
+                : undefined,
+          }),
+        });
+        const result = (await response.json()) as import("@crawlpact/core").ApiResponse<{
+          resolved: boolean;
+        }>;
+        if (result.ok) {
+          feedback.textContent = "Receipt resolved. Audit reference " + result.requestId;
+          return;
+        }
+        feedback.textContent = result.error.message;
+      } catch {
+        feedback.textContent =
+          "Resolution could not be confirmed. Refresh and check the receipt before retrying.";
+      }
+      for (const item of buttons) item.disabled = false;
+    });
+  }
+  const form = document.querySelector<HTMLFormElement>("#license-lookup")!;
+  const input = document.querySelector<HTMLInputElement>("#license-key")!;
+  const test = document.querySelector<HTMLInputElement>("#test-license")!;
+  const status = document.querySelector<HTMLElement>("#license-status")!;
+  const history = document.querySelector<HTMLOListElement>("#license-events")!;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    history.replaceChildren();
+    status.textContent = "Looking up license…";
+    const licenseKey = input.value.trim();
+    input.value = "";
+    try {
+      const response = await fetch("/api/admin/appsumo-lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ licenseKey, test: test.checked }),
+      });
+      const result = (await response.json()) as import("@crawlpact/core").ApiResponse<{
+        license: { state: string; tier: number | null; linked: number; replaced: number };
+        events: Array<{ event: string; createdAt: number }>;
+      }>;
+      if (!result.ok) {
+        status.textContent = result.error?.message ?? "Lookup failed.";
+        return;
+      }
+      const { license, events } = result.data;
+      status.textContent = [
+        license.state,
+        license.tier ? "Tier " + license.tier : "Tier unconfirmed",
+        license.linked ? "Linked" : "Unclaimed",
+        license.replaced ? "Replaced" : "Current key",
+      ].join(" · ");
+      for (const item of events) {
+        const li = document.createElement("li");
+        li.textContent = item.event + " · " + new Date(item.createdAt).toISOString();
+        history.appendChild(li);
+      }
+    } catch {
+      status.textContent = "Lookup failed. Sign in again and retry.";
+    }
+  });
+</script>

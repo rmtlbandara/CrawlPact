@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, lte, or } from "drizzle-orm";
+import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import type { PolicyPreset } from "@crawlpact/policy";
@@ -69,6 +69,7 @@ async function claimDueDomains(
     .where(
       and(
         eq(schema.domains.monitoringState, "active"),
+        sql`NOT EXISTS(SELECT 1 FROM appsumo_domain_policy p WHERE p.id=${schema.domains.id} AND (p.included=0 OR p.frequency='none' OR p.frequency<>${schema.domains.monitoringFrequency}))`,
         isNull(schema.domains.deletedAt),
         or(isNull(schema.domains.nextScanAt), lte(schema.domains.nextScanAt, nowIso)),
       ),

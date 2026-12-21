@@ -1,5 +1,49 @@
 import { z } from "zod";
 
+export type AppSumoConfig = {
+  APPSUMO_STAGE?: string;
+  APPSUMO_CLIENT_ID?: string;
+  APPSUMO_CLIENT_SECRET?: string;
+  APPSUMO_PRIVATE_KEY?: string;
+  APPSUMO_PLAN_NAMES?: string;
+};
+
+// Keep the issuer's exact case and historical aliases. Reject ambiguous or placeholder names.
+export function appSumoPlanNames(bindings?: string): string[][] | null {
+  try {
+    const data: unknown = JSON.parse(bindings ?? "null");
+    if (!Array.isArray(data) || data.length !== 4) return null;
+    const names = data.map((item: unknown) => (Array.isArray(item) ? item : [item]));
+    const all: unknown[] = names.flat();
+    if (
+      names.some((n) => !n.length) ||
+      new Set(all).size !== all.length ||
+      all.some(
+        (n) =>
+          typeof n !== "string" ||
+          !n.trim() ||
+          n !== n.trim() ||
+          n.length > 200 ||
+          n.toLowerCase() === "not stated",
+      )
+    )
+      return null;
+    return names as string[][];
+  } catch {
+    return null;
+  }
+}
+
+export function appSumoReady(config: AppSumoConfig): boolean {
+  if (config.APPSUMO_STAGE !== "test" && config.APPSUMO_STAGE !== "live") return false;
+  return (
+    [config.APPSUMO_CLIENT_ID, config.APPSUMO_CLIENT_SECRET, config.APPSUMO_PRIVATE_KEY].every(
+      (value) => !!value && value === value.trim() && !/\s|placeholder|replace-with/i.test(value),
+    ) &&
+    (config.APPSUMO_STAGE === "test" || !!appSumoPlanNames(config.APPSUMO_PLAN_NAMES))
+  );
+}
+
 /**
  * `.env.example` placeholder values. A Paddle var can satisfy the schema's
  * `.min(1)` check (or even the URL/enum shape) while still being one of
@@ -26,6 +70,11 @@ export const KNOWN_PADDLE_PLACEHOLDER_VALUES = new Set([
 export const envSchema = z
   .object({
     PUBLIC_APP_ENV: z.enum(["local", "preview", "production"]).default("local"),
+    APPSUMO_STAGE: z.enum(["setup", "test", "live"]).default("setup"),
+    APPSUMO_CLIENT_ID: z.string().optional(),
+    APPSUMO_CLIENT_SECRET: z.string().optional(),
+    APPSUMO_PRIVATE_KEY: z.string().optional(),
+    APPSUMO_PLAN_NAMES: z.string().optional(),
     PUBLIC_SITE_URL: z.string().url(),
     // App-subdomain origin-separation migration (ADR-0010). Introduced
     // optional/unconsumed in Phase 1 (2026-09-09); Phase 2 (2026-09-09) is
@@ -93,6 +142,17 @@ export const envSchema = z
     CRUX_ORIGIN: z.string().optional(),
   })
   .superRefine((value, ctx) => {
+    if (
+      (value.APPSUMO_STAGE !== "setup" && !appSumoReady(value)) ||
+      (value.PUBLIC_APP_ENV === "preview" && value.APPSUMO_STAGE === "live")
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["APPSUMO_STAGE"],
+        message:
+          "AppSumo stage requires the matching credential set and confirmed live plan names. Preview supports setup and test.",
+      });
+    }
     // Non-negotiable environment isolation: local/preview must never hold a
     // live Paddle credential, regardless of what BILLING_ENABLED says.
     if (value.PUBLIC_APP_ENV !== "production" && value.PADDLE_ENVIRONMENT === "production") {

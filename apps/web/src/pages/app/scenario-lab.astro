@@ -22,7 +22,7 @@ const db = createDb(getEnv().DB);
 const session = await getPageSession(db, Astro.request);
 if (!session) return Astro.redirect("/sign-in");
 const { user } = session;
-const plan = await getPlan(db, user.planId);
+const plan = await getPlan(db, user.planId, user.id);
 const scenarios = await listScenarios(db, user.id);
 const used = await countUsage(db, user.id);
 const saved = await countSavedScenarios(db, user.id);

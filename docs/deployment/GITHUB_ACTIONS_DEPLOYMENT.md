@@ -99,3 +99,7 @@ production` → `pnpm smoke:production`.
 ## Rollback
 
 See `docs/release/ROLLBACK_RUNBOOK.md`.
+
+### Marketplace licensing stage
+
+Preview and production each declare `APPSUMO_STAGE` in their Wrangler vars. The environment check validates the stage, the deployed binding check verifies the stage-specific secret names, and the callback smoke checks the runtime configuration without exposing values. The [billing release runbook](../billing/BILLING_DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md#appsumo-release-and-rollback) covers setup, partner QA, live fulfillment and the historical-claim rollback gate.

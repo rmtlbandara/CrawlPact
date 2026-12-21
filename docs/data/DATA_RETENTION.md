@@ -6,6 +6,8 @@ Mirrors SRS §34. Enforced by a daily scheduled job as of Part 2 Step 19 —
 gated behind `AUDIT_ENGINE_ENABLED` the way scanning is). Tested against a real D1 database in
 `apps/web/tests/integration/data-retention.integration.test.ts`.
 
+AppSumo scan and baseline-verification purges check the owner’s claimed roots against their indexed grants. Missing grant projections hold history until reconciliation. A signed refund or accepted downgrade keeps the policy row and starts a 30-day transition before the remaining sources’ retention window applies. For a manual repair, record the transition time on the affected leaf before resuming purge. See the [billing runbook](../billing/BILLING_DEPLOYMENT_AND_ROLLBACK_RUNBOOK.md#support-reconciliation).
+
 | Data                           | Retention                             | Enforcement                                                                                                                                                                                                                                 |
 | ------------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Anonymous scan cache           | 24 hours to 7 days                    | ✅ Purged after 7 days (`purgeAnonymousScans`)                                                                                                                                                                                              |

@@ -1,3 +1,4 @@
+import { getPlan } from "../../../lib/plan";
 import type { APIRoute } from "astro";
 import { z } from "zod";
 import { ApiError, ok } from "@crawlpact/core";
@@ -20,7 +21,7 @@ export const GET: APIRoute = async ({ request }) => {
         {
           id: user.id,
           displayName: user.displayName,
-          planId: user.planId,
+          planId: (await getPlan(db, user.planId, user.id)).id,
           status: user.status,
           createdAt: user.createdAt,
         },

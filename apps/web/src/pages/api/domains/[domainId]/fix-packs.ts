@@ -71,7 +71,7 @@ export const POST: APIRoute = async ({ request, params }) => {
         issues: parsed.error.issues.slice(0, 5),
       });
     }
-    const plan = await getPlan(db, user.planId);
+    const plan = await getPlan(db, user.planId, user.id);
     const payloadHash = await sha256Hex(
       canonicalJson({
         kind: "fix_pack",
