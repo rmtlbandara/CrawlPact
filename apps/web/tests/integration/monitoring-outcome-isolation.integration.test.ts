@@ -35,6 +35,22 @@ vi.mock("../../src/lib/notifications", async (importOriginal) => {
   };
 });
 
+let shouldFailReviewerReconciliation = false;
+
+vi.mock("../../src/lib/billing/appsumo", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/lib/billing/appsumo")>();
+  return {
+    ...actual,
+    reconcileExpiredReviewerDomains: async (
+      ...args: Parameters<typeof actual.reconcileExpiredReviewerDomains>
+    ) => {
+      if (shouldFailReviewerReconciliation)
+        throw new Error("simulated reviewer reconciliation failure");
+      return actual.reconcileExpiredReviewerDomains(...args);
+    },
+  };
+});
+
 const { runMonitoringSweep, FAILURE_PAUSE_THRESHOLD } = await import("../../src/lib/monitoring");
 const { reconcileMissingPolicyChangeNotifications } =
   await import("../../src/lib/notification-reconciliation");
@@ -272,6 +288,36 @@ describe("monitoring outcome isolation (real D1)", () => {
       .from(schema.notifications)
       .where(eq(schema.notifications.userId, userId));
     expect(notificationsAfterSecondReconcile).toHaveLength(1);
+  });
+
+  it("a failed AppSumo reviewer-expiry reconciliation never stops other accounts' scheduled scans", async () => {
+    const { domainId } = await insertTestUserAndDomain(db, "reviewer-reconcile");
+    shouldFailReviewerReconciliation = true;
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const result = await runMonitoringSweep(db, async () =>
+        fakeAuditResult({
+          status: "completed",
+          score: 90,
+          robotsTxtBody: "User-agent: *\nAllow: /",
+        }),
+      );
+      expect(result.scansCompleted).toBeGreaterThanOrEqual(1);
+      expect(errors).toHaveBeenCalledWith(
+        "AppSumo reviewer expiry reconciliation failed",
+        expect.anything(),
+      );
+    } finally {
+      shouldFailReviewerReconciliation = false;
+      errors.mockRestore();
+    }
+    const [domain] = await db
+      .select()
+      .from(schema.domains)
+      .where(eq(schema.domains.id, domainId))
+      .limit(1);
+    expect(domain!.lastScanId).not.toBeNull();
+    expect(domain!.monitoringState).toBe("active");
   });
 
   it("a target-side failure increments the failure count and can pause monitoring; a platform-side failure never does either", async () => {

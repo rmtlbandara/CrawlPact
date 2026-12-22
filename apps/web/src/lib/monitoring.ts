@@ -439,7 +439,13 @@ export async function runMonitoringSweep(
   );
   // An AppSumo reviewer window ends without a webhook; bring those owners' domains back to their
   // surviving plan before selecting due work, or a stored cadence would block them indefinitely.
-  await reconcileExpiredReviewerDomains(db.$client, now.toISOString());
+  // A failure here must not stop every other account's scans: claimDueDomains still refuses a
+  // cadence the policy no longer allows, so the worst case is a delayed reviewer reconciliation.
+  try {
+    await reconcileExpiredReviewerDomains(db.$client, now.toISOString());
+  } catch (error) {
+    console.error("AppSumo reviewer expiry reconciliation failed", { error });
+  }
   const dueDomains = await claimDueDomains(db, batchSize, now, claimLockMinutes);
   let scansCompleted = 0;
   let scansFailed = 0;
