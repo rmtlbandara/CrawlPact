@@ -197,7 +197,10 @@ never makes a reader see a row twice. Oversized evaluations already have table r
 
 1. **Freeze scan writes.** Deploy the current commit with `AUDIT_ENGINE_ENABLED=false`, which
    stops anonymous audits, manual rescans and the monitoring sweep, and run no admin scans. Keep
-   the freeze until the older Worker is serving.
+   the freeze until the older Worker is serving. **Drain** work that started before the freeze:
+   once the frozen version serves all traffic, wait until
+   `SELECT count(*) FROM scheduled_job_runs WHERE status = 'running'` returns 0 and at least 15
+   minutes (the longest a scheduled invocation can run) have passed.
 2. **Check space.** Each copied scan regains one row per crawler and per finding, the footprint
    0055 removed. Compare `SELECT count(*) FROM scans WHERE evaluation_hash IS NOT NULL` with the
    projection in `docs/operations/SCAN_CAPACITY_BUDGET.md` section 6 and confirm the database
@@ -232,8 +235,9 @@ WHERE evaluation_hash IS NOT NULL
 
 4. **Verify.** `SELECT count(*) FROM scans WHERE evaluation_hash IS NOT NULL` must return 0. A scan
    written after the copies keeps its pointer and its data; repeat step 3 until the count is 0.
-5. Roll back past 0054 too if needed (the snapshot statement above), deploy the older Worker,
-   and restore `AUDIT_ENGINE_ENABLED`.
+5. Roll back past 0054 too if needed (the snapshot statement above) and deploy the older Worker.
+   Immediately repeat the step 4 count; if anything persisted late, repeat step 3. Then restore
+   `AUDIT_ENGINE_ENABLED`.
 
 Run the statements with `wrangler d1 execute crawlpact-db --remote` under the same explicit
 approval as the rollback itself. The unreferenced blobs are swept by the next purge. Rolling

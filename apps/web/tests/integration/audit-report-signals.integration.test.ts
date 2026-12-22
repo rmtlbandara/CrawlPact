@@ -21,7 +21,7 @@ const { getScanReport } = await import("../../src/lib/get-scan-report");
 const { selectScanResources } = await import("../../src/lib/scan-resources");
 const { runDataRetentionPurge } = await import("../../src/lib/data-retention");
 const { listAllDomains } = await import("../../src/lib/admin/domains");
-const { getAffectedDomains } = await import("../../src/lib/admin/registry");
+const { getAffectedDomains, scheduleReEvaluation } = await import("../../src/lib/admin/registry");
 
 const RP_ID = "localhost";
 const ORIGIN = "http://localhost:4321";
@@ -746,6 +746,14 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
     expect(
       (await getAffectedDomains(db, ["crawler-not-in-registry"])).map((d) => d.domainId),
     ).not.toContain(created.data.domainId);
+    // Re-evaluating more domains than D1's 100 bound parameters still updates every one.
+    const many = [...Array.from({ length: 150 }, (_, i) => `absent-${i}`), created.data.domainId];
+    expect(await scheduleReEvaluation(db, many)).toBe(151);
+    const [rescheduled] = await db
+      .select({ next: schema.domains.nextScanAt })
+      .from(schema.domains)
+      .where(eq(schema.domains.id, created.data.domainId));
+    expect(rescheduled?.next).toBeTruthy();
 
     // Pruning one scan cannot remove evidence another scan still needs.
     const shared = await hashOf(a.scanId);
@@ -803,6 +811,8 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
     // Reads during the rollback see each row exactly once.
     expect(await viewSnapshot()).toEqual(viewsBefore);
     const late = await scan();
+    // The reference for the restored tables: everything readers saw before the rollback finished.
+    const viewsMid = await viewSnapshot();
     await db.run(copyFindings);
     await db.run(release);
     expect(await hashOf(late.scanId)).toBeTruthy();
@@ -821,7 +831,7 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
       crawlers: await db.all(sql`SELECT * FROM scan_crawler_results ORDER BY scan_id, id`),
       findings: await db.all(sql`SELECT * FROM findings ORDER BY scan_id, id`),
     };
-    expect(tables).toEqual(await viewSnapshot());
+    expect(tables).toEqual(viewsMid);
     const reportsAfter = await Promise.all(
       [b.scanId, older.scanId, late.scanId].map((id) => getScanReport(db, id)),
     );

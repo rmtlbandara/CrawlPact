@@ -462,10 +462,13 @@ export async function getAffectedDomains(db: Database, changedCrawlerIds: string
 export async function scheduleReEvaluation(db: Database, domainIds: string[]): Promise<number> {
   if (domainIds.length === 0) return 0;
   const now = new Date().toISOString();
-  await db
-    .update(schema.domains)
-    .set({ nextScanAt: now, updatedAt: now })
-    .where(inArray(schema.domains.id, domainIds));
+  // D1 allows 100 bound parameters per query, and the update itself binds two.
+  for (let i = 0; i < domainIds.length; i += 90) {
+    await db
+      .update(schema.domains)
+      .set({ nextScanAt: now, updatedAt: now })
+      .where(inArray(schema.domains.id, domainIds.slice(i, i + 90)));
+  }
   return domainIds.length;
 }
 
