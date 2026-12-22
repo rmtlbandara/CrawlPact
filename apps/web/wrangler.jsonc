@@ -61,10 +61,11 @@
   },
   "vars": {
     "PUBLIC_APP_ENV": "production",
-    "APPSUMO_STAGE": "test",
-    // AppSumo reviewers link portal test orders to ordinary accounts for this many days
-    // (migration 0056). Remove to stop new reviewer links; existing windows still end on time.
-    "APPSUMO_REVIEWER_ACCESS_DAYS": "30",
+    // Live fulfillment (2026-12-22): AppSumo confirmed the four partner_plan_name values for deal
+    // 263197, provisioned as the APPSUMO_PLAN_NAMES secret. Review and paid orders arrive named and
+    // link like any sale. APPSUMO_REVIEWER_ACCESS_DAYS (migration 0056) is unset here, so only
+    // internal test accounts can redeem sample test events.
+    "APPSUMO_STAGE": "live",
     "PUBLIC_SITE_URL": "https://crawlpact.com",
     "GOOGLE_CLIENT_ID": "913355566806-nk8ut4qmjqpigmife8q213vlc4ifdksp.apps.googleusercontent.com",
     "PADDLE_ENVIRONMENT": "production",
