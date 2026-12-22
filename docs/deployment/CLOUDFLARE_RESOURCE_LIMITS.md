@@ -7,6 +7,8 @@ the brief (capacity planning, alerting thresholds, upgrade triggers) are built o
 read from current official Cloudflare documentation on the date below, not on remembered or
 assumed figures.
 
+> **Plan changed 2026-12-22:** the owner moved the account to Workers Paid ($5 a month plus usage), verified on the dashboard's Workers plans page. Free-plan figures below are historical; see `docs/operations/SCAN_CAPACITY_BUDGET.md` section 6.
+
 **Date verified:** 2026-07-26
 **Verified by:** Claude Code, against live fetches of `developers.cloudflare.com` pages on the
 date above (not training-data memory). Every row below cites the exact URL fetched.

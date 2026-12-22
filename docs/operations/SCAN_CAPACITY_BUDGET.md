@@ -370,7 +370,8 @@ months with traffic tripled: 100 Agency-heavy full-use accounts need 9.4 GB ($8.
 need 23 GB ($18.66 a month, three databases), 1,000 realistic full-use accounts need 29 GB
 ($23.24 a month, four databases). Cost is small. The binding constraint is the 10 GB per-database
 cap: beyond about 85 Agency-heavy accounts the data must be split across databases, which the
-application does not yet support. Start that work when the database reaches 5 GB. **Deadline:**
+application does not yet support. Start that work when the database reaches 5 GB. **Status (2026-12-22):** the owner activated Workers Paid, verified on the dashboard's
+Workers plans page. **Deadline it met:**
 Workers Paid must be active before live fulfillment is switched on, since one buyer can exhaust
 Free storage.
 

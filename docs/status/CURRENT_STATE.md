@@ -660,8 +660,8 @@ limit on every request (median CPU: `/pricing/` 41 ms, `/for/<slug>/` 37–50 ms
 `/changelog/` 31 ms), and a warm preview Worker still spent 11–18 ms on `/pricing/`. The Worker now
 serves a repeat anonymous read of any page that already declared `Cache-Control: public, max-age=N`
 from `caches.default` (`apps/web/src/lib/edge-cache.ts`). `/pricing/` opts in only for a signed-out
-render. Details: `docs/performance/PUBLIC_CACHE_POLICY.md`. The plan's CPU limit itself is
-unchanged; billing stays on Workers Free.
+render. Details: `docs/performance/PUBLIC_CACHE_POLICY.md`. On 2026-12-22 the owner moved
+the account to Workers Paid, which lifts the 10 ms CPU limit; the cache stays in place.
 
 **Report-link revocation (2026-12-21):** customers on
 every plan can list their working private report links and revoke them from the account page (SRS
