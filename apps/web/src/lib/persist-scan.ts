@@ -5,6 +5,7 @@ import type { SafeFetchResult } from "@crawlpact/scanner";
 import { buildHtmlMetaEvidence } from "@crawlpact/scanner";
 import { selectFindingsForPersistence } from "@crawlpact/policy";
 import type { AuditResult } from "./run-audit";
+import { buildEvaluationBlob } from "./evaluation-blobs";
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -84,7 +85,31 @@ export async function persistScan(
     }
   }
 
-  const statements: BatchItem<"sqlite">[] = [];
+  // Migration 0055 (storage plan): the crawler results and findings this scan
+  // just evaluated are stored once per distinct evaluation in
+  // `evaluation_blobs`, instead of ~24 crawler rows plus findings per scan.
+  // The evaluation above always ran in full; only byte-identical output is
+  // shared. The key includes the ruleset version, registry version and preset,
+  // so a scan under a changed ruleset gets its own record even if the website
+  // files and results are identical. The views `scan_crawler_results_all` and
+  // `findings_all` rebuild the same per-scan ids, columns and order.
+  const evaluation = await buildEvaluationBlob({
+    rulesetVersionId: params.rulesetVersionId,
+    registryVersionId: params.registryVersionId,
+    preset: params.preset,
+    robotsSource: robotsTxtResourceId !== null,
+    crawlerEvaluations: result.crawlerEvaluations,
+    findings: findingsToPersist,
+  });
+
+  // The blob precedes the scans row that references it (foreign key), in the
+  // same batch, so the retention job's orphan sweep never sees one without the other.
+  const statements: BatchItem<"sqlite">[] = [
+    db
+      .insert(schema.evaluationBlobs)
+      .values({ ...evaluation, createdAt: startedAt })
+      .onConflictDoNothing(),
+  ];
 
   statements.push(
     db.insert(schema.scans).values({
@@ -106,6 +131,7 @@ export async function persistScan(
       externalRequestCount: result.externalRequestCount,
       recommendedAdditions: JSON.stringify(result.recommendation.proposedAdditions),
       findingsOmittedCount,
+      evaluationHash: evaluation.hash,
       errorCategory:
         result.status === "target_unavailable" || result.status === "incomplete"
           ? result.scanSignals.robotsTxt.fetch && !result.scanSignals.robotsTxt.fetch.ok
@@ -248,52 +274,8 @@ export async function persistScan(
     );
   }
 
-  for (const evaluation of result.crawlerEvaluations) {
-    statements.push(
-      db.insert(schema.scanCrawlerResults).values({
-        id: `${params.scanId}_${evaluation.crawlerId}`,
-        scanId: params.scanId,
-        crawlerId: evaluation.crawlerId,
-        result: evaluation.result,
-        matchedRule: evaluation.matchedRule,
-        matchedLineNumber: evaluation.matchedLineNumber,
-        evaluationExplanation: null,
-        sourceResourceId: robotsTxtResourceId,
-      }),
-    );
-  }
-
-  for (const [index, finding] of findingsToPersist.entries()) {
-    statements.push(
-      db.insert(schema.findings).values({
-        id: `${params.scanId}_finding_${index}`,
-        scanId: params.scanId,
-        findingCode: finding.code,
-        severity: finding.severity,
-        category: finding.category,
-        title: finding.title,
-        summary: finding.summary,
-        evidence: JSON.stringify({
-          evidenceSummary: finding.evidenceSummary,
-          fingerprint: finding.fingerprint,
-        }),
-        affectedCrawlerId: finding.affectedCrawlerId,
-        businessImpact: finding.whyItMatters,
-        recommendedAction: finding.recommendedAction,
-        confidence: finding.confidence,
-        sourceUrl: finding.sourceUrl,
-        rulesetVersionId: params.rulesetVersionId,
-        createdAt: nowIso(),
-        // Phase 8: first-class copy of the same fingerprint, so cross-scan
-        // finding-lifecycle classification can query it directly instead of
-        // JSON-parsing `evidence` on every row. See migration 0027.
-        fingerprint: finding.fingerprint,
-      }),
-    );
-  }
-
-  // `db.batch` requires a statically non-empty array; `statements[0]` is
-  // always the scans insert above, so this is never actually empty at
-  // runtime — the `!` only satisfies the type, matching the guarantee.
+  // `db.batch` requires a statically non-empty array; `statements` always
+  // holds the evaluation blob and scans inserts above, so this is never
+  // actually empty at runtime — the cast only satisfies the type.
   await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
 }

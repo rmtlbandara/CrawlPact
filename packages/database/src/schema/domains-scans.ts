@@ -1,5 +1,5 @@
 import { isNull } from "drizzle-orm";
-import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, sqliteView, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { users } from "./identity";
 import { crawlers, registryVersions, rulesetVersions } from "./registry";
 
@@ -110,6 +110,10 @@ export const scans = sqliteTable("scans", {
   // (packages/policy/src/findings.ts). 0 means "not capped" — the honest
   // value for every scan that predates this column.
   findingsOmittedCount: integer("findings_omitted_count").notNull().default(0),
+  // Migration 0055: new scans store their crawler results and findings once per
+  // distinct evaluation in `evaluation_blobs`. Read them through the
+  // `scanCrawlerResultsAll` and `findingsAll` views, never the two tables.
+  evaluationHash: text("evaluation_hash").references(() => evaluationBlobs.hash),
   startedAt: text("started_at").notNull(),
   completedAt: text("completed_at"),
 });
@@ -213,6 +217,64 @@ export const findings = sqliteTable("findings", {
   // every row. See migration 0027 and FINDING_LIFECYCLE_MODEL.md.
   fingerprint: text("fingerprint"),
 });
+
+// Migration 0055: one stored copy of each distinct evaluation. `crawler_results`
+// is a JSON array of [crawler_id, result, matched_rule, matched_line_number];
+// `findings` is a JSON array of finding objects without per-scan fields. The key
+// covers the ruleset version, registry version and preset as well as the
+// results, so a changed ruleset never reuses an older record.
+export const evaluationBlobs = sqliteTable("evaluation_blobs", {
+  hash: text("hash").primaryKey(),
+  robotsSource: integer("robots_source", { mode: "boolean" }).notNull(),
+  crawlerResults: text("crawler_results").notNull(),
+  findings: text("findings").notNull(),
+  byteLength: integer("byte_length").notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
+type CrawlerResultValue =
+  | "allowed"
+  | "blocked"
+  | "no_explicit_rule"
+  | "mixed"
+  | "unknown"
+  | "resource_unavailable"
+  | "not_evaluated";
+
+// Migration 0055 views: every scan's crawler results and findings, whether
+// stored as per-scan rows (scans written before 0055) or in `evaluation_blobs`.
+// Same columns, ids and order as the tables. Read these, never the tables.
+export const scanCrawlerResultsAll = sqliteView("scan_crawler_results_all", {
+  id: text("id").notNull(),
+  scanId: text("scan_id").notNull(),
+  crawlerId: text("crawler_id").notNull(),
+  result: text("result").notNull().$type<CrawlerResultValue>(),
+  matchedRule: text("matched_rule"),
+  matchedLineNumber: integer("matched_line_number"),
+  evaluationExplanation: text("evaluation_explanation"),
+  sourceResourceId: text("source_resource_id"),
+}).existing();
+
+export const findingsAll = sqliteView("findings_all", {
+  id: text("id").notNull(),
+  scanId: text("scan_id").notNull(),
+  findingCode: text("finding_code").notNull(),
+  severity: text("severity")
+    .notNull()
+    .$type<"critical" | "high" | "medium" | "low" | "information">(),
+  category: text("category").notNull(),
+  title: text("title").notNull(),
+  summary: text("summary").notNull(),
+  evidence: text("evidence").notNull(),
+  affectedCrawlerId: text("affected_crawler_id"),
+  businessImpact: text("business_impact").notNull(),
+  recommendedAction: text("recommended_action").notNull(),
+  confidence: text("confidence").notNull().$type<"high" | "medium" | "low">(),
+  sourceUrl: text("source_url"),
+  rulesetVersionId: text("ruleset_version_id").notNull(),
+  createdAt: text("created_at").notNull(),
+  fingerprint: text("fingerprint"),
+}).existing();
 
 // Phase 5 (Anonymous Audit Result and Account-Conversion Flow). See migration 0020 and
 // docs/security/PHASE_05_AUDIT_CONVERSION_THREAT_REVIEW.md for the full rationale.

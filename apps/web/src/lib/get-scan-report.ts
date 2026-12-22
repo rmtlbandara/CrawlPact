@@ -453,13 +453,13 @@ export async function getScanReport(
 
   const crawlerResultRows = await db
     .select({
-      crawlerId: schema.scanCrawlerResults.crawlerId,
-      result: schema.scanCrawlerResults.result,
-      matchedRule: schema.scanCrawlerResults.matchedRule,
-      matchedLineNumber: schema.scanCrawlerResults.matchedLineNumber,
+      crawlerId: schema.scanCrawlerResultsAll.crawlerId,
+      result: schema.scanCrawlerResultsAll.result,
+      matchedRule: schema.scanCrawlerResultsAll.matchedRule,
+      matchedLineNumber: schema.scanCrawlerResultsAll.matchedLineNumber,
     })
-    .from(schema.scanCrawlerResults)
-    .where(eq(schema.scanCrawlerResults.scanId, scanId));
+    .from(schema.scanCrawlerResultsAll)
+    .where(eq(schema.scanCrawlerResultsAll.scanId, scanId));
 
   // Phase 15 fix: a historical scan must display the crawler identity
   // (name/operator/purpose/last-verified) exactly as it existed in the
@@ -528,8 +528,8 @@ export async function getScanReport(
 
   const findingRows = await db
     .select()
-    .from(schema.findings)
-    .where(eq(schema.findings.scanId, scanId));
+    .from(schema.findingsAll)
+    .where(eq(schema.findingsAll.scanId, scanId));
 
   const resourceRows = await selectScanResources(db).where(eq(schema.scanResources.scanId, scanId));
   const resourceByType = (type: ScanResourceRow["resourceType"]) =>

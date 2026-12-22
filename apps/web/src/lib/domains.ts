@@ -39,8 +39,8 @@ async function openFindingsCountFor(db: Database, lastScanId: string | null): Pr
   if (!lastScanId) return 0;
   const [row] = await db
     .select({ value: count() })
-    .from(schema.findings)
-    .where(eq(schema.findings.scanId, lastScanId));
+    .from(schema.findingsAll)
+    .where(eq(schema.findingsAll.scanId, lastScanId));
   return row?.value ?? 0;
 }
 

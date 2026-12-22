@@ -15,51 +15,51 @@ export async function getFindingAnalytics(db: Database, sinceIso: string) {
   const [mostFrequent, bySeverity, byCrawler, byPreset, byPlan, newlyIntroduced] =
     await Promise.all([
       db
-        .select({ code: schema.findings.findingCode, count: sql<number>`count(*)` })
-        .from(schema.findings)
-        .where(gte(schema.findings.createdAt, sinceIso))
-        .groupBy(schema.findings.findingCode)
+        .select({ code: schema.findingsAll.findingCode, count: sql<number>`count(*)` })
+        .from(schema.findingsAll)
+        .where(gte(schema.findingsAll.createdAt, sinceIso))
+        .groupBy(schema.findingsAll.findingCode)
         .orderBy(desc(sql`count(*)`))
         .limit(20),
       db
-        .select({ severity: schema.findings.severity, count: sql<number>`count(*)` })
-        .from(schema.findings)
-        .where(gte(schema.findings.createdAt, sinceIso))
-        .groupBy(schema.findings.severity),
+        .select({ severity: schema.findingsAll.severity, count: sql<number>`count(*)` })
+        .from(schema.findingsAll)
+        .where(gte(schema.findingsAll.createdAt, sinceIso))
+        .groupBy(schema.findingsAll.severity),
       db
         .select({
-          crawlerId: schema.findings.affectedCrawlerId,
+          crawlerId: schema.findingsAll.affectedCrawlerId,
           crawlerName: schema.crawlers.name,
           count: sql<number>`count(*)`,
         })
-        .from(schema.findings)
-        .leftJoin(schema.crawlers, eq(schema.findings.affectedCrawlerId, schema.crawlers.id))
-        .where(gte(schema.findings.createdAt, sinceIso))
-        .groupBy(schema.findings.affectedCrawlerId)
+        .from(schema.findingsAll)
+        .leftJoin(schema.crawlers, eq(schema.findingsAll.affectedCrawlerId, schema.crawlers.id))
+        .where(gte(schema.findingsAll.createdAt, sinceIso))
+        .groupBy(schema.findingsAll.affectedCrawlerId)
         .orderBy(desc(sql`count(*)`))
         .limit(20),
       db
         .select({ preset: schema.scans.preset, count: sql<number>`count(*)` })
-        .from(schema.findings)
-        .innerJoin(schema.scans, eq(schema.findings.scanId, schema.scans.id))
-        .where(gte(schema.findings.createdAt, sinceIso))
+        .from(schema.findingsAll)
+        .innerJoin(schema.scans, eq(schema.findingsAll.scanId, schema.scans.id))
+        .where(gte(schema.findingsAll.createdAt, sinceIso))
         .groupBy(schema.scans.preset),
       db
         .select({ planId: schema.users.planId, count: sql<number>`count(*)` })
-        .from(schema.findings)
-        .innerJoin(schema.scans, eq(schema.findings.scanId, schema.scans.id))
+        .from(schema.findingsAll)
+        .innerJoin(schema.scans, eq(schema.findingsAll.scanId, schema.scans.id))
         .innerJoin(schema.domains, eq(schema.scans.domainId, schema.domains.id))
         .innerJoin(schema.users, eq(schema.domains.ownerUserId, schema.users.id))
-        .where(gte(schema.findings.createdAt, sinceIso))
+        .where(gte(schema.findingsAll.createdAt, sinceIso))
         .groupBy(schema.users.planId),
       db
         .select({
-          code: schema.findings.findingCode,
-          firstSeenAt: sql<string>`min(${schema.findings.createdAt})`,
+          code: schema.findingsAll.findingCode,
+          firstSeenAt: sql<string>`min(${schema.findingsAll.createdAt})`,
         })
-        .from(schema.findings)
-        .groupBy(schema.findings.findingCode)
-        .having(sql`min(${schema.findings.createdAt}) >= ${sinceIso}`),
+        .from(schema.findingsAll)
+        .groupBy(schema.findingsAll.findingCode)
+        .having(sql`min(${schema.findingsAll.createdAt}) >= ${sinceIso}`),
     ]);
 
   return {

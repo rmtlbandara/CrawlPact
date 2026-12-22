@@ -48,15 +48,15 @@ export async function listAllDomains(db: Database, filters: DomainFilters = {}) 
         displayName: schema.users.displayName,
         planId: schema.users.planId,
       },
-      criticalFindingsCount: sql<number>`count(${schema.findings.id})`,
+      criticalFindingsCount: sql<number>`count(${schema.findingsAll.id})`,
     })
     .from(schema.domains)
     .innerJoin(schema.users, eq(schema.domains.ownerUserId, schema.users.id))
     .leftJoin(
-      schema.findings,
+      schema.findingsAll,
       and(
-        eq(schema.findings.scanId, schema.domains.lastScanId),
-        eq(schema.findings.severity, "critical"),
+        eq(schema.findingsAll.scanId, schema.domains.lastScanId),
+        eq(schema.findingsAll.severity, "critical"),
       ),
     )
     .where(and(...conditions))

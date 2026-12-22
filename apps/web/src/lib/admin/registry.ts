@@ -424,13 +424,13 @@ export async function getAffectedDomains(db: Database, changedCrawlerIds: string
     })
     .from(schema.domains)
     .innerJoin(
-      schema.scanCrawlerResults,
-      eq(schema.scanCrawlerResults.scanId, schema.domains.lastScanId),
+      schema.scanCrawlerResultsAll,
+      eq(schema.scanCrawlerResultsAll.scanId, schema.domains.lastScanId),
     )
     .where(
       and(
         isNull(schema.domains.deletedAt),
-        inArray(schema.scanCrawlerResults.crawlerId, changedCrawlerIds),
+        inArray(schema.scanCrawlerResultsAll.crawlerId, changedCrawlerIds),
       ),
     );
 

@@ -186,6 +186,46 @@ WHERE snapshot_text IS NULL AND snapshot_hash IS NOT NULL;
 Run it with `wrangler d1 execute crawlpact-db --remote` under the same explicit approval as the
 rollback itself. Rolling forward again needs nothing: readers use the inline text when present.
 
+## Rolling back past migration 0055 (shared evaluations)
+
+A Worker built before migration 0055 reads crawler results and findings only from the
+`scan_crawler_results` and `findings` tables. Scans written since 0055 store neither: each points
+at a shared `evaluation_blobs` row through `scans.evaluation_hash`, and the current Worker reads
+both tables through the `scan_crawler_results_all` and `findings_all` views. Before rolling the
+Worker back past `feat/evaluation-blobs`, copy the rows back into the tables, then clear the
+pointers. Each statement is idempotent and leaves the blobs in place; run them in this order:
+
+```sql
+INSERT OR IGNORE INTO scan_crawler_results (id, scan_id, crawler_id, result, matched_rule,
+  matched_line_number, evaluation_explanation, source_resource_id)
+SELECT id, scan_id, crawler_id, result, matched_rule, matched_line_number,
+  evaluation_explanation, source_resource_id
+FROM scan_crawler_results_all;
+
+INSERT OR IGNORE INTO findings (id, scan_id, finding_code, severity, category, title, summary,
+  evidence, affected_crawler_id, business_impact, recommended_action, confidence, source_url,
+  ruleset_version_id, created_at, fingerprint)
+SELECT id, scan_id, finding_code, severity, category, title, summary, evidence,
+  affected_crawler_id, business_impact, recommended_action, confidence, source_url,
+  ruleset_version_id, created_at, fingerprint
+FROM findings_all;
+
+UPDATE scans SET evaluation_hash = NULL WHERE evaluation_hash IS NOT NULL;
+```
+
+Clearing `evaluation_hash` stops the views returning each row twice once the tables hold them,
+and lets the next purge sweep the unreferenced blobs. Rolling past 0054 as well needs the
+snapshot statement above afterwards. Rolling forward again needs nothing: new scans write blobs,
+older scans keep their rehydrated rows, and the views read both.
+
+**Space check first.** Rehydration writes one row per crawler and per finding for every retained
+scan, which is the per-scan footprint 0055 removed. Before running it, compare
+`SELECT count(*) FROM scans WHERE evaluation_hash IS NOT NULL` with the projection in
+`docs/operations/SCAN_CAPACITY_BUDGET.md` and confirm the database stays under its plan limit.
+Rolling back past 0054 too re-inlines every snapshot and is far larger; at scale, prefer fixing
+forward. Rehydrated finding `created_at` values come from the scan's `completed_at`, which can
+differ from the original insert time by a few seconds.
+
 ## Deployment
 
 See `docs/operations/PHASE_14_STATUS_OPERATIONS_BASELINE.md` "Post-deployment observation" and

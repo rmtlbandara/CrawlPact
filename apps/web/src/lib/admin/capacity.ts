@@ -163,11 +163,20 @@ export async function getOperationalCapacitySnapshot(
     db
       .select({ n: sql<number>`avg(${schema.scanResources.contentSizeBytes})` })
       .from(schema.scanResources),
-    db.select({ n: sql<number>`count(*)` }).from(schema.findings),
+    db.select({ n: sql<number>`count(*)` }).from(schema.findingsAll),
     db.select({ n: sql<number>`count(*)` }).from(schema.scans),
     db.select({ n: sql<number>`count(*)` }).from(schema.scanResources),
+    // Statements actually written per scan, not logical rows: scans written
+    // before migration 0055 wrote one row per crawler result and finding;
+    // later scans write one evaluation_blobs insert, and since migration 0054
+    // one snapshot_blobs insert per stored resource snapshot.
     db.select({ n: sql<number>`count(*)` }).from(schema.scanCrawlerResults),
-    db.select({ n: sql<number>`count(*)` }).from(schema.findings),
+    db
+      .select({
+        n: sql<number>`(SELECT count(*) FROM findings) + (SELECT count(*) FROM scans WHERE evaluation_hash IS NOT NULL) + (SELECT count(*) FROM scan_resources WHERE snapshot_hash IS NOT NULL)`,
+      })
+      .from(schema.scans)
+      .limit(1),
     db
       .select({ nextScanAt: schema.domains.nextScanAt })
       .from(schema.domains)

@@ -112,18 +112,18 @@ export async function compareScans(
   const [previousCrawlerResults, currentCrawlerResults] = await Promise.all([
     db
       .select({
-        crawlerId: schema.scanCrawlerResults.crawlerId,
-        result: schema.scanCrawlerResults.result,
+        crawlerId: schema.scanCrawlerResultsAll.crawlerId,
+        result: schema.scanCrawlerResultsAll.result,
       })
-      .from(schema.scanCrawlerResults)
-      .where(eq(schema.scanCrawlerResults.scanId, previousScanId)),
+      .from(schema.scanCrawlerResultsAll)
+      .where(eq(schema.scanCrawlerResultsAll.scanId, previousScanId)),
     db
       .select({
-        crawlerId: schema.scanCrawlerResults.crawlerId,
-        result: schema.scanCrawlerResults.result,
+        crawlerId: schema.scanCrawlerResultsAll.crawlerId,
+        result: schema.scanCrawlerResultsAll.result,
       })
-      .from(schema.scanCrawlerResults)
-      .where(eq(schema.scanCrawlerResults.scanId, currentScanId)),
+      .from(schema.scanCrawlerResultsAll)
+      .where(eq(schema.scanCrawlerResultsAll.scanId, currentScanId)),
   ]);
   const previousByCrawler = new Map(previousCrawlerResults.map((r) => [r.crawlerId, r.result]));
   const crawlerChanges = currentCrawlerResults

@@ -63,6 +63,16 @@ Two customers who scan byte-identical public files share one blob; it is only ev
 a scan resource the reader is already allowed to see, and it outlives one customer's deletion
 only while another customer's retained scan still references it.
 
+Since migration 0055 (2026-12-22) a scan also stores its crawler results and findings once per
+distinct evaluation, in `evaluation_blobs`, and `scans.evaluation_hash` points at it; scans
+written earlier keep their `scan_crawler_results` and `findings` rows. The hash covers the
+ruleset version, registry version, preset, every crawler result and every finding, so a new
+ruleset or registry release always produces a fresh evaluation even when the website's files are
+identical. Each scan keeps its own timestamp, outcome, score, history entry and alerts; only the
+evaluation content is shared. The daily purge's `orphaned_evaluation_blobs` category deletes a
+blob once no scan references it, and the `evaluation_hash` foreign key refuses to delete a blob
+a retained scan still uses, so pruning one scan cannot remove evidence another scan needs.
+
 ## IP addresses
 
 `ip_hash` columns (`sessions`, `security_events`) store an HMAC-SHA256 hash (keyed by
