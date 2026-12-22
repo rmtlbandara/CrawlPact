@@ -56,6 +56,62 @@ describe("data retention purge (real D1)", () => {
     expect(ids).toContain("scan_recent_anon");
   });
 
+  it("deletes a shared snapshot only once no scan resource references it, and never a referenced one (migration 0054)", async () => {
+    const shared = "a".repeat(64);
+    const onlyOld = "b".repeat(64);
+    const blob = (hash: string, text: string) => ({
+      hash,
+      text,
+      byteLength: text.length,
+      createdAt: daysAgo(9),
+    });
+    await db
+      .insert(schema.snapshotBlobs)
+      .values([
+        blob(shared, "User-agent: *\nAllow: /\n"),
+        blob(onlyOld, "User-agent: *\nDisallow: /\n"),
+      ]);
+    await insertScan(db, { id: "scan_blob_old", domainId: null, startedAt: daysAgo(9) });
+    await insertScan(db, { id: "scan_blob_new", domainId: null, startedAt: daysAgo(1) });
+    const resource = (scanId: string, hash: string) => ({
+      id: `${scanId}_robots_txt`,
+      scanId,
+      resourceType: "robots_txt" as const,
+      requestedUrl: "https://example.com/robots.txt",
+      statusCode: 200,
+      snapshotHash: hash,
+      fetchedAt: daysAgo(1),
+    });
+    await db.insert(schema.scanResources).values([
+      resource("scan_blob_old", shared),
+      {
+        ...resource("scan_blob_old", onlyOld),
+        id: "scan_blob_old_llms",
+        resourceType: "llms_txt" as const,
+      },
+      resource("scan_blob_new", shared),
+    ]);
+
+    // The foreign key refuses to drop a blob a resource still points at.
+    await expect(
+      db.delete(schema.snapshotBlobs).where(eq(schema.snapshotBlobs.hash, shared)),
+    ).rejects.toThrow();
+
+    const dry = await runDataRetentionPurge(db, new Date(), { dryRun: true });
+    expect(dry.categories.orphaned_snapshot_blobs.wouldAffect).toBe(0);
+
+    const result = await runDataRetentionPurge(db);
+    expect(result.anonymousScansDeleted).toBeGreaterThanOrEqual(1);
+    expect(result.categories.orphaned_snapshot_blobs.affected).toBe(1);
+    expect(result.categories.orphaned_snapshot_blobs.error).toBeNull();
+
+    const left = (
+      await db.select({ hash: schema.snapshotBlobs.hash }).from(schema.snapshotBlobs)
+    ).map((r) => r.hash);
+    expect(left).toContain(shared);
+    expect(left).not.toContain(onlyOld);
+  });
+
   it("purges a domain's expired scan history per the owner's plan, but never the domain's current lastScanId", async () => {
     const now = new Date().toISOString();
     const userId = crypto.randomUUID();

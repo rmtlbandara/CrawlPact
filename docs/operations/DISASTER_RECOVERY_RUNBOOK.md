@@ -169,6 +169,23 @@ Phase 10's model — this phase adds observability (`operational_alerts`,
 - **Never manually mass-delete customer history** — no admin tooling exists to bypass the
   retention job's own bounded, category-scoped deletion logic.
 
+## Rolling back past migration 0054 (shared snapshots)
+
+A Worker built before migration 0054 reads only `scan_resources.snapshot_text`. Scans written
+since 0054 keep that column null and store the text in `snapshot_blobs`, so an older Worker
+would show their files as empty. Before rolling the Worker back past `feat/snapshot-dedup`,
+copy the shared text back inline. This is forward-only and idempotent, leaves the blobs in
+place, and is the same statement a restore drill runs:
+
+```sql
+UPDATE scan_resources
+SET snapshot_text = (SELECT b.text FROM snapshot_blobs b WHERE b.hash = scan_resources.snapshot_hash)
+WHERE snapshot_text IS NULL AND snapshot_hash IS NOT NULL;
+```
+
+Run it with `wrangler d1 execute crawlpact-db --remote` under the same explicit approval as the
+rollback itself. Rolling forward again needs nothing: readers use the inline text when present.
+
 ## Deployment
 
 See `docs/operations/PHASE_14_STATUS_OPERATIONS_BASELINE.md` "Post-deployment observation" and

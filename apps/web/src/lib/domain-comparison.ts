@@ -5,6 +5,7 @@ import { computePolicySummary } from "./policy-summary";
 import { getScanReport } from "./get-scan-report";
 import { COMPARABLE_RESOURCE_TYPES, type ComparableResourceType } from "./change-attribution";
 import { classifyFindingLifecycle } from "./finding-lifecycle";
+import { selectScanResources } from "./scan-resources";
 
 /**
  * Safe before/after comparison between two scans on the same domain (Phase
@@ -73,8 +74,8 @@ export async function compareScans(
   }
 
   const [previousResources, currentResources] = await Promise.all([
-    db.select().from(schema.scanResources).where(eq(schema.scanResources.scanId, previousScanId)),
-    db.select().from(schema.scanResources).where(eq(schema.scanResources.scanId, currentScanId)),
+    selectScanResources(db).where(eq(schema.scanResources.scanId, previousScanId)),
+    selectScanResources(db).where(eq(schema.scanResources.scanId, currentScanId)),
   ]);
 
   const resources: ResourceComparison[] = COMPARABLE_RESOURCE_TYPES.map((resourceType) => {

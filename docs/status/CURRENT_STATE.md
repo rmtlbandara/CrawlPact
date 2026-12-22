@@ -631,6 +631,17 @@ re-run (RISK-018); no cookie-consent mechanism for the GA deviation (RISK-021).
 
 AppSumo lifetime licensing has a separate account grant source and restricted support lookup. The four catalog tiers have local D1 coverage, with native Worker OAuth fixtures, an indexed grant projection, a returning-buyer sign-in and audited receipt reconciliation. Both deployment targets start in endpoint setup. Enabling live fulfillment requires the deal's confirmed partner plan names, server credentials and partner conformance checks. See [ADR-0013](../architecture/adr/ADR-0013-APPSUMO-LIFETIME-GRANTS.md).
 
+**Shared snapshot storage (2026-12-22, migration 0054):** new scans store each distinct
+policy-file snapshot once in `snapshot_blobs` and reference it from `scan_resources.snapshot_hash`.
+Production held 976 snapshot rows with 103 distinct contents (5.92 MB stored, 0.65 MB unique). The
+daily purge deletes a blob once nothing references it; history retention is unchanged. Measured
+with `scripts/measure-scan-storage.mjs` on synthetic data shaped like production (one fully used
+Agency licence, 20 origins, 36 months, 17,520 scans): 1,232 MB before, 358 MB after when each
+site changes one file a month, 676 MB if a file changes on every scan, 638 MB at 25 findings per
+scan. One fully used Agency licence therefore still does not fit comfortably in the 500 MB Workers
+Free database, and several cannot; the AppSumo offer remains closed. Rolling the Worker back past
+this change needs the rehydration step in `docs/operations/DISASTER_RECOVERY_RUNBOOK.md`.
+
 **Edge cache for public pages (2026-12-22, RISK-008):** on 2026-12-21 between 12:53 and 14:49 UTC,
 Cloudflare enforced the Workers Free 10 ms CPU limit strictly after a burst of QA requests, and 23
 requests failed with `exceededCpu` (`/pricing/` 8, `/app` 4, `/sign-in` 4, others 7). None has
