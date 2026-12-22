@@ -38,6 +38,7 @@ import {
   type RulesetCapabilities,
   type ScoreCategory,
 } from "@crawlpact/policy";
+import { selectScanResources } from "./scan-resources";
 
 type ScanResourceRow = typeof schema.scanResources.$inferSelect;
 
@@ -530,10 +531,7 @@ export async function getScanReport(
     .from(schema.findings)
     .where(eq(schema.findings.scanId, scanId));
 
-  const resourceRows = await db
-    .select()
-    .from(schema.scanResources)
-    .where(eq(schema.scanResources.scanId, scanId));
+  const resourceRows = await selectScanResources(db).where(eq(schema.scanResources.scanId, scanId));
   const resourceByType = (type: ScanResourceRow["resourceType"]) =>
     resourceRows.find((r) => r.resourceType === type);
 

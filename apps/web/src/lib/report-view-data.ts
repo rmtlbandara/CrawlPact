@@ -4,6 +4,7 @@ import type { Database } from "@crawlpact/database";
 import { buildRobotsDiff, fullProposedText } from "@crawlpact/policy";
 import type { DiffLine } from "@crawlpact/policy";
 import { getScanReport } from "./get-scan-report";
+import { snapshotBlobJoin, snapshotTextColumn } from "./scan-resources";
 
 export type ReportViewData = {
   report: Awaited<ReturnType<typeof getScanReport>>;
@@ -23,10 +24,11 @@ export async function loadReportViewData(db: Database, scanId: string): Promise<
     .limit(1);
   const [resource] = await db
     .select({
-      snapshotText: schema.scanResources.snapshotText,
+      snapshotText: snapshotTextColumn,
       statusCode: schema.scanResources.statusCode,
     })
     .from(schema.scanResources)
+    .leftJoin(...snapshotBlobJoin)
     .where(
       and(
         eq(schema.scanResources.scanId, scanId),

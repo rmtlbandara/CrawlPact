@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDb, schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
@@ -18,6 +18,7 @@ const { getActiveRegistry } = await import("../../src/lib/registry-data");
 const { runAudit } = await import("../../src/lib/run-audit");
 const { persistScan } = await import("../../src/lib/persist-scan");
 const { getScanReport } = await import("../../src/lib/get-scan-report");
+const { selectScanResources } = await import("../../src/lib/scan-resources");
 
 const RP_ID = "localhost";
 const ORIGIN = "http://localhost:4321";
@@ -378,9 +379,7 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
 
     const scanId = await runAndPersistScan(cookie, "example.org");
 
-    const [row] = await db
-      .select()
-      .from(schema.scanResources)
+    const [row] = await selectScanResources(db)
       .where(eq(schema.scanResources.id, `${scanId}_html_meta`))
       .limit(1);
     if (!row) throw new Error("html_meta resource row not found");
@@ -464,6 +463,88 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
     expect(robotsRow?.resourceHash).not.toBe(htmlMetaRow?.resourceHash);
   });
 
+  it("stores each distinct snapshot once and still reads every scan's report (migration 0054)", async () => {
+    const robots = "User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n";
+    let llms = "# First version\n";
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/robots.txt")) return makeResponse(200, robots);
+      if (url.endsWith("/llms.txt")) return makeResponse(200, llms);
+      if (url.endsWith("/llms-full.txt")) return makeResponse(404, "");
+      if (url.endsWith("/.well-known/rsl.xml")) return makeResponse(404, "");
+      if (url.endsWith("/sitemap.xml")) return makeResponse(404, "");
+      return makeResponse(200, "<html><head><title>dedup</title></head><body>same</body></html>");
+    }) as unknown as typeof fetch;
+
+    const blobsBefore = (
+      await db.select({ hash: schema.snapshotBlobs.hash }).from(schema.snapshotBlobs)
+    ).length;
+    const first = await runAndPersistScan(
+      (await signUpUser("Snapshot Dedup one")).cookie,
+      "dedup-one.example",
+    );
+    const blobsAfterFirst = (
+      await db.select({ hash: schema.snapshotBlobs.hash }).from(schema.snapshotBlobs)
+    ).length;
+    const second = await runAndPersistScan(
+      (await signUpUser("Snapshot Dedup two")).cookie,
+      "dedup-two.example",
+    );
+    const blobsAfterSecond = (
+      await db.select({ hash: schema.snapshotBlobs.hash }).from(schema.snapshotBlobs)
+    ).length;
+    llms = "# Second version\n";
+    const third = await runAndPersistScan(
+      (await signUpUser("Snapshot Dedup three")).cookie,
+      "dedup-three.example",
+    );
+    const blobsAfterThird = (
+      await db.select({ hash: schema.snapshotBlobs.hash }).from(schema.snapshotBlobs)
+    ).length;
+
+    // The first scan adds blobs; an identical rescan adds none; one changed file adds exactly one.
+    expect(blobsAfterFirst).toBeGreaterThan(blobsBefore);
+    expect(blobsAfterSecond).toBe(blobsAfterFirst);
+    expect(blobsAfterThird).toBe(blobsAfterSecond + 1);
+
+    const raw = await db
+      .select()
+      .from(schema.scanResources)
+      .where(eq(schema.scanResources.scanId, second));
+    const rawRobots = raw.find((r) => r.resourceType === "robots_txt");
+    expect(rawRobots?.snapshotText).toBeNull();
+    expect(rawRobots?.snapshotHash).toMatch(/^[0-9a-f]{64}$/);
+
+    const [firstRobots] = await selectScanResources(db).where(
+      eq(schema.scanResources.id, `${first}_robots_txt`),
+    );
+    expect(firstRobots?.snapshotText).toBe(robots);
+    const [thirdLlms] = await selectScanResources(db).where(
+      eq(schema.scanResources.id, `${third}_llms_txt`),
+    );
+    expect(thirdLlms?.snapshotText).toBe("# Second version\n");
+
+    const reportsBefore = await Promise.all(
+      [first, second, third].map((id) => getScanReport(db, id)),
+    );
+    for (const report of reportsBefore) expect(report).not.toBeNull();
+
+    // Restore drill (DISASTER_RECOVERY_RUNBOOK.md, "Rolling back past migration 0054"): copying
+    // the shared text back inline must reproduce every report exactly, byte for byte.
+    await db.run(sql`UPDATE scan_resources
+      SET snapshot_text = (SELECT b.text FROM snapshot_blobs b WHERE b.hash = scan_resources.snapshot_hash)
+      WHERE snapshot_text IS NULL AND snapshot_hash IS NOT NULL`);
+    const rehydrated = await db
+      .select()
+      .from(schema.scanResources)
+      .where(eq(schema.scanResources.id, `${second}_robots_txt`));
+    expect(rehydrated[0]?.snapshotText).toBe(robots);
+    const reportsAfter = await Promise.all(
+      [first, second, third].map((id) => getScanReport(db, id)),
+    );
+    expect(JSON.stringify(reportsAfter)).toBe(JSON.stringify(reportsBefore));
+  });
+
   it("stores sitemap as its already-computed SitemapValidation result, not the raw XML (Phase 11, RISK-007)", async () => {
     const { cookie } = await signUpUser("Sitemap Storage User");
 
@@ -481,9 +562,7 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
 
     const scanId = await runAndPersistScan(cookie, "example.io");
 
-    const [row] = await db
-      .select()
-      .from(schema.scanResources)
+    const [row] = await selectScanResources(db)
       .where(eq(schema.scanResources.id, `${scanId}_sitemap`))
       .limit(1);
     if (!row) throw new Error("sitemap resource row not found");

@@ -160,6 +160,24 @@ export async function persistScan(
       // docs/data/PHASE_11_RESOURCE_HASH_AND_DEDUPLICATION_POLICY.md for why
       // that's a separate, larger decision this phase defers.
       const resourceHash = await sha256Hex(fetchResult.body);
+      // Migration 0054 (storage plan, 2026-12-22): the stored snapshot is
+      // kept once per distinct content in `snapshot_blobs`, keyed by the
+      // SHA-256 of the stored text (not of the fetched body above, since
+      // html_meta and sitemap store derived evidence). The blob insert runs
+      // in the same batch as the row that references it, so the retention
+      // job's orphan sweep can never see one without the other.
+      const snapshotHash = await sha256Hex(snapshotText);
+      statements.push(
+        db
+          .insert(schema.snapshotBlobs)
+          .values({
+            hash: snapshotHash,
+            text: snapshotText,
+            byteLength: new TextEncoder().encode(snapshotText).length,
+            createdAt: fetchedAt,
+          })
+          .onConflictDoNothing(),
+      );
       statements.push(
         db.insert(schema.scanResources).values({
           id: resourceId,
@@ -174,7 +192,8 @@ export async function persistScan(
           durationMs: fetchResult.durationMs,
           truncated: fetchResult.truncated,
           resourceHash,
-          snapshotText,
+          snapshotText: null,
+          snapshotHash,
           fetchedAt,
         }),
       );

@@ -52,6 +52,17 @@ relevant headers, relevant HTML policy snippets, sitemap metadata) via `scan_res
 snapshot_text`, capped by the `max_body_size_bytes` runtime setting. It never stores a copy of
 an entire website.
 
+Since migration 0054 (2026-12-22) a scan stores each snapshot once per distinct content, in
+`snapshot_blobs` keyed by the SHA-256 of the stored text, and `scan_resources.snapshot_hash`
+points at it; rows written earlier keep their inline `snapshot_text`. Retention is unchanged: a
+scan's history lasts exactly as long as before. Once no remaining scan resource references a
+blob, the daily purge's `orphaned_snapshot_blobs` category deletes it, so an expired scan, an
+expired anonymous scan or a deleted account leaves no snapshot text behind beyond the next run.
+The `snapshot_hash` foreign key makes it impossible to delete a blob that a report still uses.
+Two customers who scan byte-identical public files share one blob; it is only ever read through
+a scan resource the reader is already allowed to see, and it outlives one customer's deletion
+only while another customer's retained scan still references it.
+
 ## IP addresses
 
 `ip_hash` columns (`sessions`, `security_events`) store an HMAC-SHA256 hash (keyed by

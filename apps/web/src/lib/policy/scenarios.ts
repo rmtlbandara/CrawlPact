@@ -12,6 +12,7 @@ import type {
 import { getRegistryVersionSnapshotMap } from "../registry-snapshot";
 import { resolveEvaluationRows } from "../registry-data";
 import { bytesToBase64Url } from "../base64url";
+import { selectScanResources } from "../scan-resources";
 
 /** The retained snapshot cap in persist-scan.ts — a snapshot this long may be truncated. */
 export const RETAINED_SNAPSHOT_CHARS = 100_000;
@@ -27,9 +28,7 @@ export type RetainedRobots =
  * the retention cap is not usable — it is never evaluated as a policy.
  */
 export async function loadRetainedRobots(db: Database, scanId: string): Promise<RetainedRobots> {
-  const [row] = await db
-    .select()
-    .from(schema.scanResources)
+  const [row] = await selectScanResources(db)
     .where(
       and(
         eq(schema.scanResources.scanId, scanId),

@@ -142,7 +142,21 @@ export const scanResources = sqliteTable("scan_resources", {
   truncated: integer("truncated", { mode: "boolean" }).notNull().default(false),
   errorCategory: text("error_category"),
   snapshotText: text("snapshot_text"),
+  // Migration 0054: new scans store the snapshot once in `snapshot_blobs` and
+  // reference it here; `snapshot_text` is then null. Read through
+  // `apps/web/src/lib/scan-resources.ts`, which returns whichever is present.
+  snapshotHash: text("snapshot_hash").references(() => snapshotBlobs.hash),
   fetchedAt: text("fetched_at").notNull(),
+});
+
+// Migration 0054: content-addressed snapshot text, shared by every scan
+// resource whose stored snapshot is byte-identical. Only public fetched
+// content lives here; access always goes through an owned scan_resources row.
+export const snapshotBlobs = sqliteTable("snapshot_blobs", {
+  hash: text("hash").primaryKey(),
+  text: text("text").notNull(),
+  byteLength: integer("byte_length").notNull(),
+  createdAt: text("created_at").notNull(),
 });
 
 export const scanCrawlerResults = sqliteTable("scan_crawler_results", {

@@ -610,6 +610,48 @@ async function purgeExpiredOAuthIntents(
  * Shared chunked delete for the December 2026 policy-workflow categories
  * below — the same bounded shape as every other category in this file.
  */
+/** Migration 0054: a shared snapshot blob that no scan resource references any more — its last
+ * scan aged out of retention, was an expired anonymous scan, or belonged to a purged account.
+ * Runs after every scan purge above. The `snapshot_hash` foreign key means a still-referenced
+ * blob can never be deleted here (the statement would fail instead), and a new scan inserts its
+ * blob in the same batch as the row that references it, so the sweep never races a write. */
+async function purgeOrphanedSnapshotBlobs(
+  db: Database,
+  dryRun: boolean,
+  chunkSize: number,
+  maxChunks: number,
+): Promise<CategoryResult> {
+  const unreferenced = sql`NOT EXISTS (SELECT 1 FROM scan_resources r WHERE r.snapshot_hash = ${schema.snapshotBlobs.hash})`;
+  if (dryRun) {
+    const [row] = await db.select({ n: count() }).from(schema.snapshotBlobs).where(unreferenced);
+    return { ...emptyCategoryResult(), wouldAffect: Number(row?.n ?? 0) };
+  }
+  let affected = 0;
+  let lastChunkFull = false;
+  for (let i = 0; i < maxChunks; i++) {
+    const chunk = db
+      .select({ hash: schema.snapshotBlobs.hash })
+      .from(schema.snapshotBlobs)
+      .where(unreferenced)
+      .limit(chunkSize);
+    const result = await db
+      .delete(schema.snapshotBlobs)
+      .where(inArray(schema.snapshotBlobs.hash, chunk))
+      .returning({ hash: schema.snapshotBlobs.hash });
+    affected += result.length;
+    lastChunkFull = result.length === chunkSize;
+    if (!lastChunkFull) break;
+  }
+  const backlogRemaining = lastChunkFull
+    ? await hasRowsMatching(
+        db.select({ n: count() }).from(schema.snapshotBlobs).where(unreferenced) as Promise<
+          { n: number }[]
+        >,
+      )
+    : false;
+  return { ...emptyCategoryResult(), affected, backlogRemaining };
+}
+
 async function chunkedDelete(
   db: Database,
   table: SQLiteTable & { id: unknown },
@@ -729,6 +771,7 @@ const CATEGORIES = [
   "domain_scans",
   "deleted_accounts",
   "expired_entitlements",
+  "orphaned_snapshot_blobs",
   "orphaned_agency_logos",
   "expired_product_events",
   "expired_pilot_feedback_comments",
@@ -797,6 +840,7 @@ export async function runDataRetentionPurge(
     domain_scans: () => purgeExpiredDomainScans(db, now, dryRun, chunkSize, maxChunks),
     deleted_accounts: () => purgeDeletedAccounts(db, now, dryRun, chunkSize, maxChunks),
     expired_entitlements: () => revertExpiredEntitlements(db, now, dryRun, chunkSize, maxChunks),
+    orphaned_snapshot_blobs: () => purgeOrphanedSnapshotBlobs(db, dryRun, chunkSize, maxChunks),
     orphaned_agency_logos: () => purgeOrphanedAgencyLogos(db, options.agencyLogosBucket, dryRun),
     expired_product_events: () => purgeExpiredProductEvents(db, now, dryRun, chunkSize, maxChunks),
     expired_pilot_feedback_comments: () =>

@@ -1,5 +1,12 @@
 # Phase 11 resource hash and deduplication policy
 
+> **Superseded in part on 2026-12-22 (migration 0054).** The duplication rate this document said
+> to measure first was measured: production held 976 `scan_resources` snapshots with 103 distinct
+> contents (5.92 MB stored, 0.65 MB unique). Strategy 2 below (a shared snapshot table) is now
+> implemented, keyed by the SHA-256 of the stored snapshot text rather than `resource_hash`, with
+> the orphan sweep this document asked for (`orphaned_snapshot_blobs` in `lib/data-retention.ts`)
+> and a foreign key that prevents deleting a referenced blob. See `DATA_RETENTION.md`.
+
 Stage 11C. `scan_resources.resource_hash` (added by an earlier migration, previously never
 populated — confirmed via grep before this phase) is now populated for every fetched resource.
 This document records the three deduplication strategies considered for it and which one this
