@@ -15,6 +15,12 @@ import { requireAppOrigin, toAppUrl } from "../lib/origin";
 const db = createDb(getEnv().DB);
 const env = getEnv();
 const session = await getPageSession(db, Astro.request);
+// RISK-008 (docs/performance/PUBLIC_CACHE_POLICY.md): a signed-out render is identical for every
+// visitor, so it may be shared for 5 minutes. A signed-in render keeps the private default. The
+// edge cache never serves or stores a request that carries any cookie (lib/edge-cache.ts).
+if (session === null) {
+  Astro.response.headers.set("Cache-Control", "public, max-age=300");
+}
 const catalog = await getPlanCatalog(db, env.PADDLE_ENVIRONMENT);
 // Phase 4 (controlled production cutover): this page is apex-only — every
 // link to `/sign-in`/`/app/billing` must point directly at the app host

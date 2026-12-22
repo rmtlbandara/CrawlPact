@@ -21,6 +21,7 @@ import {
 } from "./lib/route-ownership";
 import { LEGACY_REDIRECT_STATUS, resolveLegacyAppRedirectTarget } from "./lib/legacy-redirect";
 import { readSessionToken } from "./lib/auth/session";
+import { defaultEdgeCache, serveWithEdgeCache } from "./lib/edge-cache";
 
 /**
  * Custom Worker entry point (ADR-0001). Delegates ordinary requests to
@@ -575,7 +576,16 @@ export async function fetchWithPreviewSearchIsolation(
     }
   }
 
-  const response = await handle(effectiveRequest, env, ctx);
+  // RISK-008: a repeat anonymous read of a public page that declared itself
+  // shareable (`Cache-Control: public, max-age=N`) is served from the edge
+  // cache instead of being rendered again. See lib/edge-cache.ts.
+  const response = await serveWithEdgeCache(
+    effectiveRequest,
+    surface,
+    ctx,
+    defaultEdgeCache(),
+    () => handle(effectiveRequest, env, ctx),
+  );
   if (env.PUBLIC_APP_ENV !== "preview") {
     return response;
   }
