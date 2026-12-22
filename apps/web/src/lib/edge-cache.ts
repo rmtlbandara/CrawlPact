@@ -80,15 +80,53 @@ export function isEdgeCacheableResponse(response: Response): boolean {
   if (directives.some((d) => d === "private" || d === "no-store" || d === "no-cache")) {
     return false;
   }
-  const maxAge = directives.find((d) => d.startsWith("max-age="));
-  const seconds = maxAge ? Number(maxAge.slice("max-age=".length)) : Number.NaN;
-  return Number.isInteger(seconds) && seconds > 0;
+  const seconds = maxAgeSeconds(response.headers.get("Cache-Control"));
+  return seconds !== null && seconds > 0;
 }
+
+function maxAgeSeconds(cacheControl: string | null): number | null {
+  const directive = (cacheControl ?? "")
+    .toLowerCase()
+    .split(",")
+    .map((d) => d.trim())
+    .find((d) => d.startsWith("max-age="));
+  const seconds = directive ? Number(directive.slice("max-age=".length)) : Number.NaN;
+  return Number.isInteger(seconds) ? seconds : null;
+}
+
+// Stored only on the cached copy, never sent to a visitor. Cloudflare rewrites
+// `Cache-Control` on responses it serves from cache to the zone's Browser Cache
+// TTL (seen on preview on 2026-12-22: `max-age=300` came back as
+// `max-age=14400`), so the page's own value is kept here and restored on a hit,
+// together with the time it was stored so a copy older than the page's own
+// `max-age` is never served, whatever TTL the edge applied.
+const ORIGINAL_CACHE_CONTROL_HEADER = "X-CrawlPact-Original-Cache-Control";
+const STORED_AT_HEADER = "X-CrawlPact-Stored-At";
 
 function withStatus(response: Response, status: "HIT" | "MISS"): Response {
   const labelled = new Response(response.body, response);
   labelled.headers.set(EDGE_CACHE_STATUS_HEADER, status);
   return labelled;
+}
+
+/** The cached copy as the page sent it, or `null` when it is older than the page allowed. */
+function restoreCached(cached: Response, now: number): Response | null {
+  const original = cached.headers.get(ORIGINAL_CACHE_CONTROL_HEADER);
+  const storedAt = Number(cached.headers.get(STORED_AT_HEADER));
+  const maxAge = maxAgeSeconds(original);
+  if (
+    !original ||
+    !Number.isFinite(storedAt) ||
+    maxAge === null ||
+    now - storedAt >= maxAge * 1000
+  ) {
+    return null;
+  }
+  const restored = withStatus(cached, "HIT");
+  restored.headers.set("Cache-Control", original);
+  restored.headers.delete(ORIGINAL_CACHE_CONTROL_HEADER);
+  restored.headers.delete(STORED_AT_HEADER);
+  return restored;
 }
 
 type EdgeCache = Pick<Cache, "match" | "put">;
@@ -104,6 +142,7 @@ export async function serveWithEdgeCache(
   ctx: Pick<ExecutionContext, "waitUntil">,
   cache: EdgeCache | undefined,
   render: () => Promise<Response>,
+  now: () => number = Date.now,
 ): Promise<Response> {
   const key = cache ? edgeCacheKey(request, surface) : null;
   if (!cache || !key) {
@@ -112,8 +151,9 @@ export async function serveWithEdgeCache(
 
   try {
     const cached = await cache.match(key);
-    if (cached) {
-      return withStatus(cached, "HIT");
+    const restored = cached ? restoreCached(cached, now()) : null;
+    if (restored) {
+      return restored;
     }
   } catch (error) {
     console.error("edge cache match failed:", error);
@@ -123,7 +163,10 @@ export async function serveWithEdgeCache(
   if (!isEdgeCacheableResponse(response)) {
     return response;
   }
-  const stored = response.clone();
+  const copy = response.clone();
+  const stored = new Response(copy.body, copy);
+  stored.headers.set(ORIGINAL_CACHE_CONTROL_HEADER, response.headers.get("Cache-Control") ?? "");
+  stored.headers.set(STORED_AT_HEADER, String(now()));
   ctx.waitUntil(
     cache.put(key, stored).catch((error: unknown) => {
       console.error("edge cache put failed:", error);

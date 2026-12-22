@@ -171,7 +171,12 @@ above. Both conditions must hold:
    middleware above means nothing else qualifies.
 
 The page's own `max-age` is the edge TTL, so freshness is exactly what this document already
-promised browsers. A hit or a stored miss carries `X-CrawlPact-Edge-Cache: HIT` or `MISS`, so a
+promised browsers. Preview showed on 2026-12-22 that Cloudflare rewrites `Cache-Control` on a
+response it serves from cache to the zone's Browser Cache TTL (`max-age=300` came back as
+`max-age=14400`). The stored copy therefore carries the page's own value and the time it was
+stored in two internal headers. A hit restores the original `Cache-Control`, removes both
+headers, and is refused (the page renders again) once the copy is older than the page's own
+`max-age`, whatever TTL the edge applied. A hit or a stored miss carries `X-CrawlPact-Edge-Cache: HIT` or `MISS`, so a
 preview check can tell them apart. A cache error is logged and the page is rendered normally. The
 cache key is the origin and path, and because a URL with a query string never uses the cache, a
 UTM-tagged or cache-busting URL simply renders as before.
