@@ -15,11 +15,14 @@ DROP VIEW appsumo_account_policy;
 DROP VIEW appsumo_account_licenses;
 -- The earliest window among the account's own claimed keys in the chain applies, so a later
 -- upgrade or re-activation cannot extend it. An ordinary account sees a qa: grant only with a window.
+-- Expiry moves changed_at (the 30-day retention transition) only when it removed an otherwise
+-- effective grant, so an earlier refund keeps its own transition date.
 CREATE VIEW appsumo_account_licenses AS
  SELECT user_id,key_hash,tier,
  CASE WHEN reviewer_until<=strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN 'inactive'
  WHEN state='unmapped' AND tier IS NOT NULL THEN 'active' ELSE state END AS state,
- CASE WHEN reviewer_until<=strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN max(changed_at,reviewer_until)
+ CASE WHEN reviewer_until<=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ AND (state='active' OR (state='unmapped' AND tier IS NOT NULL)) THEN max(changed_at,reviewer_until)
  ELSE changed_at END AS changed_at,
  reviewer_until
  FROM (SELECT g.user_id,l.key_hash,l.tier,l.state,l.changed_at,u.is_internal_test AS internal,

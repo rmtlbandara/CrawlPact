@@ -13,6 +13,7 @@ import {
   digest,
   explainRedeemFailure,
   issueClaim,
+  reconcileExpiredReviewerDomains,
   redeem,
   reviewerAccessDays,
   type LicenseEvent,
@@ -28,6 +29,8 @@ import { DELETE as revokeReportLink } from "../../src/pages/api/app/report-share
 import { getShareForToken } from "../../src/lib/sharing";
 import { ctx, getRequest, jsonRequest } from "./test-helpers";
 import { POST } from "../../src/pages/api/appsumo/webhook";
+import { POST as lookup } from "../../src/pages/api/admin/appsumo-lookup";
+import { trackEvent } from "../../src/lib/analytics";
 
 let env: Cloudflare.Env;
 vi.mock("../../src/lib/env", () => ({ getEnv: () => env }));
@@ -73,6 +76,11 @@ const claim = (key: string) => issueClaim(env.DB, key);
 const link = async (user: string, key: string, days: number | null = WINDOW) =>
   redeem(env.DB, user, await claim(key), days);
 const plan = (user: string) => getPlan(createDb(h.db), "free", user);
+const endWindow = async (key: string, at = "2020-01-01T00:00:00.000Z") =>
+  h.db
+    .prepare("UPDATE appsumo_licenses SET reviewer_until=? WHERE key_hash=?")
+    .bind(at, "qa:" + (await digest(key)))
+    .run();
 const until = async (key: string) =>
   h.db
     .prepare("SELECT reviewer_until FROM appsumo_licenses WHERE key_hash=?")
@@ -387,5 +395,202 @@ describe("AppSumo reviewer redemption", () => {
       env.APPSUMO_STAGE = original;
     }
     expect((await plan(reviewer)).id).toBe("free");
+  });
+
+  // Regression tests for the independent review of PR #337.
+  it("restores a surviving plan's cadence and pauses excess domains at the sweep after the window", async () => {
+    const paid = await account(false, "solo"),
+      unpaid = await account(),
+      db = createDb(h.db);
+    const keys = [crypto.randomUUID(), crypto.randomUUID()];
+    const owned: Record<string, string[]> = {};
+    for (const [i, user] of [paid, unpaid].entries()) {
+      expect((await deliver(order(keys[i]!, 4))).status).toBe(200);
+      expect(await link(user, keys[i]!)).toBe(true);
+      owned[user] = [];
+      for (let n = 0; n < 6; n++) {
+        const origin = `https://s${i}-${n}.example.org`;
+        const saved = await createDomain(db, user, {
+          canonicalOrigin: origin,
+          originalInput: origin,
+          displayName: "Fixture",
+          groupId: null,
+          preset: undefined,
+          savedDomainLimit: 20,
+          monitoringFrequency: "weekly",
+        });
+        if (!saved.ok) throw new Error("fixture setup failed");
+        owned[user]!.push(saved.domain.id);
+      }
+      await endWindow(keys[i]!);
+    }
+    const state = (id: string) =>
+      h.db
+        .prepare("SELECT monitoring_state AS s,monitoring_frequency AS f FROM domains WHERE id=?")
+        .bind(id)
+        .first<{ s: string; f: string }>();
+    // No delivery arrives when a window ends, so the stored weekly cadence is still in place.
+    expect(await state(owned[paid]![0]!)).toEqual({ s: "active", f: "weekly" });
+    await reconcileExpiredReviewerDomains(env.DB, new Date().toISOString());
+    const solo = await getPlan(db, "solo");
+    expect(await state(owned[paid]![0]!)).toEqual({ s: "active", f: solo.monitoringFrequency });
+    expect((await state(owned[paid]![solo.savedDomainLimit]!))?.s).toBe("paused");
+    const free = await getPlan(db, "free");
+    for (const id of owned[unpaid]!.slice(free.savedDomainLimit))
+      expect((await state(id))?.s).toBe("paused");
+    // Idempotent: a second sweep changes nothing.
+    const snapshot = () =>
+      h.db
+        .prepare(
+          "SELECT id,monitoring_state,monitoring_frequency,next_scan_at FROM domains WHERE owner_user_id IN (?,?) ORDER BY id",
+        )
+        .bind(paid, unpaid)
+        .all();
+    const before = (await snapshot()).results;
+    await reconcileExpiredReviewerDomains(env.DB, new Date().toISOString());
+    expect((await snapshot()).results).toEqual(before);
+  });
+
+  it("refuses to relink a license whose review window has ended", async () => {
+    const key = crypto.randomUUID(),
+      reviewer = await account(),
+      other = await account();
+    expect((await deliver(order(key, 3))).status).toBe(200);
+    expect(await link(reviewer, key)).toBe(true);
+    await endWindow(key);
+    for (const user of [reviewer, other]) {
+      const proof = await claim(key);
+      expect(await redeem(env.DB, user, proof, WINDOW)).toBe(false);
+      expect(await explainRedeemFailure(env.DB, user, proof, WINDOW)).toBe(
+        user === reviewer ? "review_ended" : "owned",
+      );
+    }
+    expect((await plan(reviewer)).id).toBe("free");
+    // A fresh activation of the same key does not reopen the window either.
+    expect((await deliver(order(key, 3, "activate", 20))).status).toBe(200);
+    expect(await link(reviewer, key)).toBe(false);
+    expect((await plan(reviewer)).id).toBe("free");
+  });
+
+  it("keeps a refund's retention transition time when the window later passes", async () => {
+    const [active, refunded] = [crypto.randomUUID(), crypto.randomUUID()];
+    const a = await account(),
+      r = await account();
+    for (const [key, user] of [
+      [active, a],
+      [refunded, r],
+    ] as const) {
+      expect((await deliver(order(key, 4))).status).toBe(200);
+      expect(await link(user, key)).toBe(true);
+    }
+    expect((await deliver(order(refunded, 4, "deactivate", 20))).status).toBe(200);
+    for (const key of [active, refunded])
+      await h.db
+        .prepare(
+          "UPDATE appsumo_licenses SET changed_at='2025-01-01T00:00:00.000Z',reviewer_until='2026-01-01T00:00:00.000Z' WHERE key_hash=?",
+        )
+        .bind("qa:" + (await digest(key)))
+        .run();
+    const view = (user: string) =>
+      h.db
+        .prepare("SELECT state,changed_at FROM appsumo_account_licenses WHERE user_id=?")
+        .bind(user)
+        .first();
+    // An active license that expires changes at the window's end; a refunded one already changed.
+    expect(await view(a)).toEqual({ state: "inactive", changed_at: "2026-01-01T00:00:00.000Z" });
+    expect(await view(r)).toEqual({ state: "inactive", changed_at: "2025-01-01T00:00:00.000Z" });
+  });
+
+  it("keeps the review window when the same owner relinks after reclassification", async () => {
+    const key = crypto.randomUUID(),
+      reviewer = await account();
+    expect((await deliver(order(key, 2))).status).toBe(200);
+    expect(await link(reviewer, key)).toBe(true);
+    const ends = await until(key);
+    expect(ends).not.toBeNull();
+    await h.db.prepare("UPDATE users SET is_internal_test=1 WHERE id=?").bind(reviewer).run();
+    expect(await link(reviewer, key, null)).toBe(true);
+    expect(await until(key)).toBe(ends);
+    await h.db.prepare("UPDATE users SET is_internal_test=0 WHERE id=?").bind(reviewer).run();
+    expect((await plan(reviewer)).id).toBe("as231510_2");
+  });
+
+  it("holds a quarantined replacement for support instead of reporting it pending", async () => {
+    const old = crypto.randomUUID(),
+      accepted = crypto.randomUUID(),
+      fork = crypto.randomUUID(),
+      reviewer = await account();
+    expect((await deliver(order(old, 1, "activate", 1))).status).toBe(200);
+    expect(await link(reviewer, old)).toBe(true);
+    expect(
+      (await deliver({ ...order(accepted, 2, "upgrade", 20), prev_license_key: old })).status,
+    ).toBe(200);
+    expect(
+      (await deliver({ ...order(fork, 4, "upgrade", 30), prev_license_key: old })).status,
+    ).toBe(200);
+    const proof = await claim(fork);
+    const other = await account();
+    expect(await redeem(env.DB, other, proof, WINDOW)).toBe(false);
+    expect(await explainRedeemFailure(env.DB, other, proof, WINDOW)).toBe("held");
+    expect((await plan(other)).id).toBe("free");
+  });
+
+  it("shows support the review window and effective state, and marks reviewer events synthetic", async () => {
+    const key = crypto.randomUUID(),
+      reviewer = await account(),
+      admin = await account();
+    expect((await deliver(order(key, 4))).status).toBe(200);
+    expect(await link(reviewer, key)).toBe(true);
+    await h.db.prepare("UPDATE users SET is_admin=1 WHERE id=?").bind(admin).run();
+    await h.db
+      .prepare(
+        "INSERT OR IGNORE INTO admin_roles(id,name,description) VALUES ('support_viewer','Support','Fixture')",
+      )
+      .run();
+    await h.db
+      .prepare(
+        "INSERT INTO admin_role_assignments(id,user_id,role_id) VALUES (?,?,'support_viewer')",
+      )
+      .bind(crypto.randomUUID(), admin)
+      .run();
+    const { token } = await createSession(createDb(h.db), admin, { isAdminSession: true });
+    const read = async () => {
+      const response = await lookup(
+        ctx(
+          jsonRequest(
+            "http://x/api/admin/appsumo-lookup",
+            "POST",
+            { licenseKey: key, test: true },
+            "crawlpact_session=" + token,
+          ),
+        ),
+      );
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      expect(body).not.toContain(key);
+      return JSON.parse(body).data.license;
+    };
+    const ends = await until(key);
+    expect(await read()).toMatchObject({
+      state: "active",
+      effectiveState: "active",
+      reviewerUntil: ends,
+    });
+    await endWindow(key);
+    expect(await read()).toMatchObject({ state: "active", effectiveState: "inactive" });
+
+    const db = createDb(h.db);
+    await trackEvent(db, "pricing_viewed", { userId: reviewer });
+    const ordinary = await account();
+    await trackEvent(db, "pricing_viewed", { userId: ordinary });
+    const source = (user: string) =>
+      h.db
+        .prepare(
+          "SELECT sample_source FROM product_events WHERE user_id=? ORDER BY created_at DESC",
+        )
+        .bind(user)
+        .first("sample_source");
+    expect(await source(reviewer)).toBe("synthetic");
+    expect(await source(ordinary)).toBe("real");
   });
 });

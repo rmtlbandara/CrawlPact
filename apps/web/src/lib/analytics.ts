@@ -301,7 +301,11 @@ export async function trackEvent(
     properties: fields.properties ? JSON.stringify(fields.properties) : null,
     sampleSource:
       fields.userId && fields.sampleSource !== "synthetic"
-        ? sql`CASE WHEN EXISTS(SELECT 1 FROM users WHERE id=${fields.userId} AND is_internal_test=1) THEN 'synthetic' ELSE 'real' END`
+        ? // Internal test accounts and AppSumo reviewer accounts (any claimed review window) are
+          // partner or QA activity, not customer engagement.
+          sql`CASE WHEN EXISTS(SELECT 1 FROM users WHERE id=${fields.userId} AND is_internal_test=1)
+            OR EXISTS(SELECT 1 FROM appsumo_licenses WHERE owner_id=${fields.userId} AND reviewer_until IS NOT NULL)
+            THEN 'synthetic' ELSE 'real' END`
         : (fields.sampleSource ?? "real"),
     createdAt: new Date().toISOString(),
   });

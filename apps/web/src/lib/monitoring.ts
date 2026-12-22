@@ -2,6 +2,7 @@ import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import type { PolicyPreset } from "@crawlpact/policy";
+import { reconcileExpiredReviewerDomains } from "./billing/appsumo";
 import { recordScheduledScanOutcome } from "./domains";
 import { createNotificationOnce, upsertGroupedNotification } from "./notifications";
 import { buildPolicyChangeNotificationIntent } from "./notification-intents";
@@ -436,6 +437,9 @@ export async function runMonitoringSweep(
     "monitoring_failure_pause_threshold",
     FAILURE_PAUSE_THRESHOLD,
   );
+  // An AppSumo reviewer window ends without a webhook; bring those owners' domains back to their
+  // surviving plan before selecting due work, or a stored cadence would block them indefinitely.
+  await reconcileExpiredReviewerDomains(db.$client, now.toISOString());
   const dueDomains = await claimDueDomains(db, batchSize, now, claimLockMinutes);
   let scansCompleted = 0;
   let scansFailed = 0;

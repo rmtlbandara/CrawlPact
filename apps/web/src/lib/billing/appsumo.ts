@@ -68,6 +68,17 @@ function reconcileDomains(db: D1Database, ownerQuery: string, ...values: string[
     )
     .bind(...values);
 }
+/** A reviewer window ends without a delivery. Re-derive those owners' monitored domains, keeping
+ * user pauses, so a surviving paid plan keeps its own cadence and excess origins pause. Idempotent:
+ * only active domains whose stored cadence or inclusion disagrees with the policy change. */
+export async function reconcileExpiredReviewerDomains(db: D1Database, nowIso: string) {
+  await reconcileDomains(
+    db,
+    "SELECT user_id FROM appsumo_account_licenses WHERE reviewer_until<=?",
+    nowIso,
+  ).run();
+}
+
 /** Keep scheduled domains within the combined rights when another source changes. */
 export async function updateBaseEntitlement(
   db: D1Database,
@@ -423,7 +434,7 @@ export async function redeem(
       .prepare(
         `UPDATE appsumo_licenses AS l SET claimed=1,owner_id=?1,
  reviewer_until=CASE WHEN substr(l.key_hash,1,3)='qa:'
- AND (SELECT is_internal_test FROM users WHERE id=?1)=0 THEN coalesce(l.reviewer_until,?4) END
+ AND (SELECT is_internal_test FROM users WHERE id=?1)=0 THEN coalesce(l.reviewer_until,?4) ELSE l.reviewer_until END
  WHERE key_hash=?5 AND key_hash=(SELECT ${namespace}||p.license_digest
  FROM users u,appsumo_claims p WHERE u.id=?1 AND u.status='active' AND u.deleted_at IS NULL
  AND p.token_hash=?2 AND p.expires_at>?3
@@ -431,11 +442,12 @@ export async function redeem(
  AND state='active' AND tier IS NOT NULL
  AND NOT EXISTS(${quarantinedRoot})
  AND NOT EXISTS(SELECT 1 FROM appsumo_licenses n WHERE n.predecessor=l.key_hash)
+ AND NOT EXISTS(SELECT 1 FROM appsumo_licenses w WHERE w.root_hash=l.root_hash AND w.reviewer_until<=?6)
  AND EXISTS(SELECT 1 FROM appsumo_lineage c WHERE c.key_hash=l.key_hash AND NOT EXISTS(
  SELECT 1 FROM appsumo_lineage siblings JOIN appsumo_licenses s USING(key_hash)
  WHERE siblings.root=c.root AND s.claimed=1 AND s.owner_id IS NOT ?1))`,
       )
-      .bind(userId, proof, now, until, candidate.key),
+      .bind(userId, proof, now, until, candidate.key, new Date(now).toISOString()),
     db.prepare("DELETE FROM appsumo_claims WHERE token_hash=? AND changes()>0").bind(proof),
     db
       .prepare(
@@ -449,7 +461,14 @@ export async function redeem(
 }
 
 export type RedeemFailure =
-  "expired" | "account" | "pending" | "inactive" | "owned" | "reviewer_unavailable" | "held";
+  | "expired"
+  | "account"
+  | "pending"
+  | "inactive"
+  | "owned"
+  | "reviewer_unavailable"
+  | "review_ended"
+  | "held";
 
 /** Read-only reason for a failed link, for the customer-facing recovery message. Never a key or owner. */
 export async function explainRedeemFailure(
@@ -465,7 +484,9 @@ export async function explainRedeemFailure(
  t.state,t.tier,t.claimed,
  EXISTS(SELECT 1 FROM appsumo_licenses n WHERE n.predecessor=t.key_hash) AS replaced,
  EXISTS(SELECT 1 FROM appsumo_licenses s WHERE s.root_hash=t.root_hash AND s.claimed=1 AND s.owner_id IS NOT u.id) AS foreign_owner,
- EXISTS(SELECT 1 FROM appsumo_receipts r WHERE r.key_hash=t.root_hash AND r.hold_reason='replacement_conflict') AS quarantined
+ EXISTS(SELECT 1 FROM appsumo_receipts r WHERE r.key_hash IN (t.key_hash,t.root_hash)
+ AND r.hold_reason='replacement_conflict' AND r.resolved_at IS NULL) AS quarantined,
+ EXISTS(SELECT 1 FROM appsumo_licenses w WHERE w.root_hash=t.root_hash AND w.reviewer_until<=?5) AS review_ended
  FROM appsumo_claims p JOIN users u ON u.id=?1
  LEFT JOIN appsumo_licenses q ON q.key_hash='qa:'||p.license_digest
  LEFT JOIN appsumo_licenses v ON v.key_hash='live:'||p.license_digest
@@ -473,7 +494,7 @@ export async function explainRedeemFailure(
  THEN q.key_hash ELSE v.key_hash END
  WHERE p.token_hash=?2 AND p.expires_at>?4`,
     )
-    .bind(userId, await digest(token), reviewerDays, Date.now())
+    .bind(userId, await digest(token), reviewerDays, Date.now(), new Date().toISOString())
     .first<{
       internal: number;
       usable: number;
@@ -485,6 +506,7 @@ export async function explainRedeemFailure(
       replaced: number;
       foreign_owner: number;
       quarantined: number;
+      review_ended: number;
     }>();
   if (!row) return "expired";
   if (!row.usable) return "account";
@@ -492,9 +514,10 @@ export async function explainRedeemFailure(
   if (!row.internal && !row.has_live && row.has_qa && reviewerDays === null)
     return "reviewer_unavailable";
   if (row.foreign_owner) return "owned";
+  if (row.quarantined) return "held";
+  if (row.review_ended) return "review_ended";
   if (row.state === null || row.state === "pending") return "pending";
   if (row.state === "inactive") return "inactive";
   if (row.replaced) return "expired";
-  if (row.quarantined || row.tier === null || row.state === "unmapped") return "held";
   return "held";
 }
