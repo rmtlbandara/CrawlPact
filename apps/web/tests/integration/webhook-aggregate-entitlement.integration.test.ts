@@ -1,5 +1,6 @@
 import { applyDelivery, issueClaim, redeem } from "../../src/lib/billing/appsumo";
 import { getPlan } from "../../src/lib/plan";
+import { runDataRetentionPurge } from "../../src/lib/data-retention";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import type { D1Database } from "@cloudflare/workers-types";
@@ -273,6 +274,63 @@ describe("Webhook entitlement reconciliation uses aggregate billing state (real 
     expect(
       [(await getDomain(first)).monitoringState, (await getDomain(second)).monitoringState].sort(),
     ).toEqual(["active", "paused"]);
+  });
+  it("keeps a separately funded Paddle subscription through an AppSumo refund and its retention grace period", async () => {
+    const user = await signUpTestUser("Subscription survives lifetime refund fixture");
+    const { billingCustomerId, paddleCustomerId } = await setupCustomer(user, "pro");
+    await seedSubscription(billingCustomerId, {
+      paddleSubscriptionId: "sub_survives_appsumo_refund",
+      planId: "pro",
+      paddlePriceId: "pri_pro_test",
+    });
+    const first = await seedDomain(user, "weekly"),
+      second = await seedDomain(user, "weekly");
+    const paddleOnly = await getPlan(db, "pro", user);
+    const states = async () => [
+      (await getDomain(first)).monitoringState,
+      (await getDomain(second)).monitoringState,
+    ];
+    const before = await states();
+    const names = JSON.stringify(["Bound A", "Bound B", "Bound C", "Bound D"]);
+    const key = crypto.randomUUID();
+    const license = (event: "activate" | "deactivate", time: number) => ({
+      event,
+      license_key: key,
+      tier: 4,
+      event_timestamp: time,
+      created_at: 1,
+      partner_plan_name: "Bound D",
+    });
+    await applyDelivery(mockEnv.DB, license("activate", 1), names);
+    expect(await redeem(mockEnv.DB, user, await issueClaim(mockEnv.DB, key))).toBe(true);
+    expect((await getPlan(db, "pro", user)).id).toBe("as231510_4");
+
+    await applyDelivery(mockEnv.DB, license("deactivate", 2), names);
+    expect((await getUser(user)).planId).toBe("pro");
+    expect(await getPlan(db, "pro", user)).toEqual(paddleOnly);
+    expect(await states()).toEqual(before);
+
+    // The refunded licence's history grace period ends without touching the paid source.
+    await runDataRetentionPurge(db, new Date(Date.now() + 31 * 86400000));
+    expect((await getUser(user)).planId).toBe("pro");
+    expect(await getPlan(db, "pro", user)).toEqual(paddleOnly);
+
+    // A later Paddle event for the same subscription still re-derives the paid plan.
+    expect(
+      (
+        await postWebhook(
+          cancelPayload({
+            eventId: "evt_after_appsumo_refund",
+            paddleSubscriptionId: "sub_survives_appsumo_refund",
+            paddleCustomerId,
+            occurredAt: "2026-12-22T00:00:00Z",
+            status: "active",
+          }),
+        )
+      ).ok,
+    ).toBe(true);
+    expect((await getUser(user)).planId).toBe("pro");
+    expect(await states()).toEqual(before);
   });
   it("cancelling one of two active subscriptions never downgrades the account — the remaining one still controls entitlement", async () => {
     const userId = await signUpTestUser("Aggregate Two Active Cancel One");
