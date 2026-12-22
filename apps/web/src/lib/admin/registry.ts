@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
@@ -416,23 +416,37 @@ export { computeSemanticDiff, type RegistrySemanticDiff };
  */
 export async function getAffectedDomains(db: Database, changedCrawlerIds: string[]) {
   if (changedCrawlerIds.length === 0) return [];
-  const rows = await db
+  // Domains first, then each bounded set of latest scans. Joining the view directly makes SQLite
+  // materialize every scan's evaluation (migration 0055).
+  const domains = await db
     .select({
       domainId: schema.domains.id,
       canonicalOrigin: schema.domains.canonicalOrigin,
       ownerUserId: schema.domains.ownerUserId,
+      lastScanId: schema.domains.lastScanId,
     })
     .from(schema.domains)
-    .innerJoin(
-      schema.scanCrawlerResultsAll,
-      eq(schema.scanCrawlerResultsAll.scanId, schema.domains.lastScanId),
-    )
-    .where(
-      and(
-        isNull(schema.domains.deletedAt),
-        inArray(schema.scanCrawlerResultsAll.crawlerId, changedCrawlerIds),
-      ),
-    );
+    .where(and(isNull(schema.domains.deletedAt), isNotNull(schema.domains.lastScanId)));
+  const changed = new Set(changedCrawlerIds);
+  const affectedScans = new Set<string>();
+  const scanIds = [...new Set(domains.map((d) => d.lastScanId as string))];
+  for (let i = 0; i < scanIds.length; i += 90) {
+    const results = await db
+      .select({
+        scanId: schema.scanCrawlerResultsAll.scanId,
+        crawlerId: schema.scanCrawlerResultsAll.crawlerId,
+      })
+      .from(schema.scanCrawlerResultsAll)
+      .where(inArray(schema.scanCrawlerResultsAll.scanId, scanIds.slice(i, i + 90)));
+    for (const r of results) if (changed.has(r.crawlerId)) affectedScans.add(r.scanId);
+  }
+  const rows = domains
+    .filter((d) => affectedScans.has(d.lastScanId as string))
+    .map(({ domainId, canonicalOrigin, ownerUserId }) => ({
+      domainId,
+      canonicalOrigin,
+      ownerUserId,
+    }));
 
   const unique = new Map(rows.map((r) => [r.domainId, r]));
   return [...unique.values()];

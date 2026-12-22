@@ -20,6 +20,8 @@ const { persistScan } = await import("../../src/lib/persist-scan");
 const { getScanReport } = await import("../../src/lib/get-scan-report");
 const { selectScanResources } = await import("../../src/lib/scan-resources");
 const { runDataRetentionPurge } = await import("../../src/lib/data-retention");
+const { listAllDomains } = await import("../../src/lib/admin/domains");
+const { getAffectedDomains } = await import("../../src/lib/admin/registry");
 
 const RP_ID = "localhost";
 const ORIGIN = "http://localhost:4321";
@@ -574,7 +576,10 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
     const searchBot = registry.crawlers.find((c) => c.purpose === "search");
     if (!searchBot) throw new Error("no search crawler in test registry");
     robots = `User-agent: ${searchBot.userAgentToken}\nDisallow: /\n\nUser-agent: *\nAllow: /\n`;
-    const scan = async (rulesetVersionId = registry.rulesetVersionId) => {
+    const scan = async (
+      rulesetVersionId = registry.rulesetVersionId,
+      evaluationBlobMaxBytes?: number,
+    ) => {
       const result = await runAudit(
         created.data.canonicalOrigin,
         "maximum_ai_visibility",
@@ -593,6 +598,7 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
           rulesetVersionId,
           domainId: created.data.domainId,
           triggeredBy: "scheduled",
+          evaluationBlobMaxBytes,
         },
         result,
       );
@@ -647,7 +653,10 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
     expect(findingRows.map((f) => f.id)).toEqual(
       b.result.findings.slice(0, findingRows.length).map((_, i) => `${b.scanId}_finding_${i}`),
     );
-    expect(findingRows.every((f) => f.createdAt === bScan?.completedAt)).toBe(true);
+    // created_at is recorded per scan where the findings rows used to be stamped.
+    expect(bScan?.evaluatedAt).toBeTruthy();
+    expect((bScan?.evaluatedAt ?? "") >= (bScan?.completedAt ?? "")).toBe(true);
+    expect(findingRows.every((f) => f.createdAt === bScan?.evaluatedAt)).toBe(true);
     expect(findingRows.every((f) => f.rulesetVersionId === registry.rulesetVersionId)).toBe(true);
     expect(findingRows[0]?.fingerprint).toBe(b.result.findings[0]?.fingerprint);
 
@@ -679,6 +688,42 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
     expect(await blobCount()).toBe(afterFirst + 2);
     expect(await hashOf(changed.scanId)).not.toBe(await hashOf(a.scanId));
 
+    // An evaluation over the size cap (D1 limits a row to 2,000,000 bytes) keeps per-scan rows,
+    // and readers see the same values as for a shared evaluation.
+    robots = `User-agent: ${searchBot.userAgentToken}\nDisallow: /\n\nUser-agent: *\nAllow: /\n`;
+    const blobsBeforeOversized = await blobCount();
+    const oversized = await scan(registry.rulesetVersionId, 1);
+    expect(await hashOf(oversized.scanId)).toBeNull();
+    expect(await blobCount()).toBe(blobsBeforeOversized);
+    const strip = (rows: object[], scanId: string) =>
+      rows.map((row) => JSON.parse(JSON.stringify(row).split(scanId).join("SCAN")));
+    const oversizedCrawlers = await db
+      .select()
+      .from(schema.scanCrawlerResults)
+      .where(eq(schema.scanCrawlerResults.scanId, oversized.scanId));
+    expect(strip(oversizedCrawlers, oversized.scanId)).toEqual(strip(crawlerRows, b.scanId));
+    const [oversizedScan] = await db
+      .select()
+      .from(schema.scans)
+      .where(eq(schema.scans.id, oversized.scanId));
+    const oversizedFindings = await db
+      .select()
+      .from(schema.findingsAll)
+      .where(eq(schema.findingsAll.scanId, oversized.scanId));
+    expect(oversizedFindings.length).toBe(findingRows.length);
+    expect(oversizedFindings.every((f) => f.createdAt === oversizedScan?.evaluatedAt)).toBe(true);
+    const sameExceptTime = (rows: typeof findingRows, scanId: string) =>
+      strip(
+        rows.map((f) => ({ ...f, createdAt: "" })),
+        scanId,
+      );
+    expect(sameExceptTime(oversizedFindings, oversized.scanId)).toEqual(
+      sameExceptTime(findingRows, b.scanId),
+    );
+    expect(JSON.stringify((await getScanReport(db, oversized.scanId))?.crawlerMatrix)).toBe(
+      JSON.stringify((await getScanReport(db, b.scanId))?.crawlerMatrix),
+    );
+
     const ids = [a.scanId, b.scanId, older.scanId, changed.scanId];
     const reportsBefore = await Promise.all(ids.map((id) => getScanReport(db, id)));
     expect(reportsBefore[1]?.findings.length).toBeGreaterThan(0);
@@ -686,6 +731,21 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
     expect(JSON.stringify(reportsBefore[1]?.findings)).toBe(
       JSON.stringify(reportsBefore[0]?.findings),
     );
+
+    // Admin lookups read the latest scan's shared evaluation without joining the whole view.
+    await db
+      .update(schema.domains)
+      .set({ lastScanId: b.scanId })
+      .where(eq(schema.domains.id, created.data.domainId));
+    const listed = (await listAllDomains(db)).find((r) => r.domain.id === created.data.domainId);
+    expect(listed?.criticalFindingsCount).toBe(
+      findingRows.filter((f) => f.severity === "critical").length,
+    );
+    const affected = await getAffectedDomains(db, [searchBot.id]);
+    expect(affected.map((d) => d.domainId)).toContain(created.data.domainId);
+    expect(
+      (await getAffectedDomains(db, ["crawler-not-in-registry"])).map((d) => d.domainId),
+    ).not.toContain(created.data.domainId);
 
     // Pruning one scan cannot remove evidence another scan still needs.
     const shared = await hashOf(a.scanId);
@@ -714,30 +774,61 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
       .where(eq(schema.evaluationBlobs.hash, changedHash ?? ""));
     expect(gone).toHaveLength(0);
 
-    // Restore drill (DISASTER_RECOVERY_RUNBOOK.md, "Rolling back past migration 0055"): copying the
-    // shared records back into the two tables gives a pre-0055 reader identical rows and reports.
-    await db.run(sql`INSERT OR IGNORE INTO scan_crawler_results (id, scan_id, crawler_id, result,
-      matched_rule, matched_line_number, evaluation_explanation, source_resource_id)
+    // Restore drill (DISASTER_RECOVERY_RUNBOOK.md, "Rolling back past migration 0055"). A scan
+    // lands between the copies and the release; it keeps its pointer and its data.
+    const copyCrawlers = sql`INSERT OR IGNORE INTO scan_crawler_results (id, scan_id, crawler_id,
+      result, matched_rule, matched_line_number, evaluation_explanation, source_resource_id)
       SELECT id, scan_id, crawler_id, result, matched_rule, matched_line_number,
-      evaluation_explanation, source_resource_id FROM scan_crawler_results_all`);
-    await db.run(sql`INSERT OR IGNORE INTO findings (id, scan_id, finding_code, severity, category,
-      title, summary, evidence, affected_crawler_id, business_impact, recommended_action, confidence,
-      source_url, ruleset_version_id, created_at, fingerprint)
+      evaluation_explanation, source_resource_id FROM scan_crawler_results_all`;
+    const copyFindings = sql`INSERT OR IGNORE INTO findings (id, scan_id, finding_code, severity,
+      category, title, summary, evidence, affected_crawler_id, business_impact, recommended_action,
+      confidence, source_url, ruleset_version_id, created_at, fingerprint)
       SELECT id, scan_id, finding_code, severity, category, title, summary, evidence,
       affected_crawler_id, business_impact, recommended_action, confidence, source_url,
-      ruleset_version_id, created_at, fingerprint FROM findings_all`);
-    const tableRows = await db
-      .select()
-      .from(schema.scanCrawlerResults)
-      .where(eq(schema.scanCrawlerResults.scanId, b.scanId));
-    expect(tableRows).toEqual(crawlerRows);
-    await db.run(
-      sql`UPDATE scans SET evaluation_hash = NULL WHERE id IN (${b.scanId}, ${older.scanId})`,
+      ruleset_version_id, created_at, fingerprint FROM findings_all`;
+    const release = sql`UPDATE scans SET evaluation_hash = NULL
+      WHERE evaluation_hash IS NOT NULL
+        AND (SELECT count(*) FROM scan_crawler_results r WHERE r.scan_id = scans.id)
+          = (SELECT json_array_length(b.crawler_results) FROM evaluation_blobs b
+             WHERE b.hash = scans.evaluation_hash)
+        AND (SELECT count(*) FROM findings f WHERE f.scan_id = scans.id)
+          = (SELECT json_array_length(b.findings) FROM evaluation_blobs b
+             WHERE b.hash = scans.evaluation_hash)`;
+    const viewSnapshot = async () => ({
+      crawlers: await db.all(sql`SELECT * FROM scan_crawler_results_all ORDER BY scan_id, id`),
+      findings: await db.all(sql`SELECT * FROM findings_all ORDER BY scan_id, id`),
+    });
+    const viewsBefore = await viewSnapshot();
+    await db.run(copyCrawlers);
+    // Reads during the rollback see each row exactly once.
+    expect(await viewSnapshot()).toEqual(viewsBefore);
+    const late = await scan();
+    await db.run(copyFindings);
+    await db.run(release);
+    expect(await hashOf(late.scanId)).toBeTruthy();
+    const lateReport = JSON.stringify(await getScanReport(db, late.scanId));
+    expect(JSON.parse(lateReport).findings.length).toBeGreaterThan(0);
+    // Repeating the procedure finishes the job and changes nothing already copied.
+    await db.run(copyCrawlers);
+    await db.run(copyFindings);
+    await db.run(release);
+    const pointers = await db.all<{ n: number }>(
+      sql`SELECT count(*) AS n FROM scans WHERE evaluation_hash IS NOT NULL`,
     );
+    expect(pointers[0]?.n).toBe(0);
+    // The tables now hold exactly what the views showed, column for column.
+    const tables = {
+      crawlers: await db.all(sql`SELECT * FROM scan_crawler_results ORDER BY scan_id, id`),
+      findings: await db.all(sql`SELECT * FROM findings ORDER BY scan_id, id`),
+    };
+    expect(tables).toEqual(await viewSnapshot());
     const reportsAfter = await Promise.all(
-      [b.scanId, older.scanId].map((id) => getScanReport(db, id)),
+      [b.scanId, older.scanId, late.scanId].map((id) => getScanReport(db, id)),
     );
-    expect(JSON.stringify(reportsAfter)).toBe(JSON.stringify([reportsBefore[1], reportsBefore[2]]));
+    expect(JSON.stringify(reportsAfter.slice(0, 2))).toBe(
+      JSON.stringify([reportsBefore[1], reportsBefore[2]]),
+    );
+    expect(JSON.stringify(reportsAfter[2])).toBe(lateReport);
   });
 
   it("stores sitemap as its already-computed SitemapValidation result, not the raw XML (Phase 11, RISK-007)", async () => {

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, like, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import type { PolicyPreset } from "@crawlpact/policy";
@@ -17,6 +17,8 @@ export type DomainFilters = { query?: string; monitoringState?: "active" | "paus
  * but this at minimum stops an unbounded scan of every domain on every page
  * load regardless of how large the customer base grows. */
 const MAX_DOMAINS_PER_LIST = 200;
+/** D1 allows 100 bound parameters per query; leave room for the other conditions. */
+const SCAN_ID_CHUNK = 90;
 
 /**
  * SRS §28.8: global domain table across every customer. Filters are pushed
@@ -40,7 +42,9 @@ export async function listAllDomains(db: Database, filters: DomainFilters = {}) 
     if (queryMatch) conditions.push(queryMatch);
   }
 
-  const rows = await db
+  // Page the domains first, then count critical findings for just their latest scans. Joining
+  // `findings_all` directly makes SQLite materialize the whole view (migration 0055).
+  const page = await db
     .select({
       domain: schema.domains,
       owner: {
@@ -48,23 +52,35 @@ export async function listAllDomains(db: Database, filters: DomainFilters = {}) 
         displayName: schema.users.displayName,
         planId: schema.users.planId,
       },
-      criticalFindingsCount: sql<number>`count(${schema.findingsAll.id})`,
     })
     .from(schema.domains)
     .innerJoin(schema.users, eq(schema.domains.ownerUserId, schema.users.id))
-    .leftJoin(
-      schema.findingsAll,
-      and(
-        eq(schema.findingsAll.scanId, schema.domains.lastScanId),
-        eq(schema.findingsAll.severity, "critical"),
-      ),
-    )
     .where(and(...conditions))
-    .groupBy(schema.domains.id, schema.users.id, schema.users.displayName, schema.users.planId)
     .orderBy(desc(schema.domains.updatedAt))
     .limit(MAX_DOMAINS_PER_LIST);
 
-  return rows;
+  const scanIds = [
+    ...new Set(page.map((row) => row.domain.lastScanId).filter((id): id is string => !!id)),
+  ];
+  const critical = new Map<string, number>();
+  for (let i = 0; i < scanIds.length; i += SCAN_ID_CHUNK) {
+    // Severity is filtered here, not in SQL, so SQLite keeps the scan_id index on both halves
+    // of the view instead of scanning every critical finding.
+    const rows = await db
+      .select({ scanId: schema.findingsAll.scanId, severity: schema.findingsAll.severity })
+      .from(schema.findingsAll)
+      .where(inArray(schema.findingsAll.scanId, scanIds.slice(i, i + SCAN_ID_CHUNK)));
+    for (const row of rows) {
+      if (row.severity === "critical") {
+        critical.set(row.scanId, (critical.get(row.scanId) ?? 0) + 1);
+      }
+    }
+  }
+
+  return page.map((row) => ({
+    ...row,
+    criticalFindingsCount: row.domain.lastScanId ? (critical.get(row.domain.lastScanId) ?? 0) : 0,
+  }));
 }
 
 export async function setDomainMonitoringState(

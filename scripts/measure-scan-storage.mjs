@@ -155,8 +155,8 @@ function simulate({ tier, usage, profile, months }) {
 
   const insScan = db.prepare(
     `INSERT INTO scans (id, domain_id, triggered_by, target_input, canonical_origin, status, score, score_state,
-      score_breakdown, external_request_count, started_at, completed_at, evaluation_hash)
-     VALUES (?, ?, ?, ?, ?, 'completed', 80, 'scored', ?, 6, ?, ?, ?)`,
+      score_breakdown, external_request_count, started_at, completed_at, evaluation_hash, evaluated_at)
+     VALUES (?, ?, ?, ?, ?, 'completed', 80, 'scored', ?, 6, ?, ?, ?, ?)`,
   );
   const insRes = db.prepare(
     `INSERT INTO scan_resources (id, scan_id, resource_type, requested_url, final_url, status_code, content_type,
@@ -249,6 +249,7 @@ function simulate({ tier, usage, profile, months }) {
         at,
         at,
         blob.hash,
+        at,
       );
       for (const type of types) {
         const body = current[type];
@@ -412,20 +413,34 @@ function simulate({ tier, usage, profile, months }) {
   const evaluations = Number(db.prepare("SELECT count(*) AS n FROM evaluation_blobs").get().n);
 
   // Rollback drill: the documented rehydration for 0055, then 0054, on the same data.
-  const viewRows = Number(db.prepare("SELECT count(*) AS n FROM scan_crawler_results_all").get().n);
+  // The views' output is kept in temp tables (outside the measured file) and compared column
+  // for column with the rehydrated tables afterwards.
+  db.exec("CREATE TEMP TABLE before_crawlers AS SELECT * FROM scan_crawler_results_all");
+  db.exec("CREATE TEMP TABLE before_findings AS SELECT * FROM findings_all");
   db.exec("BEGIN");
   db.exec(`INSERT OR IGNORE INTO scan_crawler_results (id, scan_id, crawler_id, result, matched_rule, matched_line_number, evaluation_explanation, source_resource_id)
            SELECT id, scan_id, crawler_id, result, matched_rule, matched_line_number, evaluation_explanation, source_resource_id FROM scan_crawler_results_all`);
   db.exec(`INSERT OR IGNORE INTO findings (id, scan_id, finding_code, severity, category, title, summary, evidence, affected_crawler_id, business_impact, recommended_action, confidence, source_url, ruleset_version_id, created_at, fingerprint)
            SELECT id, scan_id, finding_code, severity, category, title, summary, evidence, affected_crawler_id, business_impact, recommended_action, confidence, source_url, ruleset_version_id, created_at, fingerprint FROM findings_all`);
-  db.exec("UPDATE scans SET evaluation_hash = NULL");
+  db.exec(`UPDATE scans SET evaluation_hash = NULL
+           WHERE evaluation_hash IS NOT NULL
+             AND (SELECT count(*) FROM scan_crawler_results r WHERE r.scan_id = scans.id)
+               = (SELECT json_array_length(b.crawler_results) FROM evaluation_blobs b WHERE b.hash = scans.evaluation_hash)
+             AND (SELECT count(*) FROM findings f WHERE f.scan_id = scans.id)
+               = (SELECT json_array_length(b.findings) FROM evaluation_blobs b WHERE b.hash = scans.evaluation_hash)`);
   db.exec("COMMIT");
   const rollback0055Bytes = fileBytes(db) - empty;
   db.exec("BEGIN");
   db.exec(`UPDATE scan_resources SET snapshot_text = (SELECT b.text FROM snapshot_blobs b WHERE b.hash = scan_resources.snapshot_hash)
            WHERE snapshot_text IS NULL AND snapshot_hash IS NOT NULL`);
   db.exec("COMMIT");
-  const tableRows = Number(db.prepare("SELECT count(*) AS n FROM scan_crawler_results").get().n);
+  const differing = (sql) => Number(db.prepare(`SELECT count(*) AS n FROM (${sql})`).get().n);
+  const rollbackMismatches =
+    differing("SELECT * FROM before_crawlers EXCEPT SELECT * FROM scan_crawler_results") +
+    differing("SELECT * FROM scan_crawler_results EXCEPT SELECT * FROM before_crawlers") +
+    differing("SELECT * FROM before_findings EXCEPT SELECT * FROM findings") +
+    differing("SELECT * FROM findings EXCEPT SELECT * FROM before_findings") +
+    differing("SELECT 1 FROM scans WHERE evaluation_hash IS NOT NULL");
   const rehydratedBytes = fileBytes(db) - empty; // before VACUUM: the space each rollback needs
   db.close();
   rmSync(dir, { recursive: true, force: true });
@@ -446,7 +461,7 @@ function simulate({ tier, usage, profile, months }) {
     mb: +(bytes / 1e6).toFixed(2),
     rollback0055Mb: +(rollback0055Bytes / 1e6).toFixed(2),
     rollback0054Mb: +(rehydratedBytes / 1e6).toFixed(2),
-    rollbackRowsMatch: viewRows === tableRows,
+    rollbackRowsMatch: rollbackMismatches === 0,
     rowsWrittenPerScan: +(rowsWritten / scans).toFixed(1),
     byTableKb: Object.fromEntries(
       Object.entries(byTable)

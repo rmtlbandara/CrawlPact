@@ -20,6 +20,11 @@ import { sha256Hex } from "./persist-scan";
 
 export const EVALUATION_BLOB_FORMAT_VERSION = 1;
 
+/** Largest evaluation (UTF-8 bytes of both JSON columns) stored as one shared row. D1 limits a
+ * string or row to 2,000,000 bytes; half that leaves room for the other columns and encoding.
+ * Larger evaluations keep the per-scan rows. */
+export const EVALUATION_BLOB_MAX_BYTES = 1_000_000;
+
 type CrawlerEvaluation = {
   crawlerId: string;
   result: string;

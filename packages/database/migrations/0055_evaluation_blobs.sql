@@ -18,8 +18,15 @@
 -- matched_line_number]. `robots_source` is 1 when the scan's crawler results
 -- cite its robots.txt resource row (`<scan id>_robots_txt`). `findings` is a
 -- JSON array of objects carrying every findings column except the per-scan id,
--- scan_id and created_at; a shared finding's created_at is its scan's
--- completed_at (the persisted value differed from it by milliseconds).
+-- scan_id and created_at. A finding's created_at comes from
+-- `scans.evaluated_at`, recorded per scan at the moment the findings rows used
+-- to be stamped, so time-window counts are unchanged.
+--
+-- A scan whose evaluation would exceed a conservative size cap (D1 limits a row
+-- to 2,000,000 bytes) keeps writing per-scan rows with no evaluation_hash. Each
+-- view reads a scan's blob only while that scan has no rows in the matching
+-- table, so a rollback that copies rows back can run while reads continue and
+-- never returns a row twice.
 --
 -- Rows written before this migration stay in the two tables and are read
 -- through the same views, so nothing needs backfilling. Rolling the Worker back
@@ -36,6 +43,8 @@ CREATE TABLE evaluation_blobs (
 
 ALTER TABLE scans ADD COLUMN evaluation_hash TEXT REFERENCES evaluation_blobs (hash);
 
+ALTER TABLE scans ADD COLUMN evaluated_at TEXT;
+
 CREATE INDEX idx_scans_evaluation_hash ON scans (evaluation_hash) WHERE evaluation_hash IS NOT NULL;
 
 CREATE VIEW scan_crawler_results_all AS
@@ -49,7 +58,8 @@ CREATE VIEW scan_crawler_results_all AS
     NULL, CASE WHEN b.robots_source = 1 THEN s.id || '_robots_txt' END
   FROM scans s
   JOIN evaluation_blobs b ON b.hash = s.evaluation_hash
-  JOIN json_each(b.crawler_results) j;
+  JOIN json_each(b.crawler_results) j
+  WHERE NOT EXISTS (SELECT 1 FROM scan_crawler_results r WHERE r.scan_id = s.id);
 
 CREATE VIEW findings_all AS
   SELECT id, scan_id, finding_code, severity, category, title, summary, evidence,
@@ -64,8 +74,9 @@ CREATE VIEW findings_all AS
     json_extract(j.value, '$.affectedCrawlerId'), json_extract(j.value, '$.businessImpact'),
     json_extract(j.value, '$.recommendedAction'), json_extract(j.value, '$.confidence'),
     json_extract(j.value, '$.sourceUrl'), json_extract(j.value, '$.rulesetVersionId'),
-    coalesce(s.completed_at, s.started_at),
+    coalesce(s.evaluated_at, s.completed_at, s.started_at),
     json_extract(j.value, '$.fingerprint')
   FROM scans s
   JOIN evaluation_blobs b ON b.hash = s.evaluation_hash
-  JOIN json_each(b.findings) j;
+  JOIN json_each(b.findings) j
+  WHERE NOT EXISTS (SELECT 1 FROM findings f WHERE f.scan_id = s.id);

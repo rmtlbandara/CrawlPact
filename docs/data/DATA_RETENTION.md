@@ -71,7 +71,8 @@ ruleset or registry release always produces a fresh evaluation even when the web
 identical. Each scan keeps its own timestamp, outcome, score, history entry and alerts; only the
 evaluation content is shared. The daily purge's `orphaned_evaluation_blobs` category deletes a
 blob once no scan references it, and the `evaluation_hash` foreign key refuses to delete a blob
-a retained scan still uses, so pruning one scan cannot remove evidence another scan needs.
+a retained scan still uses, so pruning one scan cannot remove evidence another scan needs. An
+evaluation over 1,000,000 bytes (D1 limits a row to 2,000,000) keeps per-scan rows instead.
 
 ## IP addresses
 

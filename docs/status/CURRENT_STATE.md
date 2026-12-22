@@ -646,7 +646,8 @@ this change needs the rehydration step in `docs/operations/DISASTER_RECOVERY_RUN
 and findings once per distinct evaluation in `evaluation_blobs`, referenced from
 `scans.evaluation_hash`; readers use the `scan_crawler_results_all` and `findings_all` views. The
 hash covers ruleset, registry, preset and content, so a ruleset or registry release still
-produces a fresh evaluation for identical files. Production's 130 scans held 30 distinct
+produces a fresh evaluation for identical files. An evaluation over 1,000,000 bytes keeps per-scan rows, and each
+scan's `evaluated_at` preserves its findings' creation time. Production's 130 scans held 30 distinct
 evaluations. One fully used Agency licence projects to 140 MB at 36 months with typical change
 (358 MB after 0054 alone) and 490 MB when a file changes on every scan. Workers Free still cannot
 sustain an uncapped offer; see `docs/operations/SCAN_CAPACITY_BUDGET.md` section 6. Rollback past

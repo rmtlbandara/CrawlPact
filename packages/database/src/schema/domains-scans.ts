@@ -114,6 +114,9 @@ export const scans = sqliteTable("scans", {
   // distinct evaluation in `evaluation_blobs`. Read them through the
   // `scanCrawlerResultsAll` and `findingsAll` views, never the two tables.
   evaluationHash: text("evaluation_hash").references(() => evaluationBlobs.hash),
+  /** Migration 0055: when this scan's findings were recorded; `findings_all` uses it as each
+   * shared finding's created_at. Null for scans written before 0055. */
+  evaluatedAt: text("evaluated_at"),
   startedAt: text("started_at").notNull(),
   completedAt: text("completed_at"),
 });
