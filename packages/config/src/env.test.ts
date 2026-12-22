@@ -43,6 +43,10 @@ describe("parseEnv", () => {
     const parse = (vars: Record<string, string>) =>
       parseEnv({ ...validEnv, ...deployedOrigins, PUBLIC_APP_ENV: "production", ...vars });
     expect(parse({ APPSUMO_STAGE: "setup" }).APPSUMO_STAGE).toBe("setup");
+    for (const days of ["", "1", "30"])
+      expect(parse({ APPSUMO_REVIEWER_ACCESS_DAYS: days }).APPSUMO_REVIEWER_ACCESS_DAYS).toBe(days);
+    for (const days of ["0", "31", "7.5", " 30"])
+      expect(() => parse({ APPSUMO_REVIEWER_ACCESS_DAYS: days })).toThrow();
     expect(() => parse({ APPSUMO_STAGE: "test" })).toThrow();
     expect(parse({ ...credentials, APPSUMO_STAGE: "test" }).APPSUMO_STAGE).toBe("test");
     for (const names of ["invalid", '["A","B","B","D"]', '["A","B","C","Not stated"]']) {

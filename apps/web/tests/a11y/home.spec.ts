@@ -163,7 +163,9 @@ test.describe("authenticated routes", () => {
     await confirm.click();
     // This synthetic proof is unknown. Reaching the ledger's recovery message requires
     // the native form POST to pass same-origin and recent-account-authentication checks.
-    await expect(page.getByRole("alert")).toContainText("We could not link this license");
+    await expect(page.getByRole("alert")).toContainText(
+      "This activation has expired or was already used",
+    );
   });
 
   test("customer dashboard has no automatically detectable WCAG 2.2 AA violations", async ({

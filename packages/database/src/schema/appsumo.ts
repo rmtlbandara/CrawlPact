@@ -17,6 +17,8 @@ export const appsumoLicenses = sqliteTable("appsumo_licenses", {
   changedAt: text("changed_at").notNull(),
   ownerId: text("owner_id").references(() => users.id, { onDelete: "set null" }),
   claimed: integer("claimed", { mode: "boolean" }).notNull().default(false),
+  // Migration 0056: end of an AppSumo reviewer's window on a claimed qa: key (never on live:).
+  reviewerUntil: text("reviewer_until"),
 });
 export const appsumoReceipts = sqliteTable("appsumo_receipts", {
   id: text("id").primaryKey(),
