@@ -631,6 +631,17 @@ re-run (RISK-018); no cookie-consent mechanism for the GA deviation (RISK-021).
 
 AppSumo lifetime licensing has a separate account grant source and restricted support lookup. The four catalog tiers have local D1 coverage, with native Worker OAuth fixtures, an indexed grant projection, a returning-buyer sign-in and audited receipt reconciliation. Both deployment targets start in endpoint setup. Enabling live fulfillment requires the deal's confirmed partner plan names, server credentials and partner conformance checks. See [ADR-0013](../architecture/adr/ADR-0013-APPSUMO-LIFETIME-GRANTS.md).
 
+**Edge cache for public pages (2026-12-22, RISK-008):** on 2026-12-21 between 12:53 and 14:49 UTC,
+Cloudflare enforced the Workers Free 10 ms CPU limit strictly after a burst of QA requests, and 23
+requests failed with `exceededCpu` (`/pricing/` 8, `/app` 4, `/sign-in` 4, others 7). None has
+failed since. Invocation logs for 2026-12-15..22 show the public SSR pages rendering well over the
+limit on every request (median CPU: `/pricing/` 41 ms, `/for/<slug>/` 37–50 ms, `/status/` 36 ms,
+`/changelog/` 31 ms), and a warm preview Worker still spent 11–18 ms on `/pricing/`. The Worker now
+serves a repeat anonymous read of any page that already declared `Cache-Control: public, max-age=N`
+from `caches.default` (`apps/web/src/lib/edge-cache.ts`). `/pricing/` opts in only for a signed-out
+render. Details: `docs/performance/PUBLIC_CACHE_POLICY.md`. The plan's CPU limit itself is
+unchanged; billing stays on Workers Free.
+
 **Report-link revocation (2026-12-21):** customers on
 every plan can list their working private report links and revoke them from the account page (SRS
 §23, §10.36). Before this change only an administrator could revoke one, although the share dialog

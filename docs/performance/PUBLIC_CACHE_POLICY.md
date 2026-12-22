@@ -53,7 +53,12 @@ Verified in `apps/web/src/middleware.test.ts` via static source checks (the same
 inside this repo's vitest suite, so presence-in-source is the honest limit of what's testable here
 without a real Astro render).
 
-**`/pricing.astro` was considered and explicitly excluded.** It reads `getPageSession()` and
+**`/pricing.astro` was excluded in Phase 11 and opted in for signed-out renders on 2026-12-22.**
+The paragraph below records the original reasoning. Since ADR-0010 the session cookie is host-only
+on `app.crawlpact.com`, so the apex `/pricing/` never sees one in production. The page now sets
+`public, max-age=300` only when `getPageSession()` returns `null`; a signed-in render keeps the
+private default, and the edge cache below never serves or stores a request that carries a cookie.
+Original note: **`/pricing.astro` was considered and explicitly excluded.** It reads `getPageSession()` and
 branches its rendered output on whether the visitor is signed in
 (`isAuthenticated={session !== null}`, a conditional block rendered only for signed-in visitors).
 Caching it publicly would risk serving one visitor's authenticated view to another — exactly the
@@ -141,3 +146,41 @@ Every other SSR route (`/admin/*`, `/app/*`, `/api/*`, `/audit/*`, `/shared/*`, 
 `/sign-in`) was already correctly private in intent — this phase's contribution was making that
 _enforced_ (deny-by-default) rather than _incidental_ (simply never having set a public header),
 which is the difference that actually matters once/if Workers Cache is ever enabled.
+
+## Edge cache for anonymous reads (2026-12-22, RISK-008)
+
+**Why it was built.** This document's Phase 11 decision deferred a bounded Cache API layer until a
+measured need existed. One now does. Workers Free allows 10 ms of CPU per request. Cloudflare's
+invocation logs for 2026-12-15..22 show the opted-in pages above, plus `/pricing/`, rendering at
+several times that on every request (median: `/pricing/` 41 ms, `/for/<slug>/` 37–50 ms, `/status/`
+36 ms, `/changelog/` 31 ms). On 2026-12-21, 12:53–14:49 UTC, Cloudflare enforced the limit strictly
+and those renders failed with 503 (`exceededCpu`). A warm preview Worker still spent 11–18 ms on
+`/pricing/`, so the cost is the render itself, not only cold starts.
+
+**What it does.** `apps/web/src/lib/edge-cache.ts`, called from `worker.ts` around `handle()`,
+stores a rendered page in `caches.default` and serves later reads from it. It uses the Cache API,
+which runs inside the Worker, not Workers Cache (`cache.enabled`), which stays off for the reasons
+above. Both conditions must hold:
+
+1. **The request can carry no per-visitor state.** Public host, `GET`, no query string, no `Cookie`
+   and no `Authorization` header. It is never under `/api/`, `/app`, `/admin`, `/audit/`, `/shared/`,
+   `/feed/`, `/pay` or `/sign-in`, whatever the response says. The marketing layout reads the
+   analytics-consent cookie, so any request with a cookie renders fresh.
+2. **The page opted in.** A `200` whose own `Cache-Control` contains `public` and a positive
+   `max-age`, with no `private`, `no-store` or `no-cache`, no `Set-Cookie` and no `Vary`. The deny-by-default
+   middleware above means nothing else qualifies.
+
+The page's own `max-age` is the edge TTL, so freshness is exactly what this document already
+promised browsers. A hit or a stored miss carries `X-CrawlPact-Edge-Cache: HIT` or `MISS`, so a
+preview check can tell them apart. A cache error is logged and the page is rendered normally. The
+cache key is the origin and path, and because a URL with a query string never uses the cache, a
+UTM-tagged or cache-busting URL simply renders as before.
+
+**What it does not change.** Prices can be up to 5 minutes stale on `/pricing/`, `/for/<slug>/` and
+`/monitoring/` after a `plan_prices` change, the same window browsers already had. Checkout
+re-validates the real price server-side at `/app/billing` regardless. Bot traffic to unknown paths
+(`/.env`, `/wp-admin/...`) still renders the SSR 404 page at about 26–35 ms; that is the next
+candidate if CPU becomes a problem again.
+
+Tests: `apps/web/src/lib/edge-cache.test.ts` (eligibility rules) and
+`apps/web/src/worker.edge-cache.test.ts` (wiring, preview noindex on a hit, app host bypass).
