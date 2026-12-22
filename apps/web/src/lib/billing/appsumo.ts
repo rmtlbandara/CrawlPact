@@ -68,6 +68,17 @@ function reconcileDomains(db: D1Database, ownerQuery: string, ...values: string[
     )
     .bind(...values);
 }
+/** A reviewer window ends without a delivery. Re-derive those owners' monitored domains, keeping
+ * user pauses, so a surviving paid plan keeps its own cadence and excess origins pause. Idempotent:
+ * only active domains whose stored cadence or inclusion disagrees with the policy change. */
+export async function reconcileExpiredReviewerDomains(db: D1Database, nowIso: string) {
+  await reconcileDomains(
+    db,
+    "SELECT user_id FROM appsumo_account_licenses WHERE reviewer_until<=?",
+    nowIso,
+  ).run();
+}
+
 /** Keep scheduled domains within the combined rights when another source changes. */
 export async function updateBaseEntitlement(
   db: D1Database,
@@ -384,35 +395,59 @@ export async function issueClaim(db: D1Database, license: string) {
   ]);
   return token;
 }
-// A single conditional write checks current license, browser proof, active account, test
-// namespace and every owner in the lineage. Consume the proof only after a successful link.
-export async function redeem(db: D1Database, userId: string, token: string) {
+/** `APPSUMO_REVIEWER_ACCESS_DAYS`: whole days, 1-30. Anything else keeps reviewer access off. */
+export function reviewerAccessDays(value: string | undefined): number | null {
+  if (!value || !/^[1-9]\d?$/.test(value)) return null;
+  const days = Number(value);
+  return days <= 30 ? days : null;
+}
+
+// Internal test accounts claim only qa: keys. An ordinary account claims its live: key, or, while
+// reviewer access is on and no live: key exists, a qa: key for a bounded review window.
+const namespace = `CASE WHEN u.is_internal_test THEN 'qa:'
+ WHEN ?4 IS NOT NULL AND NOT EXISTS(SELECT 1 FROM appsumo_licenses x WHERE x.key_hash='live:'||p.license_digest)
+ THEN 'qa:' ELSE 'live:' END`;
+
+// A single conditional write checks current license, browser proof, active account, namespace,
+// the other namespace and every owner in the lineage. Consume the proof only after a successful link.
+// A reviewer window is written only on a qa: key claimed by an ordinary account; the schema refuses
+// one on any live: key. Re-linking the same key keeps the first window.
+export async function redeem(
+  db: D1Database,
+  userId: string,
+  token: string,
+  reviewerDays: number | null = null,
+) {
   const proof = await digest(token);
   const now = Date.now();
+  const until = reviewerDays ? new Date(now + reviewerDays * 86400000).toISOString() : null;
   const candidate = await db
     .prepare(
-      `SELECT (CASE WHEN u.is_internal_test THEN 'qa:' ELSE 'live:' END)||p.license_digest AS key
-    FROM users u,appsumo_claims p WHERE u.id=? AND p.token_hash=? AND p.expires_at>?`,
+      `SELECT ${namespace}||p.license_digest AS key
+    FROM users u,appsumo_claims p WHERE u.id=?1 AND p.token_hash=?2 AND p.expires_at>?3`,
     )
-    .bind(userId, proof, now)
+    .bind(userId, proof, now, until)
     .first<{ key: string }>();
   if (!candidate) return false;
   const result = await db.batch([
     db
       .prepare(
-        `UPDATE appsumo_licenses AS l SET claimed=1,owner_id=?1
- WHERE key_hash=(SELECT (CASE WHEN u.is_internal_test THEN 'qa:' ELSE 'live:' END)||p.license_digest
+        `UPDATE appsumo_licenses AS l SET claimed=1,owner_id=?1,
+ reviewer_until=CASE WHEN substr(l.key_hash,1,3)='qa:'
+ AND (SELECT is_internal_test FROM users WHERE id=?1)=0 THEN coalesce(l.reviewer_until,?4) ELSE l.reviewer_until END
+ WHERE key_hash=?5 AND key_hash=(SELECT ${namespace}||p.license_digest
  FROM users u,appsumo_claims p WHERE u.id=?1 AND u.status='active' AND u.deleted_at IS NULL
  AND p.token_hash=?2 AND p.expires_at>?3
- AND NOT EXISTS(SELECT 1 FROM appsumo_licenses other WHERE other.key_hash=(CASE WHEN u.is_internal_test THEN 'live:' ELSE 'qa:' END)||p.license_digest))
+ AND NOT EXISTS(SELECT 1 FROM appsumo_licenses other WHERE other.key_hash=(CASE WHEN substr(?5,1,3)='qa:' THEN 'live:' ELSE 'qa:' END)||p.license_digest))
  AND state='active' AND tier IS NOT NULL
  AND NOT EXISTS(${quarantinedRoot})
  AND NOT EXISTS(SELECT 1 FROM appsumo_licenses n WHERE n.predecessor=l.key_hash)
+ AND NOT EXISTS(SELECT 1 FROM appsumo_licenses w WHERE w.root_hash=l.root_hash AND w.reviewer_until<=?6)
  AND EXISTS(SELECT 1 FROM appsumo_lineage c WHERE c.key_hash=l.key_hash AND NOT EXISTS(
  SELECT 1 FROM appsumo_lineage siblings JOIN appsumo_licenses s USING(key_hash)
  WHERE siblings.root=c.root AND s.claimed=1 AND s.owner_id IS NOT ?1))`,
       )
-      .bind(userId, proof, now),
+      .bind(userId, proof, now, until, candidate.key, new Date(now).toISOString()),
     db.prepare("DELETE FROM appsumo_claims WHERE token_hash=? AND changes()>0").bind(proof),
     db
       .prepare(
@@ -423,4 +458,66 @@ export async function redeem(db: D1Database, userId: string, token: string) {
     reconcileDomains(db, "SELECT ?", userId),
   ]);
   return result[0]!.meta.changes > 0;
+}
+
+export type RedeemFailure =
+  | "expired"
+  | "account"
+  | "pending"
+  | "inactive"
+  | "owned"
+  | "reviewer_unavailable"
+  | "review_ended"
+  | "held";
+
+/** Read-only reason for a failed link, for the customer-facing recovery message. Never a key or owner. */
+export async function explainRedeemFailure(
+  db: D1Database,
+  userId: string,
+  token: string,
+  reviewerDays: number | null = null,
+): Promise<RedeemFailure> {
+  const row = await db
+    .prepare(
+      `SELECT u.is_internal_test AS internal,u.status='active' AND u.deleted_at IS NULL AS usable,
+ q.key_hash IS NOT NULL AS has_qa,v.key_hash IS NOT NULL AS has_live,
+ t.state,t.tier,t.claimed,
+ EXISTS(SELECT 1 FROM appsumo_licenses n WHERE n.predecessor=t.key_hash) AS replaced,
+ EXISTS(SELECT 1 FROM appsumo_licenses s WHERE s.root_hash=t.root_hash AND s.claimed=1 AND s.owner_id IS NOT u.id) AS foreign_owner,
+ EXISTS(SELECT 1 FROM appsumo_receipts r WHERE r.key_hash IN (t.key_hash,t.root_hash)
+ AND r.hold_reason='replacement_conflict' AND r.resolved_at IS NULL) AS quarantined,
+ EXISTS(SELECT 1 FROM appsumo_licenses w WHERE w.root_hash=t.root_hash AND w.reviewer_until<=?5) AS review_ended
+ FROM appsumo_claims p JOIN users u ON u.id=?1
+ LEFT JOIN appsumo_licenses q ON q.key_hash='qa:'||p.license_digest
+ LEFT JOIN appsumo_licenses v ON v.key_hash='live:'||p.license_digest
+ LEFT JOIN appsumo_licenses t ON t.key_hash=CASE WHEN u.is_internal_test OR (?3 IS NOT NULL AND v.key_hash IS NULL)
+ THEN q.key_hash ELSE v.key_hash END
+ WHERE p.token_hash=?2 AND p.expires_at>?4`,
+    )
+    .bind(userId, await digest(token), reviewerDays, Date.now(), new Date().toISOString())
+    .first<{
+      internal: number;
+      usable: number;
+      has_qa: number;
+      has_live: number;
+      state: string | null;
+      tier: number | null;
+      claimed: number | null;
+      replaced: number;
+      foreign_owner: number;
+      quarantined: number;
+      review_ended: number;
+    }>();
+  if (!row) return "expired";
+  if (!row.usable) return "account";
+  if (row.has_qa && row.has_live) return "held";
+  if (!row.internal && !row.has_live && row.has_qa && reviewerDays === null)
+    return "reviewer_unavailable";
+  if (row.foreign_owner) return "owned";
+  if (row.quarantined) return "held";
+  if (row.review_ended) return "review_ended";
+  if (row.state === null || row.state === "pending") return "pending";
+  if (row.state === "inactive") return "inactive";
+  if (row.replaced) return "expired";
+  return "held";
 }

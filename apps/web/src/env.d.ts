@@ -21,6 +21,8 @@ type CloudflareRuntimeEnv = {
   WEBAUTHN_RP_ID: string;
   GOOGLE_CLIENT_ID: string;
   APPSUMO_STAGE?: "setup" | "test" | "live";
+  /** Whole days (1-30) an ordinary account may hold a claimed AppSumo test license. Unset: off. */
+  APPSUMO_REVIEWER_ACCESS_DAYS?: string;
   APPSUMO_PRIVATE_KEY?: string;
   APPSUMO_CLIENT_ID?: string;
   APPSUMO_CLIENT_SECRET?: string;

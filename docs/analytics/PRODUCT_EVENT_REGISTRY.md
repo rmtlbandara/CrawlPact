@@ -341,4 +341,5 @@ any identifier. `surface` is `public` or `app`. Funnel: public audit → `scenar
 `scenario_executed` → `fix_pack_validated` → `account_created`/`scenario_saved` →
 `baseline_approved` → `baseline_live_verify_requested` → `monitoring_enabled_after_verify`.
 Synthetic/owner traffic is separated by the existing `sample_source` and internal-test account
-classification; simulated results are never counted as customer outcomes.
+classification (since migration 0056, an account holding an AppSumo review window is also
+classified `synthetic`); simulated results are never counted as customer outcomes.

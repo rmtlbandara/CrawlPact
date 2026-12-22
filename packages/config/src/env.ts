@@ -75,6 +75,13 @@ export const envSchema = z
     APPSUMO_CLIENT_SECRET: z.string().optional(),
     APPSUMO_PRIVATE_KEY: z.string().optional(),
     APPSUMO_PLAN_NAMES: z.string().optional(),
+    APPSUMO_REVIEWER_ACCESS_DAYS: z
+      .string()
+      .regex(
+        /^(|[1-9]|[12]\d|30)$/,
+        "APPSUMO_REVIEWER_ACCESS_DAYS must be empty or whole days from 1 to 30",
+      )
+      .optional(),
     PUBLIC_SITE_URL: z.string().url(),
     // App-subdomain origin-separation migration (ADR-0010). Introduced
     // optional/unconsumed in Phase 1 (2026-09-09); Phase 2 (2026-09-09) is

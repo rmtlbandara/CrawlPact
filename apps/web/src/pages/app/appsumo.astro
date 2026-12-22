@@ -6,13 +6,38 @@ import { getEnv } from "../../lib/env";
 import { getPageSession } from "../../lib/auth/page-session";
 import { requireRecentAuthentication, requireSession } from "../../lib/auth/require-session";
 import { isRecentlyAuthenticated } from "../../lib/auth/session";
-import { CLAIM_COOKIE, redeem } from "../../lib/billing/appsumo";
+import {
+  CLAIM_COOKIE,
+  explainRedeemFailure,
+  redeem,
+  reviewerAccessDays,
+  type RedeemFailure,
+} from "../../lib/billing/appsumo";
 import { getPlan } from "../../lib/plan";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { toPublicUrl } from "../../lib/origin";
 const env = getEnv();
 const db = createDb(env.DB);
-const proof = Astro.cookies.get(CLAIM_COOKIE)?.value;
+let proof = Astro.cookies.get(CLAIM_COOKIE)?.value;
+const reviewerDays = reviewerAccessDays(env.APPSUMO_REVIEWER_ACCESS_DAYS);
+// Fixed, non-identifying recovery text for each reason a link can fail.
+const recovery: Record<RedeemFailure, string> = {
+  expired:
+    "This activation has expired or was already used. Open your AppSumo products and choose Activate again to get a fresh link, then link it within 15 minutes.",
+  account:
+    "This CrawlPact account cannot receive a license right now. Contact CrawlPact support for help.",
+  pending:
+    "Your activation is still arriving from AppSumo. Wait a minute, then select Link license to this account again.",
+  inactive:
+    "AppSumo reports this license as inactive, for example after a refund. Check its status in your AppSumo products.",
+  owned:
+    "This license is already linked to another CrawlPact account. Sign in to that account, or contact CrawlPact support if you need to move it.",
+  review_ended:
+    "The review period for this AppSumo test license has ended, so it cannot be linked again. Contact CrawlPact support if you need more time.",
+  reviewer_unavailable:
+    "This is an AppSumo test license, and test licenses cannot be linked to this account right now. Contact CrawlPact support for help.",
+  held: "This license needs a quick manual check before it can be linked. Contact CrawlPact support and we will sort it out.",
+};
 const account = await getPageSession(db, Astro.request);
 let message = Astro.url.searchParams.has("recovery")
   ? "The activation could not be completed. Start again from your AppSumo purchase to get a fresh activation link."
@@ -22,12 +47,20 @@ if (Astro.request.method === "POST") {
   try {
     const { session, user } = await requireSession(Astro.request, db);
     requireRecentAuthentication(session);
-    if (proof && (await redeem(env.DB, user.id, proof))) {
+    if (proof && (await redeem(env.DB, user.id, proof, reviewerDays))) {
       Astro.cookies.delete(CLAIM_COOKIE, { path: "/app/appsumo" });
       return Astro.redirect("/app/appsumo", 303);
-    } else
-      message =
-        "We could not link this license. Its activation may still be arriving, or it may belong to another account. Retry here, or restart activation from your AppSumo products.";
+    } else if (!proof) message = recovery.expired;
+    else {
+      const reason = await explainRedeemFailure(env.DB, user.id, proof, reviewerDays);
+      console.warn("AppSumo license link refused", { reason });
+      message = recovery[reason];
+      // A spent or expired proof cannot succeed on retry; send the buyer back to AppSumo.
+      if (reason === "expired") {
+        Astro.cookies.delete(CLAIM_COOKIE, { path: "/app/appsumo" });
+        proof = undefined;
+      }
+    }
   } catch (error) {
     if (error instanceof ApiError && error.code === "AUTH_STEP_UP_REQUIRED")
       return Astro.redirect("/sign-in?activation=appsumo&reauth=1", 303);
@@ -45,6 +78,15 @@ const linkedPlans =
           .all<{ name: string }>()
       ).results
     : [];
+// An AppSumo reviewer's test license ends on a fixed date; say so instead of implying lifetime access.
+const reviewerUntil =
+  linkedPlans.length > 0 && account
+    ? await env.DB.prepare(
+        "SELECT min(reviewer_until) AS until FROM appsumo_account_licenses WHERE user_id=? AND state='active' AND reviewer_until IS NOT NULL",
+      )
+        .bind(account.user.id)
+        .first<string | null>("until")
+    : null;
 // Use the site referrer policy so a native same-origin form POST carries its Origin.
 // The code-bearing OAuth callback sets its own no-referrer redirect policy.
 ---
@@ -67,6 +109,12 @@ const linkedPlans =
               Linked lifetime plans: {linkedPlans.map((item) => item.name).join(", ")}.
             </p>
             <p>Your current access is {plan.name}.</p>
+            {reviewerUntil && (
+              <p>
+                This is an AppSumo test license for review. Its access ends on{" "}
+                {new Date(reviewerUntil).toISOString().slice(0, 10)} (UTC).
+              </p>
+            )}
             <p>
               You can save {plan.savedDomainLimit}{" "}
               {plan.savedDomainLimit === 1 ? "domain" : "domains"} and run{" "}

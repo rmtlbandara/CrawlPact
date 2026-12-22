@@ -62,6 +62,9 @@
   "vars": {
     "PUBLIC_APP_ENV": "production",
     "APPSUMO_STAGE": "test",
+    // AppSumo reviewers link portal test orders to ordinary accounts for this many days
+    // (migration 0056). Remove to stop new reviewer links; existing windows still end on time.
+    "APPSUMO_REVIEWER_ACCESS_DAYS": "30",
     "PUBLIC_SITE_URL": "https://crawlpact.com",
     "GOOGLE_CLIENT_ID": "913355566806-nk8ut4qmjqpigmife8q213vlc4ifdksp.apps.googleusercontent.com",
     "PADDLE_ENVIRONMENT": "production",
