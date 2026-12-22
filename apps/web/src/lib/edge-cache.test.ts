@@ -123,6 +123,66 @@ describe("serveWithEdgeCache", () => {
     expect(render).toHaveBeenCalledTimes(1);
   });
 
+  it("restores the page's own Cache-Control on a hit, even if the edge rewrote it", async () => {
+    const cache = new FakeCache();
+    const render = vi.fn(async () => page("public, max-age=30"));
+    const { ctx, settle } = fakeCtx();
+    await serveWithEdgeCache(
+      new Request(`${SITE}/status/`),
+      "public",
+      ctx,
+      cache,
+      render,
+      () => 1_000,
+    );
+    await settle();
+    // Simulate Cloudflare applying the zone's Browser Cache TTL to the stored copy.
+    const stored = cache.store.get(`${SITE}/status/`)!;
+    const rewritten = new Response(stored.body, stored);
+    rewritten.headers.set("Cache-Control", "public, max-age=14400");
+    cache.store.set(`${SITE}/status/`, rewritten);
+
+    const hit = await serveWithEdgeCache(
+      new Request(`${SITE}/status/`),
+      "public",
+      ctx,
+      cache,
+      render,
+      () => 20_000,
+    );
+    expect(hit.headers.get(EDGE_CACHE_STATUS_HEADER)).toBe("HIT");
+    expect(hit.headers.get("Cache-Control")).toBe("public, max-age=30");
+    expect(hit.headers.has("X-CrawlPact-Original-Cache-Control")).toBe(false);
+    expect(hit.headers.has("X-CrawlPact-Stored-At")).toBe(false);
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-renders once the stored copy is older than the page's own max-age", async () => {
+    const cache = new FakeCache();
+    const render = vi.fn(async () => page("public, max-age=30"));
+    const first = fakeCtx();
+    await serveWithEdgeCache(
+      new Request(`${SITE}/status/`),
+      "public",
+      first.ctx,
+      cache,
+      render,
+      () => 1_000,
+    );
+    await first.settle();
+    const later = fakeCtx();
+    const response = await serveWithEdgeCache(
+      new Request(`${SITE}/status/`),
+      "public",
+      later.ctx,
+      cache,
+      render,
+      () => 31_000,
+    );
+    expect(response.headers.get(EDGE_CACHE_STATUS_HEADER)).toBe("MISS");
+    expect(render).toHaveBeenCalledTimes(2);
+  });
+
   it("does not store a page that kept the private default", async () => {
     const cache = new FakeCache();
     const { ctx } = fakeCtx();
