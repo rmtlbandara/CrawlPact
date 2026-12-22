@@ -219,7 +219,9 @@ jobs:
         # SESSION_SIGNING_SECRET/PADDLE_API_KEY/PADDLE_WEBHOOK_SECRET are
         # secret_text bindings, not wrangler.jsonc vars — Astro's Cloudflare
         # dev-mode platform proxy only receives secret values from a local
-        # .dev.vars file.
+        # .dev.vars file. The AppSumo values pin the browser suite to partner-QA
+        # (test-stage) fulfillment with the reviewer window, independent of the
+        # production manifest's stage.
         run: |
           cat > apps/web/.dev.vars << 'DEVVARS'
           PUBLIC_APP_ENV=local
@@ -237,6 +239,8 @@ jobs:
           PUBLIC_PADDLE_CLIENT_TOKEN=ci-placeholder
           BILLING_ENABLED=false
           AUDIT_ENGINE_ENABLED=true
+          APPSUMO_STAGE=test
+          APPSUMO_REVIEWER_ACCESS_DAYS=30
           DEVVARS
 
       - name: Start preview server
