@@ -124,18 +124,18 @@ async function computeScanDrift(
   const [previousResults, currentResults, previousScanRow] = await Promise.all([
     db
       .select({
-        crawlerId: schema.scanCrawlerResults.crawlerId,
-        result: schema.scanCrawlerResults.result,
+        crawlerId: schema.scanCrawlerResultsAll.crawlerId,
+        result: schema.scanCrawlerResultsAll.result,
       })
-      .from(schema.scanCrawlerResults)
-      .where(eq(schema.scanCrawlerResults.scanId, previousScanId)),
+      .from(schema.scanCrawlerResultsAll)
+      .where(eq(schema.scanCrawlerResultsAll.scanId, previousScanId)),
     db
       .select({
-        crawlerId: schema.scanCrawlerResults.crawlerId,
-        result: schema.scanCrawlerResults.result,
+        crawlerId: schema.scanCrawlerResultsAll.crawlerId,
+        result: schema.scanCrawlerResultsAll.result,
       })
-      .from(schema.scanCrawlerResults)
-      .where(eq(schema.scanCrawlerResults.scanId, currentScanId)),
+      .from(schema.scanCrawlerResultsAll)
+      .where(eq(schema.scanCrawlerResultsAll.scanId, currentScanId)),
     db
       .select({ registryVersionId: schema.scans.registryVersionId })
       .from(schema.scans)

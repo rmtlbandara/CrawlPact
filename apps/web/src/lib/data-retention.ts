@@ -615,38 +615,68 @@ async function purgeExpiredOAuthIntents(
  * Runs after every scan purge above. The `snapshot_hash` foreign key means a still-referenced
  * blob can never be deleted here (the statement would fail instead), and a new scan inserts its
  * blob in the same batch as the row that references it, so the sweep never races a write. */
-async function purgeOrphanedSnapshotBlobs(
+function purgeOrphanedSnapshotBlobs(
   db: Database,
   dryRun: boolean,
   chunkSize: number,
   maxChunks: number,
 ): Promise<CategoryResult> {
-  const unreferenced = sql`NOT EXISTS (SELECT 1 FROM scan_resources r WHERE r.snapshot_hash = ${schema.snapshotBlobs.hash})`;
+  return purgeOrphanedBlobs(
+    db,
+    schema.snapshotBlobs,
+    sql`NOT EXISTS (SELECT 1 FROM scan_resources r WHERE r.snapshot_hash = ${schema.snapshotBlobs.hash})`,
+    dryRun,
+    chunkSize,
+    maxChunks,
+  );
+}
+
+/** Migration 0055: a shared evaluation record (crawler results and findings) that no scan
+ * references any more. Same guarantees as the snapshot sweep: the `scans.evaluation_hash`
+ * foreign key refuses to delete a record any remaining scan still uses, and a new scan writes
+ * its record in the same batch as the scans row that references it. */
+function purgeOrphanedEvaluationBlobs(
+  db: Database,
+  dryRun: boolean,
+  chunkSize: number,
+  maxChunks: number,
+): Promise<CategoryResult> {
+  return purgeOrphanedBlobs(
+    db,
+    schema.evaluationBlobs,
+    sql`NOT EXISTS (SELECT 1 FROM scans s WHERE s.evaluation_hash = ${schema.evaluationBlobs.hash})`,
+    dryRun,
+    chunkSize,
+    maxChunks,
+  );
+}
+
+async function purgeOrphanedBlobs(
+  db: Database,
+  table: typeof schema.snapshotBlobs | typeof schema.evaluationBlobs,
+  unreferenced: SQL,
+  dryRun: boolean,
+  chunkSize: number,
+  maxChunks: number,
+): Promise<CategoryResult> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the two blob tables share `hash`
+  const t = table as any;
   if (dryRun) {
-    const [row] = await db.select({ n: count() }).from(schema.snapshotBlobs).where(unreferenced);
+    const [row] = await db.select({ n: count() }).from(t).where(unreferenced);
     return { ...emptyCategoryResult(), wouldAffect: Number(row?.n ?? 0) };
   }
   let affected = 0;
   let lastChunkFull = false;
   for (let i = 0; i < maxChunks; i++) {
-    const chunk = db
-      .select({ hash: schema.snapshotBlobs.hash })
-      .from(schema.snapshotBlobs)
-      .where(unreferenced)
-      .limit(chunkSize);
-    const result = await db
-      .delete(schema.snapshotBlobs)
-      .where(inArray(schema.snapshotBlobs.hash, chunk))
-      .returning({ hash: schema.snapshotBlobs.hash });
+    const chunk = db.select({ hash: t.hash }).from(t).where(unreferenced).limit(chunkSize);
+    const result = await db.delete(t).where(inArray(t.hash, chunk)).returning({ hash: t.hash });
     affected += result.length;
     lastChunkFull = result.length === chunkSize;
     if (!lastChunkFull) break;
   }
   const backlogRemaining = lastChunkFull
     ? await hasRowsMatching(
-        db.select({ n: count() }).from(schema.snapshotBlobs).where(unreferenced) as Promise<
-          { n: number }[]
-        >,
+        db.select({ n: count() }).from(t).where(unreferenced) as Promise<{ n: number }[]>,
       )
     : false;
   return { ...emptyCategoryResult(), affected, backlogRemaining };
@@ -772,6 +802,7 @@ const CATEGORIES = [
   "deleted_accounts",
   "expired_entitlements",
   "orphaned_snapshot_blobs",
+  "orphaned_evaluation_blobs",
   "orphaned_agency_logos",
   "expired_product_events",
   "expired_pilot_feedback_comments",
@@ -841,6 +872,7 @@ export async function runDataRetentionPurge(
     deleted_accounts: () => purgeDeletedAccounts(db, now, dryRun, chunkSize, maxChunks),
     expired_entitlements: () => revertExpiredEntitlements(db, now, dryRun, chunkSize, maxChunks),
     orphaned_snapshot_blobs: () => purgeOrphanedSnapshotBlobs(db, dryRun, chunkSize, maxChunks),
+    orphaned_evaluation_blobs: () => purgeOrphanedEvaluationBlobs(db, dryRun, chunkSize, maxChunks),
     orphaned_agency_logos: () => purgeOrphanedAgencyLogos(db, options.agencyLogosBucket, dryRun),
     expired_product_events: () => purgeExpiredProductEvents(db, now, dryRun, chunkSize, maxChunks),
     expired_pilot_feedback_comments: () =>

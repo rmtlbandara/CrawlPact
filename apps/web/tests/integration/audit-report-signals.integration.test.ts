@@ -19,6 +19,9 @@ const { runAudit } = await import("../../src/lib/run-audit");
 const { persistScan } = await import("../../src/lib/persist-scan");
 const { getScanReport } = await import("../../src/lib/get-scan-report");
 const { selectScanResources } = await import("../../src/lib/scan-resources");
+const { runDataRetentionPurge } = await import("../../src/lib/data-retention");
+const { listAllDomains } = await import("../../src/lib/admin/domains");
+const { getAffectedDomains, scheduleReEvaluation } = await import("../../src/lib/admin/registry");
 
 const RP_ID = "localhost";
 const ORIGIN = "http://localhost:4321";
@@ -543,6 +546,299 @@ describe("audit report signal fields (llms.txt/RSL/Content Signals/robots meta) 
       [first, second, third].map((id) => getScanReport(db, id)),
     );
     expect(JSON.stringify(reportsAfter)).toBe(JSON.stringify(reportsBefore));
+  });
+
+  it("stores each distinct evaluation once, rebuilds identical rows, and keeps a changed ruleset separate (migration 0055)", async () => {
+    let robots = "User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n";
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/robots.txt")) return makeResponse(200, robots);
+      if (url.includes("/llms") || url.endsWith("/sitemap.xml") || url.endsWith("/rsl.xml")) {
+        return makeResponse(404, "");
+      }
+      return makeResponse(
+        200,
+        '<html><head><meta name="robots" content="index, follow"></head><body>x</body></html>',
+      );
+    }) as unknown as typeof fetch;
+
+    const { cookie } = await signUpUser("Evaluation Dedup");
+    const created = await readJson<{ domainId: string; canonicalOrigin: string }>(
+      await createDomainRoute(
+        ctx(
+          jsonRequest("http://x/domains", "POST", { target: "evaluation-dedup.example" }, cookie),
+        ),
+      ),
+    );
+    if (!created.ok) throw new Error("domain create failed");
+    const registry = await getActiveRegistry(db);
+    if (!registry) throw new Error("no active registry in test harness");
+    const searchBot = registry.crawlers.find((c) => c.purpose === "search");
+    if (!searchBot) throw new Error("no search crawler in test registry");
+    robots = `User-agent: ${searchBot.userAgentToken}\nDisallow: /\n\nUser-agent: *\nAllow: /\n`;
+    const scan = async (
+      rulesetVersionId = registry.rulesetVersionId,
+      evaluationBlobMaxBytes?: number,
+    ) => {
+      const result = await runAudit(
+        created.data.canonicalOrigin,
+        "maximum_ai_visibility",
+        registry.crawlers,
+        rulesetVersionId,
+        { resolver: publicResolver },
+      );
+      const scanId = crypto.randomUUID();
+      await persistScan(
+        db,
+        {
+          scanId,
+          targetInput: "evaluation-dedup.example",
+          preset: "maximum_ai_visibility",
+          registryVersionId: registry.registryVersionId,
+          rulesetVersionId,
+          domainId: created.data.domainId,
+          triggeredBy: "scheduled",
+          evaluationBlobMaxBytes,
+        },
+        result,
+      );
+      return { scanId, result };
+    };
+    const blobCount = async () =>
+      (await db.select({ hash: schema.evaluationBlobs.hash }).from(schema.evaluationBlobs)).length;
+    const hashOf = async (id: string) =>
+      (
+        await db
+          .select({ h: schema.scans.evaluationHash })
+          .from(schema.scans)
+          .where(eq(schema.scans.id, id))
+      )[0]?.h;
+
+    const before = await blobCount();
+    const a = await scan();
+    const afterFirst = await blobCount();
+    const b = await scan();
+    expect(afterFirst).toBe(before + 1);
+    expect(await blobCount()).toBe(afterFirst);
+    expect(await hashOf(b.scanId)).toBe(await hashOf(a.scanId));
+    expect(a.result.findings.length).toBeGreaterThan(0);
+
+    // No per-scan rows any more; the views rebuild them with per-scan ids and timestamps.
+    const rawRows = await db.all<{ n: number }>(
+      sql`SELECT (SELECT count(*) FROM scan_crawler_results WHERE scan_id IN (${a.scanId}, ${b.scanId}))
+        + (SELECT count(*) FROM findings WHERE scan_id IN (${a.scanId}, ${b.scanId})) AS n`,
+    );
+    expect(rawRows[0]?.n).toBe(0);
+    const crawlerRows = await db
+      .select()
+      .from(schema.scanCrawlerResultsAll)
+      .where(eq(schema.scanCrawlerResultsAll.scanId, b.scanId));
+    expect(crawlerRows).toEqual(
+      b.result.crawlerEvaluations.map((e) => ({
+        id: `${b.scanId}_${e.crawlerId}`,
+        scanId: b.scanId,
+        crawlerId: e.crawlerId,
+        result: e.result,
+        matchedRule: e.matchedRule,
+        matchedLineNumber: e.matchedLineNumber,
+        evaluationExplanation: null,
+        sourceResourceId: `${b.scanId}_robots_txt`,
+      })),
+    );
+    const [bScan] = await db.select().from(schema.scans).where(eq(schema.scans.id, b.scanId));
+    const findingRows = await db
+      .select()
+      .from(schema.findingsAll)
+      .where(eq(schema.findingsAll.scanId, b.scanId));
+    expect(findingRows.map((f) => f.id)).toEqual(
+      b.result.findings.slice(0, findingRows.length).map((_, i) => `${b.scanId}_finding_${i}`),
+    );
+    // created_at is recorded per scan where the findings rows used to be stamped.
+    expect(bScan?.evaluatedAt).toBeTruthy();
+    expect((bScan?.evaluatedAt ?? "") >= (bScan?.completedAt ?? "")).toBe(true);
+    expect(findingRows.every((f) => f.createdAt === bScan?.evaluatedAt)).toBe(true);
+    expect(findingRows.every((f) => f.rulesetVersionId === registry.rulesetVersionId)).toBe(true);
+    expect(findingRows[0]?.fingerprint).toBe(b.result.findings[0]?.fingerprint);
+
+    // A different ruleset always gets its own record and is evaluated afresh,
+    // even though the website files are byte-identical.
+    await db
+      .insert(schema.rulesetVersions)
+      .values({
+        id: "rules_2026_07_2",
+        versionLabel: "2026.07.2",
+        description: "First published ruleset.",
+        isActive: false,
+        createdAt: new Date().toISOString(),
+      })
+      .onConflictDoNothing();
+    const older = await scan("rules_2026_07_2");
+    expect(await blobCount()).toBe(afterFirst + 1);
+    expect(await hashOf(older.scanId)).not.toBe(await hashOf(a.scanId));
+    const olderFindings = await db
+      .select({ ruleset: schema.findingsAll.rulesetVersionId })
+      .from(schema.findingsAll)
+      .where(eq(schema.findingsAll.scanId, older.scanId));
+    expect(olderFindings.length).toBeGreaterThan(0);
+    expect(olderFindings.every((f) => f.ruleset === "rules_2026_07_2")).toBe(true);
+
+    // A changed website file changes the evaluation and stores a new record.
+    robots = `User-agent: ${searchBot.userAgentToken}\nDisallow: /evaluation-dedup-private/\n`;
+    const changed = await scan();
+    expect(await blobCount()).toBe(afterFirst + 2);
+    expect(await hashOf(changed.scanId)).not.toBe(await hashOf(a.scanId));
+
+    // An evaluation over the size cap (D1 limits a row to 2,000,000 bytes) keeps per-scan rows,
+    // and readers see the same values as for a shared evaluation.
+    robots = `User-agent: ${searchBot.userAgentToken}\nDisallow: /\n\nUser-agent: *\nAllow: /\n`;
+    const blobsBeforeOversized = await blobCount();
+    const oversized = await scan(registry.rulesetVersionId, 1);
+    expect(await hashOf(oversized.scanId)).toBeNull();
+    expect(await blobCount()).toBe(blobsBeforeOversized);
+    const strip = (rows: object[], scanId: string) =>
+      rows.map((row) => JSON.parse(JSON.stringify(row).split(scanId).join("SCAN")));
+    const oversizedCrawlers = await db
+      .select()
+      .from(schema.scanCrawlerResults)
+      .where(eq(schema.scanCrawlerResults.scanId, oversized.scanId));
+    expect(strip(oversizedCrawlers, oversized.scanId)).toEqual(strip(crawlerRows, b.scanId));
+    const [oversizedScan] = await db
+      .select()
+      .from(schema.scans)
+      .where(eq(schema.scans.id, oversized.scanId));
+    const oversizedFindings = await db
+      .select()
+      .from(schema.findingsAll)
+      .where(eq(schema.findingsAll.scanId, oversized.scanId));
+    expect(oversizedFindings.length).toBe(findingRows.length);
+    expect(oversizedFindings.every((f) => f.createdAt === oversizedScan?.evaluatedAt)).toBe(true);
+    const sameExceptTime = (rows: typeof findingRows, scanId: string) =>
+      strip(
+        rows.map((f) => ({ ...f, createdAt: "" })),
+        scanId,
+      );
+    expect(sameExceptTime(oversizedFindings, oversized.scanId)).toEqual(
+      sameExceptTime(findingRows, b.scanId),
+    );
+    expect(JSON.stringify((await getScanReport(db, oversized.scanId))?.crawlerMatrix)).toBe(
+      JSON.stringify((await getScanReport(db, b.scanId))?.crawlerMatrix),
+    );
+
+    const ids = [a.scanId, b.scanId, older.scanId, changed.scanId];
+    const reportsBefore = await Promise.all(ids.map((id) => getScanReport(db, id)));
+    expect(reportsBefore[1]?.findings.length).toBeGreaterThan(0);
+    expect(reportsBefore[1]?.crawlerMatrix.length).toBe(b.result.crawlerEvaluations.length);
+    expect(JSON.stringify(reportsBefore[1]?.findings)).toBe(
+      JSON.stringify(reportsBefore[0]?.findings),
+    );
+
+    // Admin lookups read the latest scan's shared evaluation without joining the whole view.
+    await db
+      .update(schema.domains)
+      .set({ lastScanId: b.scanId })
+      .where(eq(schema.domains.id, created.data.domainId));
+    const listed = (await listAllDomains(db)).find((r) => r.domain.id === created.data.domainId);
+    expect(listed?.criticalFindingsCount).toBe(
+      findingRows.filter((f) => f.severity === "critical").length,
+    );
+    const affected = await getAffectedDomains(db, [searchBot.id]);
+    expect(affected.map((d) => d.domainId)).toContain(created.data.domainId);
+    expect(
+      (await getAffectedDomains(db, ["crawler-not-in-registry"])).map((d) => d.domainId),
+    ).not.toContain(created.data.domainId);
+    // Re-evaluating more domains than D1's 100 bound parameters still updates every one.
+    const many = [...Array.from({ length: 150 }, (_, i) => `absent-${i}`), created.data.domainId];
+    expect(await scheduleReEvaluation(db, many)).toBe(151);
+    const [rescheduled] = await db
+      .select({ next: schema.domains.nextScanAt })
+      .from(schema.domains)
+      .where(eq(schema.domains.id, created.data.domainId));
+    expect(rescheduled?.next).toBeTruthy();
+
+    // Pruning one scan cannot remove evidence another scan still needs.
+    const shared = await hashOf(a.scanId);
+    await expect(
+      db.run(sql`DELETE FROM evaluation_blobs WHERE hash = ${shared}`),
+    ).rejects.toThrow();
+    await db.run(sql`DELETE FROM scan_resources WHERE scan_id = ${a.scanId}`);
+    await db.run(sql`DELETE FROM scans WHERE id = ${a.scanId}`);
+    const swept = await runDataRetentionPurge(db, new Date());
+    expect(await hashOf(b.scanId)).toBe(shared);
+    expect(JSON.stringify(await getScanReport(db, b.scanId))).toBe(
+      JSON.stringify(reportsBefore[1]),
+    );
+    expect(swept.categories.orphaned_evaluation_blobs.affected).toBe(0);
+    // Once its last scan is gone, the record is swept.
+    await db.run(sql`DELETE FROM scan_resources WHERE scan_id = ${changed.scanId}`);
+    const changedHash = await hashOf(changed.scanId);
+    await db.run(sql`DELETE FROM scans WHERE id = ${changed.scanId}`);
+    const dry = await runDataRetentionPurge(db, new Date(), { dryRun: true });
+    expect(dry.categories.orphaned_evaluation_blobs.wouldAffect).toBe(1);
+    const sweptChanged = await runDataRetentionPurge(db, new Date());
+    expect(sweptChanged.categories.orphaned_evaluation_blobs.affected).toBe(1);
+    const gone = await db
+      .select()
+      .from(schema.evaluationBlobs)
+      .where(eq(schema.evaluationBlobs.hash, changedHash ?? ""));
+    expect(gone).toHaveLength(0);
+
+    // Restore drill (DISASTER_RECOVERY_RUNBOOK.md, "Rolling back past migration 0055"). A scan
+    // lands between the copies and the release; it keeps its pointer and its data.
+    const copyCrawlers = sql`INSERT OR IGNORE INTO scan_crawler_results (id, scan_id, crawler_id,
+      result, matched_rule, matched_line_number, evaluation_explanation, source_resource_id)
+      SELECT id, scan_id, crawler_id, result, matched_rule, matched_line_number,
+      evaluation_explanation, source_resource_id FROM scan_crawler_results_all`;
+    const copyFindings = sql`INSERT OR IGNORE INTO findings (id, scan_id, finding_code, severity,
+      category, title, summary, evidence, affected_crawler_id, business_impact, recommended_action,
+      confidence, source_url, ruleset_version_id, created_at, fingerprint)
+      SELECT id, scan_id, finding_code, severity, category, title, summary, evidence,
+      affected_crawler_id, business_impact, recommended_action, confidence, source_url,
+      ruleset_version_id, created_at, fingerprint FROM findings_all`;
+    const release = sql`UPDATE scans SET evaluation_hash = NULL
+      WHERE evaluation_hash IS NOT NULL
+        AND (SELECT count(*) FROM scan_crawler_results r WHERE r.scan_id = scans.id)
+          = (SELECT json_array_length(b.crawler_results) FROM evaluation_blobs b
+             WHERE b.hash = scans.evaluation_hash)
+        AND (SELECT count(*) FROM findings f WHERE f.scan_id = scans.id)
+          = (SELECT json_array_length(b.findings) FROM evaluation_blobs b
+             WHERE b.hash = scans.evaluation_hash)`;
+    const viewSnapshot = async () => ({
+      crawlers: await db.all(sql`SELECT * FROM scan_crawler_results_all ORDER BY scan_id, id`),
+      findings: await db.all(sql`SELECT * FROM findings_all ORDER BY scan_id, id`),
+    });
+    const viewsBefore = await viewSnapshot();
+    await db.run(copyCrawlers);
+    // Reads during the rollback see each row exactly once.
+    expect(await viewSnapshot()).toEqual(viewsBefore);
+    const late = await scan();
+    // The reference for the restored tables: everything readers saw before the rollback finished.
+    const viewsMid = await viewSnapshot();
+    await db.run(copyFindings);
+    await db.run(release);
+    expect(await hashOf(late.scanId)).toBeTruthy();
+    const lateReport = JSON.stringify(await getScanReport(db, late.scanId));
+    expect(JSON.parse(lateReport).findings.length).toBeGreaterThan(0);
+    // Repeating the procedure finishes the job and changes nothing already copied.
+    await db.run(copyCrawlers);
+    await db.run(copyFindings);
+    await db.run(release);
+    const pointers = await db.all<{ n: number }>(
+      sql`SELECT count(*) AS n FROM scans WHERE evaluation_hash IS NOT NULL`,
+    );
+    expect(pointers[0]?.n).toBe(0);
+    // The tables now hold exactly what the views showed, column for column.
+    const tables = {
+      crawlers: await db.all(sql`SELECT * FROM scan_crawler_results ORDER BY scan_id, id`),
+      findings: await db.all(sql`SELECT * FROM findings ORDER BY scan_id, id`),
+    };
+    expect(tables).toEqual(viewsMid);
+    const reportsAfter = await Promise.all(
+      [b.scanId, older.scanId, late.scanId].map((id) => getScanReport(db, id)),
+    );
+    expect(JSON.stringify(reportsAfter.slice(0, 2))).toBe(
+      JSON.stringify([reportsBefore[1], reportsBefore[2]]),
+    );
+    expect(JSON.stringify(reportsAfter[2])).toBe(lateReport);
   });
 
   it("stores sitemap as its already-computed SitemapValidation result, not the raw XML (Phase 11, RISK-007)", async () => {

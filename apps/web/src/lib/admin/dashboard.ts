@@ -90,12 +90,12 @@ export async function getDashboardMetrics(db: Database, range: DateRange) {
       ),
     db
       .select({ n: sql<number>`count(*)` })
-      .from(schema.findings)
+      .from(schema.findingsAll)
       .where(
         and(
-          gte(schema.findings.createdAt, from),
-          lt(schema.findings.createdAt, to),
-          eq(schema.findings.severity, "critical"),
+          gte(schema.findingsAll.createdAt, from),
+          lt(schema.findingsAll.createdAt, to),
+          eq(schema.findingsAll.severity, "critical"),
         ),
       ),
     db

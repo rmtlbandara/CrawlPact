@@ -45,7 +45,7 @@ domains/billing (FK). See each file's header comment for the specific dependency
 ## Entity relationship notes
 
 - A `scan` may have `domain_id = NULL` (anonymous audit) or reference a saved `domain`.
-- `scan_crawler_results` and `findings` both cite the exact `registry_version_id` /
+- `scan_crawler_results` and `findings` (and, since 0055, each shared evaluation's hash) cite the exact `registry_version_id` /
   `ruleset_version_id` used, so historical results remain reproducible even after the registry
   or ruleset changes (SRS FR-REG-007, FR-REC-009).
 - `scan_diffs.diff_type` distinguishes `website_drift` from `registry_drift` — this is a
@@ -72,3 +72,5 @@ Migration 0051 adds four catalog rows for AppSumo. `appsumo_licenses` stores key
 Migration 0052 records an included initial scan on the scan row when activation creates a new lifetime buyer’s saved domain from an audit. Adoption and rerun write the marker alongside the scan ownership. Existing scans default to ordinary accounting.
 
 Migration 0053 records issuer-supplied tier and name, unit count, predecessor digest and any reconciliation on AppSumo receipts. Licenses retain the last confirmed active tier, current receipt and indexed root. The account grant table contains at most one current leaf per consistently bound root and is indexed by user for entitlement reads. Its backfill uses the existing 0051 ownership rules.
+
+Migration 0054 stores each distinct policy-file snapshot once in `snapshot_blobs`, referenced from `scan_resources.snapshot_hash`. Migration 0055 stores each distinct evaluation (crawler results and findings, keyed by a SHA-256 over the ruleset, registry, preset and content) once in `evaluation_blobs`, referenced from `scans.evaluation_hash`. Readers use the `scan_crawler_results_all` and `findings_all` views, which union rows written before 0055 with rows expanded from the blob, so ids, ordering and report contents are unchanged. Neither migration backfills; see `DATA_RETENTION.md` for the orphan sweeps and `docs/operations/DISASTER_RECOVERY_RUNBOOK.md` for rollback.

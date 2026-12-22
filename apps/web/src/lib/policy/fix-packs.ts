@@ -90,12 +90,12 @@ export async function generateFixPack(
   const findings = source.scanId
     ? await db
         .select({
-          id: schema.findings.id,
-          code: schema.findings.findingCode,
-          affectedCrawlerId: schema.findings.affectedCrawlerId,
+          id: schema.findingsAll.id,
+          code: schema.findingsAll.findingCode,
+          affectedCrawlerId: schema.findingsAll.affectedCrawlerId,
         })
-        .from(schema.findings)
-        .where(eq(schema.findings.scanId, source.scanId))
+        .from(schema.findingsAll)
+        .where(eq(schema.findingsAll.scanId, source.scanId))
         .limit(500)
     : [];
 

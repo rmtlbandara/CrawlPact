@@ -1,5 +1,7 @@
 # Phase 11 Cloudflare plan decision
 
+> **Plan changed 2026-12-22:** the owner moved the account to Workers Paid ($5 a month plus usage), verified on the dashboard's Workers plans page. Free-plan figures below are historical; see `docs/operations/SCAN_CAPACITY_BUDGET.md` section 6.
+
 Stage 11H. Current plan, real measured usage, a growth projection, the trigger thresholds this
 usage is measured against, and an explicit Free-sufficiency verdict. **This document does not
 upgrade anything** — CrawlPact remains on Cloudflare's Free plan; per this phase's own scope

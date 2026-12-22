@@ -32,7 +32,7 @@ export type FindingCounts = {
   resolved: number;
 };
 
-type FindingRow = typeof schema.findings.$inferSelect;
+type FindingRow = typeof schema.findingsAll.$inferSelect;
 
 /**
  * `currentScanComparable` must be false whenever the current scan is not
@@ -124,5 +124,5 @@ function toEntry(
 }
 
 async function getFindingsForScan(db: Database, scanId: string): Promise<FindingRow[]> {
-  return db.select().from(schema.findings).where(eq(schema.findings.scanId, scanId));
+  return db.select().from(schema.findingsAll).where(eq(schema.findingsAll.scanId, scanId));
 }

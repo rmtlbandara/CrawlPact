@@ -291,3 +291,90 @@ further tightening.
   own `externalRequestCount` (persisted to `scans.external_request_count`) can under-report true
   Cloudflare subrequest consumption — worth a note in `docs/operations/CLOUDFLARE_UPGRADE_TRIGGERS.md`'s
   external-subrequest row if not already covered there.
+
+---
+
+## 6. Storage after migrations 0054 and 0055 (2026-12-22)
+
+**Method.** `node scripts/measure-scan-storage.mjs --months 12,24,36 --json` applies every
+migration to a scratch SQLite file, writes synthetic scans shaped like a private copy of
+production taken on 2026-12-22 (130 scans), applies each tier's history retention and the orphan
+sweeps, and reads on-disk bytes for tables and indexes from `dbstat`. It then runs the rollback
+rehydration from `DISASTER_RECOVERY_RUNBOOK.md` on the same data and checks that the view and
+table rows match (they did in every case). Synthetic data: the figures are planning projections,
+not customer measurements. Change profiles: **unchanged** (no file changes; a ruleset or registry
+release every 30 days still forces a fresh evaluation), **typical** (one file changes per origin
+per month), **frequent** (a file changes on every scan). **Full** use is the purchased
+obligation: every origin, every manual rescan, a baseline on every origin. **Typical** use is the
+commercial model's base case: half the origins, a fifth of the manual allowance.
+
+**What drives growth now.** On the production copy, 130 scans held 30 distinct evaluations;
+moving them to `evaluation_blobs` cut the file from 17.7 MB to 16.3 MB with no report changes.
+For a fully used Agency licence with typical change at 36 months (17,500 scans retained), the
+remaining bytes are `scan_resources` 65.8 MB (one row per resource per scan, 32% of it index),
+`baseline_verifications` 38.7 MB (one detailed row per scan on a domain with a baseline),
+`scans` 11.7 MB, `snapshot_blobs` 8.5 MB, `evaluation_blobs` 8.0 MB and
+`domain_change_events` 6.1 MB. Crawler-result and finding rows are gone. Change events and scan
+diffs outlive scan retention by design (migrations 0022 and 0026).
+
+**Per account at 36 months, MB (data and indexes):**
+
+| Tier      | Use     | Unchanged | Typical | Frequent | Rows written per scan |
+| --------- | ------- | --------: | ------: | -------: | --------------------: |
+| Starter   | full    |      0.51 |    0.77 |     1.43 |                    53 |
+| Portfolio | full    |      3.82 |    5.41 |    14.18 |                    50 |
+| Pro       | full    |     26.28 |   31.73 |   105.76 |                    48 |
+| Agency    | full    |    124.59 |  139.53 |   490.40 |                    47 |
+| Agency    | typical |     20.66 |   27.65 |    80.63 |                    46 |
+
+The same Agency licence measured 358 MB after 0054 alone and 1,232 MB before 0054.
+
+**Fixed load.** Production is 18.5 MB. Platform tables grow about 59 KB a day at today's traffic
+(`security_events` 19.1, `rum_vitals` 17.3, `gsc_daily_metrics` 12.8, `webhook_events` 5.2,
+`product_events` 3.6, `scheduled_job_runs` 1.1). Only security events (24 months) and product
+events (18 months) are purged. At 36 months that is 74 MB in total, or 155 MB if launch traffic
+triples the traffic-driven tables.
+
+**Restore headroom.** Time Travel restores in place. Rolling the Worker back past 0055 rewrites
+crawler-result and finding rows for every retained scan: 364 MB for the Agency licence above,
+1,394 MB if rolled back past 0054 too. Reserving that headroom limits capacity more than normal
+growth does, so past a small cohort the policy is to fix forward (see the runbook). A
+table-rebuild migration needs free space for its largest table (`scan_resources`).
+
+**Accounts that fit at month 36**, keeping normal size under the 80% action point after fixed
+load. The figure in brackets also keeps rollback past 0055 under the hard cap:
+
+| Cohort (change profile typical)                                        | Per account | Workers Free (500 MB) | Workers Paid, one database (10 GB) |
+| ---------------------------------------------------------------------- | ----------: | --------------------: | ---------------------------------: |
+| One fully used Agency licence                                          |      140 MB |                 2 (1) |                            56 (27) |
+| Realistic mix (35/30/20/15% Starter/Portfolio/Pro/Agency), typical use |      6.6 MB |               49 (29) |                        1,193 (678) |
+| Realistic mix, full use                                                |       29 MB |                11 (5) |                          271 (135) |
+| Agency-heavy (5/10/25/60%), full use                                   |       92 MB |                 3 (1) |                            85 (41) |
+| Agency-heavy, full use, frequent change                                |      322 MB |                 1 (0) |                            24 (21) |
+
+**When expansion must start on Workers Free.** With 100 realistic-mix accounts at typical use the
+database crosses the 60% warning in month 12 and the action point in month 17. With 25
+Agency-heavy full-use accounts it crosses the warning in month 5 and the action point in month 6.
+A single Agency buyer monitoring frequently changing sites reaches 490 MB on their own. When D1
+Free reaches its storage limit, inserts fail for every customer. Because AppSumo Radar cannot cap
+sales or upgrades, Workers Free cannot sustain the advertised offer.
+
+**Writes.** A fully used Agency licence averages 752 rows written a day (16 scans). Against the
+Free limit of 100,000 rows a day, with production at 16,608 today, the 80% line allows 84 such
+licences or 363 realistic full-use accounts. Weekly sweeps concentrate this.
+
+**Smallest viable change and cost.** Workers Paid: a $5 a month minimum, 10 GB per database
+(fixed), 5 GB of D1 storage included then $0.75 per GB-month, 50 million rows written a month
+included, 30-day Time Travel (Cloudflare pricing and limits pages, checked 2026-12-22). At 36
+months with traffic tripled: 100 Agency-heavy full-use accounts need 9.4 GB ($8.28 a month), 250
+need 23 GB ($18.66 a month, three databases), 1,000 realistic full-use accounts need 29 GB
+($23.24 a month, four databases). Cost is small. The binding constraint is the 10 GB per-database
+cap: beyond about 85 Agency-heavy accounts the data must be split across databases, which the
+application does not yet support. Start that work when the database reaches 5 GB. **Status (2026-12-22):** the owner activated Workers Paid, verified on the dashboard's
+Workers plans page. **Deadline it met:**
+Workers Paid must be active before live fulfillment is switched on, since one buyer can exhaust
+Free storage.
+
+**Further reductions not yet made.** Sharing `baseline_verifications` details and compacting
+`scan_resources` rows would remove roughly half the remaining per-scan bytes. Neither changes the
+plan decision above.

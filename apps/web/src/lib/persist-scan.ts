@@ -5,6 +5,7 @@ import type { SafeFetchResult } from "@crawlpact/scanner";
 import { buildHtmlMetaEvidence } from "@crawlpact/scanner";
 import { selectFindingsForPersistence } from "@crawlpact/policy";
 import type { AuditResult } from "./run-audit";
+import { buildEvaluationBlob, EVALUATION_BLOB_MAX_BYTES } from "./evaluation-blobs";
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -51,6 +52,8 @@ export async function persistScan(
     triggeredBy?: "anonymous" | "manual" | "scheduled" | "admin";
     triggeredByUserId?: string | null;
     includedInitialScan?: boolean;
+    /** Tests only: lowers the shared-evaluation size cap to exercise the per-scan fallback. */
+    evaluationBlobMaxBytes?: number;
   },
   result: AuditResult,
 ): Promise<void> {
@@ -84,9 +87,31 @@ export async function persistScan(
     }
   }
 
-  const statements: BatchItem<"sqlite">[] = [];
+  // Migration 0055 (storage plan): the crawler results and findings this scan
+  // just evaluated are stored once per distinct evaluation in
+  // `evaluation_blobs`, instead of ~24 crawler rows plus findings per scan.
+  // The evaluation above always ran in full; only byte-identical output is
+  // shared. The key includes the ruleset version, registry version and preset,
+  // so a scan under a changed ruleset gets its own record even if the website
+  // files and results are identical. The views `scan_crawler_results_all` and
+  // `findings_all` rebuild the same per-scan ids, columns and order.
+  const evaluation = await buildEvaluationBlob({
+    rulesetVersionId: params.rulesetVersionId,
+    registryVersionId: params.registryVersionId,
+    preset: params.preset,
+    robotsSource: robotsTxtResourceId !== null,
+    crawlerEvaluations: result.crawlerEvaluations,
+    findings: findingsToPersist,
+  });
 
-  statements.push(
+  // D1 caps a row at 2,000,000 bytes. A long matched rule repeated across every
+  // crawler can push one evaluation past that, although each per-scan row fits,
+  // so oversized evaluations keep the per-scan rows (no evaluation_hash).
+  const shareEvaluation =
+    evaluation.byteLength <= (params.evaluationBlobMaxBytes ?? EVALUATION_BLOB_MAX_BYTES);
+  const completedAt = nowIso();
+  const resourceStatements: BatchItem<"sqlite">[] = [];
+  const scanInsert = (evaluatedAt: string) =>
     db.insert(schema.scans).values({
       id: params.scanId,
       domainId: params.domainId ?? null,
@@ -106,6 +131,8 @@ export async function persistScan(
       externalRequestCount: result.externalRequestCount,
       recommendedAdditions: JSON.stringify(result.recommendation.proposedAdditions),
       findingsOmittedCount,
+      evaluationHash: shareEvaluation ? evaluation.hash : null,
+      evaluatedAt,
       errorCategory:
         result.status === "target_unavailable" || result.status === "incomplete"
           ? result.scanSignals.robotsTxt.fetch && !result.scanSignals.robotsTxt.fetch.ok
@@ -113,9 +140,8 @@ export async function persistScan(
             : "unknown"
           : null,
       startedAt,
-      completedAt: nowIso(),
-    }),
-  );
+      completedAt,
+    });
 
   for (const entry of resourceEntries) {
     if (!entry.outcome.attempted) continue;
@@ -167,7 +193,7 @@ export async function persistScan(
       // in the same batch as the row that references it, so the retention
       // job's orphan sweep can never see one without the other.
       const snapshotHash = await sha256Hex(snapshotText);
-      statements.push(
+      resourceStatements.push(
         db
           .insert(schema.snapshotBlobs)
           .values({
@@ -178,7 +204,7 @@ export async function persistScan(
           })
           .onConflictDoNothing(),
       );
-      statements.push(
+      resourceStatements.push(
         db.insert(schema.scanResources).values({
           id: resourceId,
           scanId: params.scanId,
@@ -198,7 +224,7 @@ export async function persistScan(
         }),
       );
     } else {
-      statements.push(
+      resourceStatements.push(
         db.insert(schema.scanResources).values({
           id: resourceId,
           scanId: params.scanId,
@@ -222,7 +248,7 @@ export async function persistScan(
   // (SRS §30, free tools) instead of re-deriving nothing.
   const homepageFetchResult = result.scanSignals.homepage.fetch;
   if (homepageFetchResult?.ok) {
-    statements.push(
+    resourceStatements.push(
       db.insert(schema.scanResources).values({
         id: `${params.scanId}_content_signals`,
         scanId: params.scanId,
@@ -234,7 +260,7 @@ export async function persistScan(
         fetchedAt,
       }),
     );
-    statements.push(
+    resourceStatements.push(
       db.insert(schema.scanResources).values({
         id: `${params.scanId}_http_headers`,
         scanId: params.scanId,
@@ -248,52 +274,67 @@ export async function persistScan(
     );
   }
 
-  for (const evaluation of result.crawlerEvaluations) {
-    statements.push(
-      db.insert(schema.scanCrawlerResults).values({
-        id: `${params.scanId}_${evaluation.crawlerId}`,
-        scanId: params.scanId,
-        crawlerId: evaluation.crawlerId,
-        result: evaluation.result,
-        matchedRule: evaluation.matchedRule,
-        matchedLineNumber: evaluation.matchedLineNumber,
-        evaluationExplanation: null,
-        sourceResourceId: robotsTxtResourceId,
-      }),
+  // Recorded after the resource rows are prepared, where the per-scan findings
+  // rows used to take their created_at, so time-window counts are unchanged.
+  const evaluatedAt = nowIso();
+
+  // Order matters for foreign keys within the batch: the evaluation blob before
+  // the scan that references it, the scan before its resource, crawler and
+  // finding rows. The blob shares the batch with its scan, so the retention
+  // job's orphan sweep never sees one without the other.
+  const statements: [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]] = [scanInsert(evaluatedAt)];
+  if (shareEvaluation) {
+    statements.unshift(
+      db
+        .insert(schema.evaluationBlobs)
+        .values({ ...evaluation, createdAt: startedAt })
+        .onConflictDoNothing(),
     );
   }
+  statements.push(...resourceStatements);
 
-  for (const [index, finding] of findingsToPersist.entries()) {
-    statements.push(
-      db.insert(schema.findings).values({
-        id: `${params.scanId}_finding_${index}`,
-        scanId: params.scanId,
-        findingCode: finding.code,
-        severity: finding.severity,
-        category: finding.category,
-        title: finding.title,
-        summary: finding.summary,
-        evidence: JSON.stringify({
-          evidenceSummary: finding.evidenceSummary,
+  if (!shareEvaluation) {
+    for (const crawler of result.crawlerEvaluations) {
+      statements.push(
+        db.insert(schema.scanCrawlerResults).values({
+          id: `${params.scanId}_${crawler.crawlerId}`,
+          scanId: params.scanId,
+          crawlerId: crawler.crawlerId,
+          result: crawler.result,
+          matchedRule: crawler.matchedRule,
+          matchedLineNumber: crawler.matchedLineNumber,
+          evaluationExplanation: null,
+          sourceResourceId: robotsTxtResourceId,
+        }),
+      );
+    }
+    for (const [index, finding] of findingsToPersist.entries()) {
+      statements.push(
+        db.insert(schema.findings).values({
+          id: `${params.scanId}_finding_${index}`,
+          scanId: params.scanId,
+          findingCode: finding.code,
+          severity: finding.severity,
+          category: finding.category,
+          title: finding.title,
+          summary: finding.summary,
+          evidence: JSON.stringify({
+            evidenceSummary: finding.evidenceSummary,
+            fingerprint: finding.fingerprint,
+          }),
+          affectedCrawlerId: finding.affectedCrawlerId,
+          businessImpact: finding.whyItMatters,
+          recommendedAction: finding.recommendedAction,
+          confidence: finding.confidence,
+          sourceUrl: finding.sourceUrl,
+          rulesetVersionId: params.rulesetVersionId,
+          createdAt: evaluatedAt,
+          // Phase 8: first-class copy of the fingerprint (migration 0027).
           fingerprint: finding.fingerprint,
         }),
-        affectedCrawlerId: finding.affectedCrawlerId,
-        businessImpact: finding.whyItMatters,
-        recommendedAction: finding.recommendedAction,
-        confidence: finding.confidence,
-        sourceUrl: finding.sourceUrl,
-        rulesetVersionId: params.rulesetVersionId,
-        createdAt: nowIso(),
-        // Phase 8: first-class copy of the same fingerprint, so cross-scan
-        // finding-lifecycle classification can query it directly instead of
-        // JSON-parsing `evidence` on every row. See migration 0027.
-        fingerprint: finding.fingerprint,
-      }),
-    );
+      );
+    }
   }
 
-  // `db.batch` requires a statically non-empty array; `statements[0]` is
-  // always the scans insert above, so this is never actually empty at
-  // runtime — the `!` only satisfies the type, matching the guarantee.
-  await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  await db.batch(statements);
 }

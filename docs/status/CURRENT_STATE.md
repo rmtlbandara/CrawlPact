@@ -642,6 +642,17 @@ scan. One fully used Agency licence therefore still does not fit comfortably in 
 Free database, and several cannot; the AppSumo offer remains closed. Rolling the Worker back past
 this change needs the rehydration step in `docs/operations/DISASTER_RECOVERY_RUNBOOK.md`.
 
+**Shared evaluation storage (2026-12-22, migration 0055):** new scans store their crawler results
+and findings once per distinct evaluation in `evaluation_blobs`, referenced from
+`scans.evaluation_hash`; readers use the `scan_crawler_results_all` and `findings_all` views. The
+hash covers ruleset, registry, preset and content, so a ruleset or registry release still
+produces a fresh evaluation for identical files. An evaluation over 1,000,000 bytes keeps per-scan rows, and each
+scan's `evaluated_at` preserves its findings' creation time. Production's 130 scans held 30 distinct
+evaluations. One fully used Agency licence projects to 140 MB at 36 months with typical change
+(358 MB after 0054 alone) and 490 MB when a file changes on every scan. Workers Free still cannot
+sustain an uncapped offer; see `docs/operations/SCAN_CAPACITY_BUDGET.md` section 6. Rollback past
+0055 needs the rehydration in `docs/operations/DISASTER_RECOVERY_RUNBOOK.md`.
+
 **Edge cache for public pages (2026-12-22, RISK-008):** on 2026-12-21 between 12:53 and 14:49 UTC,
 Cloudflare enforced the Workers Free 10 ms CPU limit strictly after a burst of QA requests, and 23
 requests failed with `exceededCpu` (`/pricing/` 8, `/app` 4, `/sign-in` 4, others 7). None has
@@ -650,8 +661,8 @@ limit on every request (median CPU: `/pricing/` 41 ms, `/for/<slug>/` 37–50 ms
 `/changelog/` 31 ms), and a warm preview Worker still spent 11–18 ms on `/pricing/`. The Worker now
 serves a repeat anonymous read of any page that already declared `Cache-Control: public, max-age=N`
 from `caches.default` (`apps/web/src/lib/edge-cache.ts`). `/pricing/` opts in only for a signed-out
-render. Details: `docs/performance/PUBLIC_CACHE_POLICY.md`. The plan's CPU limit itself is
-unchanged; billing stays on Workers Free.
+render. Details: `docs/performance/PUBLIC_CACHE_POLICY.md`. On 2026-12-22 the owner moved
+the account to Workers Paid, which lifts the 10 ms CPU limit; the cache stays in place.
 
 **Report-link revocation (2026-12-21):** customers on
 every plan can list their working private report links and revoke them from the account page (SRS

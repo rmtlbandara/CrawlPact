@@ -186,6 +186,64 @@ WHERE snapshot_text IS NULL AND snapshot_hash IS NOT NULL;
 Run it with `wrangler d1 execute crawlpact-db --remote` under the same explicit approval as the
 rollback itself. Rolling forward again needs nothing: readers use the inline text when present.
 
+## Rolling back past migration 0055 (shared evaluations)
+
+A Worker built before migration 0055 reads crawler results and findings only from the
+`scan_crawler_results` and `findings` tables. Most scans written since 0055 store neither: each
+points at a shared `evaluation_blobs` row through `scans.evaluation_hash`, and the current Worker
+reads both tables through the `scan_crawler_results_all` and `findings_all` views. Each view
+reads a scan's blob only while that scan has no rows in the matching table, so copying rows back
+never makes a reader see a row twice. Oversized evaluations already have table rows.
+
+1. **Freeze scan writes.** Deploy the current commit with `AUDIT_ENGINE_ENABLED=false`, which
+   stops anonymous audits, manual rescans and the monitoring sweep, and run no admin scans. Keep
+   the freeze until the older Worker is serving. **Drain** work that started before the freeze:
+   once the frozen version serves all traffic, wait until
+   `SELECT count(*) FROM scheduled_job_runs WHERE status = 'running'` returns 0 and at least 15
+   minutes (the longest a scheduled invocation can run) have passed.
+2. **Check space.** Each copied scan regains one row per crawler and per finding, the footprint
+   0055 removed. Compare `SELECT count(*) FROM scans WHERE evaluation_hash IS NOT NULL` with the
+   projection in `docs/operations/SCAN_CAPACITY_BUDGET.md` section 6 and confirm the database
+   stays under its plan limit. At scale, prefer fixing forward.
+3. **Copy, then release only fully copied scans.** Each statement is atomic and idempotent; run
+   them in order:
+
+```sql
+INSERT OR IGNORE INTO scan_crawler_results (id, scan_id, crawler_id, result, matched_rule,
+  matched_line_number, evaluation_explanation, source_resource_id)
+SELECT id, scan_id, crawler_id, result, matched_rule, matched_line_number,
+  evaluation_explanation, source_resource_id
+FROM scan_crawler_results_all;
+
+INSERT OR IGNORE INTO findings (id, scan_id, finding_code, severity, category, title, summary,
+  evidence, affected_crawler_id, business_impact, recommended_action, confidence, source_url,
+  ruleset_version_id, created_at, fingerprint)
+SELECT id, scan_id, finding_code, severity, category, title, summary, evidence,
+  affected_crawler_id, business_impact, recommended_action, confidence, source_url,
+  ruleset_version_id, created_at, fingerprint
+FROM findings_all;
+
+UPDATE scans SET evaluation_hash = NULL
+WHERE evaluation_hash IS NOT NULL
+  AND (SELECT count(*) FROM scan_crawler_results r WHERE r.scan_id = scans.id)
+    = (SELECT json_array_length(b.crawler_results) FROM evaluation_blobs b
+       WHERE b.hash = scans.evaluation_hash)
+  AND (SELECT count(*) FROM findings f WHERE f.scan_id = scans.id)
+    = (SELECT json_array_length(b.findings) FROM evaluation_blobs b
+       WHERE b.hash = scans.evaluation_hash);
+```
+
+4. **Verify.** `SELECT count(*) FROM scans WHERE evaluation_hash IS NOT NULL` must return 0. A scan
+   written after the copies keeps its pointer and its data; repeat step 3 until the count is 0.
+5. Roll back past 0054 too if needed (the snapshot statement above) and deploy the older Worker.
+   Immediately repeat the step 4 count; if anything persisted late, repeat step 3. Then restore
+   `AUDIT_ENGINE_ENABLED`.
+
+Run the statements with `wrangler d1 execute crawlpact-db --remote` under the same explicit
+approval as the rollback itself. The unreferenced blobs are swept by the next purge. Rolling
+forward again needs nothing: new scans write blobs, and the views read rehydrated rows from the
+tables. Rehydrated findings keep the `created_at` recorded per scan in `scans.evaluated_at`.
+
 ## Deployment
 
 See `docs/operations/PHASE_14_STATUS_OPERATIONS_BASELINE.md` "Post-deployment observation" and
