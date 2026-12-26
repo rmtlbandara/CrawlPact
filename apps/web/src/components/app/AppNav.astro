@@ -47,14 +47,14 @@ const notificationsActive = currentPath.startsWith("/app/notifications");
         CrawlPact
       </a>
     </div>
-    <nav aria-label="Dashboard navigation" class="flex-1 overflow-y-auto px-3 py-5">
+    <nav aria-label="Dashboard navigation" class="flex-1 overflow-y-auto px-3 py-3">
       {
         APP_NAV.map((group) => (
-          <div class="mb-6 last:mb-0">
+          <div class="mb-3 last:mb-0">
             <p class="px-2.5 text-metadata font-semibold tracking-wide text-neutral-500 uppercase">
               {group.heading}
             </p>
-            <ul class="mt-1.5 flex flex-col gap-0.5">
+            <ul class="mt-1 flex flex-col">
               {group.items.map((item) => {
                 const active = isAppNavItemActive(item, currentPath);
                 return (
@@ -63,7 +63,7 @@ const notificationsActive = currentPath.startsWith("/app/notifications");
                       href={item.href}
                       aria-current={active ? "page" : undefined}
                       class:list={[
-                        "relative flex items-center justify-between gap-2 rounded-control px-2.5 py-2 text-body",
+                        "relative flex items-center justify-between gap-2 rounded-control px-2.5 py-1 text-body",
                         active
                           ? "bg-brand-50 font-medium text-brand-800 before:absolute before:top-1.5 before:bottom-1.5 before:-left-3 before:w-[3px] before:rounded-r before:bg-brand-600"
                           : "text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950",

@@ -42,11 +42,14 @@ function Issue({
   return (
     <li className="rounded-card border border-neutral-200 bg-white p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="text-card-heading text-neutral-950">{check.label}</h4>
-        <StatusChip {...OUTCOME[check.outcome]} />
-        {check.blocker && <StatusChip tone="critical" label="Fix first" />}
+        <h4 className="text-card-heading text-neutral-950">{check.summary}</h4>
+        {check.blocker ? (
+          <StatusChip tone="critical" label="Fix first" />
+        ) : (
+          <StatusChip {...OUTCOME[check.outcome]} />
+        )}
       </div>
-      <p className="mt-2 text-body text-neutral-800">{check.summary}</p>
+      <p className="mt-1 text-supporting text-neutral-600">Check: {check.label}</p>
       <details className="mt-3">
         <summary className="cursor-pointer text-body font-medium text-brand-700">
           How to fix this
@@ -160,6 +163,8 @@ export function ReadinessReport({
     PLATFORM_IDS.find((id) => id === savedPlatform) ?? "custom",
   );
   const issues = openIssues(a);
+  // A weighted score can stay high while one problem stops a page from appearing at all.
+  const urgent = issues.filter((c) => c.blocker).length;
   const passed = a.checks.filter((c) => c.outcome === "pass");
   const unknown = a.checks.filter((c) => c.outcome === "unknown");
   const crawlers = a.purposes.flatMap((p) => p.crawlers.map((c) => ({ ...c, purpose: p.purpose })));
@@ -182,6 +187,16 @@ export function ReadinessReport({
             <p className="mt-1 text-supporting text-neutral-600">
               {a.score.coveragePercent}% of the checks had evidence
             </p>
+            {urgent > 0 && (
+              <p className="mt-2">
+                <StatusChip
+                  tone="critical"
+                  label={
+                    urgent === 1 ? "1 problem to fix first" : `${urgent} problems to fix first`
+                  }
+                />
+              </p>
+            )}
           </div>
           <div className="mt-4 min-w-0 flex-1 sm:mt-0">
             {a.score.state === "withheld" && (

@@ -31,8 +31,6 @@ export function RobotsEditor({ crawlers }: { crawlers: ReadinessCrawler[] }) {
     .slice(0, 20);
   const report = useMemo(
     () => comparePolicies({ before: original, after: draft, crawlers, paths: pathList }),
-    // pathList is derived from paths.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [original, draft, crawlers, paths],
   );
   const purposes = [...new Set(crawlers.map((c) => c.purpose))];
@@ -112,7 +110,7 @@ export function RobotsEditor({ crawlers }: { crawlers: ReadinessCrawler[] }) {
                             {c.token}
                             <span className="text-supporting text-neutral-600">
                               {" "}
-                              ({c.operator})
+                              {c.operator !== "Unknown operator" && `(${c.operator})`}
                             </span>
                           </span>
                         </label>

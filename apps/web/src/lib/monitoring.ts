@@ -487,7 +487,7 @@ export async function runMonitoringSweep(
     console.error("AppSumo reviewer expiry reconciliation failed", { error });
   }
   const dueDomains = await claimDueDomains(db, batchSize, now, claimLockMinutes, options.dueBefore);
-  const samplePages = await getIntConfig(db, "scheduled_page_sample_limit", 10);
+  const samplePages = await getIntConfig(db, "scheduled_page_sample_limit", 20);
   let scansCompleted = 0;
   let scansFailed = 0;
 

@@ -1,3 +1,4 @@
+import type { GrowthAllowances } from "../lib/plan";
 import { useState } from "react";
 import { track } from "../lib/analytics-client";
 import { COMPARISON_SECTIONS, formatUsdCents, planPriceLabel } from "../lib/pricing-comparison";
@@ -26,6 +27,7 @@ export type PricingPlanEntry = {
   scenarioPathsPerRun: number;
   savedScenariosLimit: number;
   baselineRevisionsRetained: number;
+  growth: GrowthAllowances;
   /** null for Free — Free has no Paddle price at all. */
   monthlyCents: number | null;
   yearlyCents: number | null;

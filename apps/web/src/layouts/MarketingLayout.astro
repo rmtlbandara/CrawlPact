@@ -7,6 +7,7 @@ import GoogleAnalytics from "../components/GoogleAnalytics.astro";
 import MicrosoftClarity from "../components/MicrosoftClarity.astro";
 import { AnalyticsConsent } from "../components/AnalyticsConsent";
 import { getEnv } from "../lib/env";
+import { toPublicUrl } from "../lib/origin";
 import {
   ANALYTICS_CONSENT_COOKIE,
   isGaEligibleRoute,
@@ -30,6 +31,9 @@ export type Props = {
   articleType?: "Article" | "BlogPosting";
   articleImages?: string[];
   maxImagePreviewLarge?: boolean;
+  /** Pages a customer sends to their own client. Our site menu and footer would compete with the
+   * sender, so only one line says who made the page. */
+  bare?: boolean;
 };
 
 const {
@@ -48,6 +52,7 @@ const {
   articleType,
   articleImages,
   maxImagePreviewLarge,
+  bare = false,
 } = Astro.props;
 
 // Marketing-only, explicit SRS §6.2 deviation (see docs/status/KNOWN_RISKS.md).
@@ -87,7 +92,7 @@ const shouldRenderClarity = shouldRenderGa;
   {shouldRenderGa && <GoogleAnalytics />}
   {shouldRenderClarity && <MicrosoftClarity />}
   <div class:list={["flex min-h-screen flex-col", { "wrap-anywhere": Astro.url.pathname === "/" }]}>
-    <SiteHeader />
+    {!bare && <SiteHeader />}
     <main id="main-content" tabindex="-1" class="flex-1">
       {
         breadcrumbs && breadcrumbs.length > 0 && (
@@ -113,7 +118,19 @@ const shouldRenderClarity = shouldRenderGa;
       }
       <slot />
     </main>
-    <SiteFooter />
+    {
+      bare ? (
+        <footer class="border-t border-neutral-200 px-4 py-6 text-center text-supporting text-neutral-600">
+          Made with{" "}
+          <a href={toPublicUrl("/")} rel="noreferrer" class="underline underline-offset-2">
+            CrawlPact
+          </a>
+          . Not legal advice.
+        </footer>
+      ) : (
+        <SiteFooter />
+      )
+    }
   </div>
   {
     isProduction && (

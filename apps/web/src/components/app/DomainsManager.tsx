@@ -131,9 +131,18 @@ export function DomainsManager({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ target }),
       });
-      const body = (await response.json()) as { ok: boolean; error?: { message: string } };
+      const body = (await response.json()) as {
+        ok: boolean;
+        data?: { domainId: string };
+        error?: { message: string };
+      };
       if (!body.ok) {
         setFormError(body.error?.message ?? "Could not save this domain.");
+        return;
+      }
+      // A person who came from the goal picker goes straight to the result for that goal.
+      if (body.data && new URLSearchParams(window.location.search).has("goal")) {
+        window.location.assign(`/app/domains/${body.data.domainId}/readiness/`);
         return;
       }
       setTarget("");

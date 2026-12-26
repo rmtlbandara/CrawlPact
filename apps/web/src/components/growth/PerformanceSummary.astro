@@ -13,7 +13,9 @@ const change = (now: number | null, before: number | null) =>
     ? null
     : before === 0
       ? "No comparison: the earlier value was 0"
-      : `${now >= before ? "Up" : "Down"} ${Math.abs(Math.round((100 * (now - before)) / before))}% from the period before`;
+      : now === before
+        ? "Same as the period before"
+        : `${now >= before ? "Up" : "Down"} ${Math.abs(Math.round((100 * (now - before)) / before))}% from the period before`;
 ---
 
 <section aria-labelledby="risk-heading">

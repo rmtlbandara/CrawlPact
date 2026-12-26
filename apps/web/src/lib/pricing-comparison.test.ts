@@ -36,6 +36,18 @@ const FREE: PricingPlanEntry = {
   scenarioPathsPerRun: 3,
   savedScenariosLimit: 1,
   baselineRevisionsRetained: 0,
+  growth: {
+    importantUrlsPerDomain: 1,
+    peerComparisonsPerMonth: 1,
+    prospectAuditsPerMonth: 0,
+    reportDestinationsLimit: 0,
+    hostedPagesLimit: 0,
+    widgetsLimit: 0,
+    logAnalysisLevel: 1,
+    clientPortalLevel: 0,
+    guardLevel: 1,
+    performanceImportsEnabled: false,
+  },
   monthlyCents: null,
   yearlyCents: null,
 };

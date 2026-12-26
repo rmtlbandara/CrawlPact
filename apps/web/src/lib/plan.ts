@@ -4,6 +4,22 @@ import type { Database } from "@crawlpact/database";
 
 export type Plan = typeof schema.plans.$inferSelect;
 
+const GROWTH = [
+  "importantUrlsPerDomain",
+  "peerComparisonsPerMonth",
+  "prospectAuditsPerMonth",
+  "reportDestinationsLimit",
+  "hostedPagesLimit",
+  "widgetsLimit",
+  "logAnalysisLevel",
+  "clientPortalLevel",
+  "guardLevel",
+  "performanceImportsEnabled",
+] as const;
+export type GrowthAllowances = Pick<Plan, (typeof GROWTH)[number]>;
+export const growthAllowances = (plan: Plan) =>
+  Object.fromEntries(GROWTH.map((k) => [k, plan[k]])) as GrowthAllowances;
+
 async function catalogPlan(db: Database, id: string) {
   const [plan] = await db
     .select()

@@ -308,4 +308,4 @@ INSERT OR IGNORE INTO runtime_configuration (key, value, value_type, description
   ('feature_prospects_enabled', 'true', 'boolean', 'Prospect audits, peer comparisons, hosted pages and widgets. false = new work is refused and saved results stay readable.', NULL, NULL, '2026-12-26T00:00:00.000Z'),
   ('feature_webhooks_enabled', 'true', 'boolean', 'Outbound webhook delivery. false = events stay queued.', NULL, NULL, '2026-12-26T00:00:00.000Z'),
   ('feature_report_email_enabled', 'false', 'boolean', 'Report email delivery. Turn on only after the sending domain is verified and a controlled delivery has arrived.', NULL, NULL, '2026-12-26T00:00:00.000Z'),
-  ('scheduled_page_sample_limit', '10', 'integer', 'Most important pages checked per site in a scheduled scan.', 0, 20, '2026-12-26T00:00:00.000Z');
+  ('scheduled_page_sample_limit', '20', 'integer', 'Most important pages checked per site in a scheduled scan.', 0, 20, '2026-12-26T00:00:00.000Z');

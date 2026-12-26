@@ -30,6 +30,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: "Scheduled jobs", href: "/admin/jobs" },
       { label: "Incidents", href: "/admin/incidents" },
       { label: "Webhooks", href: "/admin/webhooks" },
+      { label: "Deliveries and usage", href: "/admin/deliveries" },
     ],
   },
   {

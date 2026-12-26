@@ -3,6 +3,7 @@ import { createDb } from "@crawlpact/database";
 import { runMonitoringCatchUp, runMonitoringSweep } from "./lib/monitoring";
 import { emailDelivery } from "./lib/readiness/email";
 import type { EmailBinding } from "./lib/readiness/email";
+import { sendWeeklyDigests } from "./lib/readiness/digest";
 import { runDueSchedules } from "./lib/readiness/reports";
 import { deliverWebhook, dispatchOutbox, liveSend } from "./lib/readiness/webhooks";
 import { runDataRetentionPurge } from "./lib/data-retention";
@@ -163,6 +164,7 @@ async function runHourlyJobs(
   const maintenance = await isMaintenanceMode(env.DB);
   if (maintenance) notes.push("Skipped: maintenance mode is active.");
   const reports = maintenance ? null : await part("reports", () => runDueSchedules(db));
+  const digests = maintenance ? null : await part("digests", () => sendWeeklyDigests(db));
   const scans =
     maintenance || env.AUDIT_ENGINE_ENABLED !== "true" || (await isSchedulerPaused(env.DB))
       ? null
@@ -177,6 +179,7 @@ async function runHourlyJobs(
         }),
       );
   if (reports) notes.push(`reports_due=${reports.due} reports_prepared=${reports.prepared}`);
+  if (digests?.sent) notes.push(`weekly_digests=${digests.sent}`);
   if (outbox) notes.push(`sent=${outbox.sent} retried=${outbox.retried} stopped=${outbox.stopped}`);
   await finishJobRun(env, runId, name, cron, startedAt, {
     status: failed ? "completed_with_errors" : "completed",

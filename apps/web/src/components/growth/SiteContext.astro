@@ -25,8 +25,9 @@ const tabs = [
     <h1 class="break-words text-h1 text-neutral-950">{domain.displayName}</h1>
     <p class="break-all text-body text-neutral-600">{domain.canonicalOrigin}</p>
     <p class="mt-1 text-supporting text-neutral-600">
-      {observedAt ? `Checked ${observedAt.slice(0, 16).replace("T", " ")} UTC` : "Not checked yet"} ·
-      {source}
+      {observedAt ? `Checked ${observedAt.slice(0, 16).replace("T", " ")} UTC` : "Not checked yet"}{
+        ` · ${source}`
+      }
     </p>
   </div>
   {

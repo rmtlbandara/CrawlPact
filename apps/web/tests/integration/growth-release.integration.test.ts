@@ -25,6 +25,8 @@ const hooks = {
 const reports = await import("../../src/lib/readiness/reports");
 const portals = await import("../../src/lib/readiness/portals");
 const performance = await import("../../src/lib/readiness/performance");
+const digest = await import("../../src/lib/readiness/digest");
+const deliveries = await import("../../src/lib/admin/deliveries");
 const { emailDelivery } = await import("../../src/lib/readiness/email");
 const { renderPdf } = await import("../../src/lib/readiness/pdf");
 const tokensRoute = await import("../../src/pages/api/growth/tokens/index");
@@ -784,5 +786,80 @@ describe("scheduled work and retention", () => {
       .from(schema.readinessBlobs)
       .where(eq(schema.readinessBlobs.hash, hash));
     expect(left).toEqual([]);
+  });
+});
+
+describe("weekly digest, important pages and operator view", () => {
+  const monday = new Date("2027-01-04T07:00:00.000Z");
+  const at = "2027-01-02T00:00:00.000Z";
+
+  it("counts new and fixed problems once, and sends one notice on Monday", async () => {
+    const owner = await user();
+    const other = await user();
+    const mine = await site(owner.id);
+    const theirs = await site(other.id);
+    const issue = (domainId: string, check: string, state: string, resolved: string | null) =>
+      db.run(sql`INSERT INTO readiness_issues(domain_id,check_id,episode,state,first_seen_at,last_seen_at,resolved_at)
+        VALUES(${domainId},${check},1,${state},${state === "open" ? at : "2026-11-01T00:00:00.000Z"},${at},${resolved})`);
+    await issue(mine.id, "homepage_indexable", "open", null);
+    await issue(mine.id, "sitemap_usable", "resolved", at);
+    await issue(theirs.id, "sitemap_usable", "resolved", "2026-11-05T00:00:00.000Z");
+
+    const view = await digest.accountDigest(db, owner.id, monday);
+    expect(view.opened.map((i) => i.label)).toEqual(["The homepage allows indexing"]);
+    expect(view.resolved.map((i) => i.label)).toEqual(["The sitemap works"]);
+
+    expect(await digest.sendWeeklyDigests(db, new Date("2027-01-05T07:00:00.000Z"))).toEqual({
+      sent: 0,
+    });
+    expect((await digest.sendWeeklyDigests(db, monday)).sent).toBeGreaterThanOrEqual(1);
+    await digest.sendWeeklyDigests(db, new Date(monday.getTime() + 3_600_000));
+    const notices = await db
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.dedupeKey, "weekly_digest:2027-01-04"));
+    expect(notices.filter((x) => x.userId === owner.id).map((x) => x.body)).toEqual([
+      "1 new problem and 1 fixed on 1 site. See the list on your overview.",
+    ]);
+    expect(notices.some((x) => x.userId === other.id)).toBe(false);
+  });
+
+  it("lists an important page as not checked until a scan reads it", async () => {
+    const owner = await user();
+    const d = await site(owner.id);
+    await service.saveDomainProfile(db, d, 5, {
+      search: "allow",
+      training: "undeclared",
+      importantUrls: ["/pricing"],
+      platform: null,
+    });
+    expect(await digest.watchedPages(db, owner.id)).toMatchObject([
+      { url: `${d.canonicalOrigin}/pricing`, state: "unknown" },
+    ]);
+    expect(await digest.watchedPages(db, (await user()).id)).toEqual([]);
+  });
+
+  it("queues a stopped delivery again and never shows its destination", async () => {
+    const owner = await user();
+    const id = crypto.randomUUID();
+    await db.insert(schema.outbox).values({
+      id,
+      userId: owner.id,
+      channel: "webhook",
+      targetId: "hook",
+      dedupeKey: id,
+      payload: JSON.stringify({ secret: "do-not-show" }),
+      state: "dead",
+      attempts: 5,
+      lastError: "HTTP 410",
+      nextAttemptAt: at,
+      createdAt: now(),
+    });
+    const overview = await deliveries.deliveryOverview(db, harness.db as never);
+    expect(overview.stopped).toContainEqual(expect.objectContaining({ id, error: "HTTP 410" }));
+    expect(JSON.stringify(overview)).not.toContain("do-not-show");
+    expect(await deliveries.replayDelivery(db, id)).toBe(true);
+    expect(await deliveries.replayDelivery(db, id)).toBe(false);
+    expect((await deliveries.accountGrowthCounts(db, owner.id)).stoppedDeliveries).toBe(0);
   });
 });
