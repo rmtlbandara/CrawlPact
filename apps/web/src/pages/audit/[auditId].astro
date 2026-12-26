@@ -107,6 +107,7 @@ const conversionCta = reportIsSaveable
     {
       report ? (
         <div class="flex flex-col gap-6">
+          {readiness && <h1 class="sr-only">Check result for {report.domain}</h1>}
           {readiness && (
             <section id="readiness" class="scroll-mt-24 border-b border-neutral-200 pb-10">
               <ReadinessReport
@@ -123,6 +124,7 @@ const conversionCta = reportIsSaveable
             diffLines={diffLines}
             focus={focus}
             conversionCta={conversionCta}
+            headingLevel={readiness ? "h2" : "h1"}
           />
         </div>
       ) : (

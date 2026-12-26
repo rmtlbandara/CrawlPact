@@ -42,7 +42,7 @@ export function FormField({
     : children;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={inputId} className="text-supporting font-medium text-neutral-800">
         {label}
         {required && (

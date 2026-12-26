@@ -204,7 +204,7 @@ export function ScenarioLab({
           {mode === "public" && " Pasted text is not stored."}
         </p>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label
               htmlFor={`${ids}-preset`}
@@ -292,7 +292,7 @@ export function ScenarioLab({
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label
               htmlFor={`${ids}-paths`}

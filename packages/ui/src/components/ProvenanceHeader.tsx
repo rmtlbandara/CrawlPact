@@ -23,14 +23,14 @@ export type ProvenanceHeaderProps = {
  */
 export function ProvenanceHeader({ domain, reportState, fields, context }: ProvenanceHeaderProps) {
   return (
-    <div className="rounded-card border border-neutral-200 bg-white p-4">
+    <div className="min-w-0 rounded-card border border-neutral-200 bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-h3 text-neutral-950">{domain}</p>
+        <p className="min-w-0 text-h3 wrap-anywhere text-neutral-950">{domain}</p>
         <StatusChip tone={reportState.tone} label={reportState.label} />
       </div>
       <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 border-t border-neutral-100 pt-3">
         {fields.map((field) => (
-          <div key={field.label} className="min-w-[8rem]">
+          <div key={field.label} className="min-w-[min(8rem,100%)] wrap-anywhere">
             <dt className="text-metadata font-medium uppercase tracking-wide text-neutral-500">
               {field.label}
             </dt>

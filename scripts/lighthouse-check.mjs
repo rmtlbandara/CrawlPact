@@ -103,9 +103,15 @@ const PAGES = [
   "/tools/policy-scenario-lab/",
   "/monitoring/",
   "/changelog/",
+  // December 2026 growth release: the video page, the readiness tool and the sample dashboard.
+  "/demo/",
+  "/tools/ai-search-readiness-checker/",
+  "/sample-dashboard/",
 ];
 
 const RUNS_PER_PAGE = 3;
+// Mobile is the gate. Desktop is for comparison: LIGHTHOUSE_FORM_FACTOR=desktop.
+const DESKTOP = process.env.LIGHTHOUSE_FORM_FACTOR === "desktop";
 // A run that fails to *execute* (Chrome/DevTools crashed or disconnected — an infrastructure
 // failure, not a measurement) is retried up to this many extra times. A run that executes and
 // scores badly is never retried: real performance failures are preserved.
@@ -144,6 +150,7 @@ function runLighthouseOnce(url) {
       "--chrome-flags=--headless=new --no-sandbox",
       "--only-categories=performance,accessibility,best-practices,seo",
       "--throttling-method=devtools",
+      ...(DESKTOP ? ["--preset=desktop"] : []),
       "--quiet",
       // Marks this run's own RUM beacons as lab traffic, not real-visitor
       // data — Chrome applies extra headers to every network request in the
@@ -187,7 +194,13 @@ mkdirSync(artifactDir, { recursive: true });
 
 let failed = false;
 const rows = [];
-const artifact = { baseUrl, runsPerPage: RUNS_PER_PAGE, thresholds: THRESHOLDS, pages: [] };
+const artifact = {
+  baseUrl,
+  formFactor: DESKTOP ? "desktop" : "mobile",
+  runsPerPage: RUNS_PER_PAGE,
+  thresholds: THRESHOLDS,
+  pages: [],
+};
 
 for (const path of PAGES) {
   const url = new URL(path, baseUrl).toString();

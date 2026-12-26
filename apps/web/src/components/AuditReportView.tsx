@@ -43,7 +43,9 @@ function FindingCard({ finding }: { finding: AuditReportResponse["findings"][num
           label={SEVERITY_LABEL[finding.severity] ?? finding.severity}
         />
         <h3 className="min-w-0 flex-1 text-card-heading text-neutral-950">{finding.title}</h3>
-        <span className="font-mono text-metadata text-neutral-500">{finding.code}</span>
+        <span className="min-w-0 font-mono text-metadata wrap-anywhere text-neutral-500">
+          {finding.code}
+        </span>
       </header>
       <dl className="grid gap-x-6 gap-y-3 px-5 py-4 md:grid-cols-[10rem_minmax(0,1fr)]">
         {rows.map(([label, value]) => (
@@ -473,7 +475,7 @@ export function AuditReportView({
             { label: "Objective", value: report.preset },
           ]}
         />
-        <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
           <ScoreComponent
             score={report.score}
             categoryBreakdown={

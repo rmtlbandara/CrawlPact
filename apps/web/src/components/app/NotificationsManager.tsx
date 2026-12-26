@@ -162,9 +162,9 @@ export function NotificationsManager() {
     <div className="flex flex-col gap-8">
       <section aria-labelledby="notifications-heading">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="notifications-heading" className="text-h2 text-neutral-950">
+          <h1 id="notifications-heading" className="text-h2 text-neutral-950">
             Notifications
-          </h2>
+          </h1>
           {hasUnread && (
             <Button variant="secondary" size="sm" onClick={() => void handleMarkAllRead()}>
               Mark all as read
