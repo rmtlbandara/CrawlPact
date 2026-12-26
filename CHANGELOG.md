@@ -14,6 +14,22 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Earlier
+
+- **Ruleset 2026.12.2** (`rules_2026_12_2`, migration 0050 — activates on the next production
+  deploy). Corrects four defects found by the 2026-12-14 ruleset review: a robots.txt 4xx other
+  than 429 is "no robots.txt file" (RFC 9309 §2.3.1.3, SRS FR-ROB-009) and a 429 is unreachable;
+  a missing default `/sitemap.xml` no longer costs points; Applebot follows a Googlebot group when
+  no group names Applebot (Apple-documented); a trailing `$` counts toward rule specificity.
+  Scans recorded under earlier rulesets replay unchanged. The report view now builds the diff and
+  proposed robots.txt from an empty file when the stored robots.txt response was not 2xx (all
+  rulesets; rendering only). See `docs/registry/RULESET_2026_12_2_RELEASE.md`.
+
+## Production deployment — demo, guides and follow-ups (2026-12-26)
+
+PRs #341 to #344 (`72e3f70`, Worker `b8c0478d`), #347 and #348 (`52d7d1c`, Worker `e83b3454`) and #349
+(`b7756fc`, Worker `13551f3c`). No migration. Evidence: `docs/baseline/2026-12-26-growth-release/PRODUCTION_RELEASE_EVIDENCE.md`.
+
 ### Added
 
 - `/demo/`: a 90-second video with captions and a transcript, and nine labelled screens. The Worker
@@ -27,6 +43,8 @@ the "Production deployment" entries below for the established pattern).
 
 - The Cloudflare, Shopify, Vercel, Netlify and WordPress guides match what those companies document
   today. Their sources had changed since August.
+- The production Lighthouse workflow covers the demo, the checker and the sample account, and can run as
+  desktop.
 
 ### Security
 
@@ -40,22 +58,12 @@ the "Production deployment" entries below for the established pattern).
 - Dates look the same in Safari as in other browsers. Before, Safari drew the report and site pages
   twice.
 - Large text no longer pushes content off the screen on the overview, site, performance and agency
-  pages.
+  pages. Selects, long finding codes and report details also fit in Firefox.
+- The notification page and the check result start with a level-one heading.
 - The demo, the About page and a guide no longer say that every finding has a rule and a line. Only
   findings that come from a robots.txt rule do.
 - `/demo/` and the sample pages count in Google Analytics, only after consent like other public
   pages. Automated test browsers no longer send page-speed data as visitors.
-
-### Earlier
-
-- **Ruleset 2026.12.2** (`rules_2026_12_2`, migration 0050 — activates on the next production
-  deploy). Corrects four defects found by the 2026-12-14 ruleset review: a robots.txt 4xx other
-  than 429 is "no robots.txt file" (RFC 9309 §2.3.1.3, SRS FR-ROB-009) and a 429 is unreachable;
-  a missing default `/sitemap.xml` no longer costs points; Applebot follows a Googlebot group when
-  no group names Applebot (Apple-documented); a trailing `$` counts toward rule specificity.
-  Scans recorded under earlier rulesets replay unchanged. The report view now builds the diff and
-  proposed robots.txt from an empty file when the stored robots.txt response was not 2xx (all
-  rulesets; rendering only). See `docs/registry/RULESET_2026_12_2_RELEASE.md`.
 
 ## Production deployment — growth release (2026-12-26)
 

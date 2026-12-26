@@ -423,4 +423,4 @@ Migrations 0057 and 0058 add stored assessments, prospects, comparisons, reports
 
 **Cost.** D1 storage is $0.75 per GB-month after the first 5 GB, and R2 is $0.015 per GB-month after the first 10 GB. For 1,750 target-mix buyers at typical use in month 36, that is about $5.60 a month for 12.5 GB and nothing for 6.8 GB of archive. Storage cost does not limit growth. The 10 GB limit of one database does.
 
-**CPU.** Local timings are not evidence of Worker CPU. Measured CPU for each route is recorded with the release evidence.
+**CPU.** Local timings are not evidence of Worker CPU. Measured on production on 2026-12-26 after the third deployment: 666 requests, 1.6 ms median, 24 ms p95 and 92 ms p99, with no error. The Workers Paid default limit of 30 seconds is far above that. This is a mix of pages, checks and jobs at low traffic, not a load test.
