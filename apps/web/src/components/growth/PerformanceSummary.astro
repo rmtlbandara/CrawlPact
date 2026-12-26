@@ -1,0 +1,114 @@
+---
+/** Latest imported period for each source. Sources are never added together. */
+import { PERFORMANCE_SOURCES } from "@crawlpact/readiness";
+import type { PageAtRisk } from "@crawlpact/readiness";
+import type { PerformanceSummary } from "../../lib/readiness/performance";
+import { metricList } from "./metrics";
+import { Table } from "./ReadinessReport";
+
+export type Props = { sources: PerformanceSummary[]; risks: PageAtRisk[]; verifyHref: string };
+const { sources, risks, verifyHref } = Astro.props;
+const change = (now: number | null, before: number | null) =>
+  now === null || before === null
+    ? null
+    : before === 0
+      ? "No comparison: the earlier value was 0"
+      : `${now >= before ? "Up" : "Down"} ${Math.abs(Math.round((100 * (now - before)) / before))}% from the period before`;
+---
+
+<section aria-labelledby="risk-heading">
+  <h2 id="risk-heading" class="text-h3 text-neutral-950">Pages at risk</h2>
+  <p class="mt-1 text-body text-neutral-700">
+    Pages with AI search activity that robots.txt now blocks for a search crawler. This shows two
+    facts side by side. It does not show that one caused the other.
+  </p>
+  {
+    risks.length === 0 ? (
+      <p class="mt-3 rounded-card border border-neutral-200 bg-white px-4 py-6 text-body text-neutral-700">
+        None found. We compared your latest imports with the latest saved robots.txt.
+      </p>
+    ) : (
+      <ul class="mt-3 space-y-3">
+        {risks.map((r) => (
+          <li class="rounded-card border border-neutral-200 bg-white p-4">
+            <p class="break-all text-body font-medium text-neutral-950">{r.page}</p>
+            <p class="mt-1 text-supporting text-neutral-700">
+              {r.state === "new" ? "New since your last robots.txt" : "Already blocked before"} ·{" "}
+              {r.severity === "high" ? "High priority" : "Medium priority"} ·{" "}
+              {PERFORMANCE_SOURCES[r.source].label}, {r.periodStart} to {r.periodEnd}:{" "}
+              {metricList(r.metrics)
+                .map((m) => `${m.label} ${m.value}`)
+                .join(", ")}
+            </p>
+            <ul class="mt-2 list-disc pl-5 text-supporting text-neutral-700">
+              {r.causes.map((c) => (
+                <li>
+                  {c.crawler} is blocked by{" "}
+                  <code class="break-all">{c.rule ?? "the site rules"}</code>
+                  {c.line ? ` on line ${c.line}` : ""}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+        <li class="text-body text-neutral-700">
+          Seasonal demand, content changes and reporting delays can also change these numbers. Fix
+          the rule, then{" "}
+          <a href={verifyHref} class="text-brand-700 underline underline-offset-2">
+            check the site again
+          </a>
+          .
+        </li>
+      </ul>
+    )
+  }
+</section>
+
+{
+  sources.map((s) => (
+    <section class="rounded-card border border-neutral-200 bg-white p-5">
+      <h2 class="text-h3 text-neutral-950">{PERFORMANCE_SOURCES[s.source].label}</h2>
+      <p class="mt-1 text-supporting text-neutral-600">
+        {s.periodStart} to {s.periodEnd} · Dates in {PERFORMANCE_SOURCES[s.source].timezone} ·
+        Imported {s.importedAt.slice(0, 10)}
+      </p>
+      <dl class="mt-4 flex flex-wrap gap-x-10 gap-y-4">
+        {metricList(s.totals).map((m) => {
+          const before = s.previous
+            ? metricList(s.previous.totals).find((x) => x.label === m.label)
+            : undefined;
+          return (
+            <div>
+              <dt class="text-supporting text-neutral-600">{m.label}</dt>
+              <dd class="text-h2 text-neutral-950">{m.value}</dd>
+              {before && (
+                <dd class="text-supporting text-neutral-600">{change(m.raw, before.raw)}</dd>
+              )}
+            </div>
+          );
+        })}
+      </dl>
+      <p class="mt-3 text-supporting text-neutral-600">
+        {PERFORMANCE_SOURCES[s.source].note}
+        {s.previous
+          ? ` Compared with ${s.previous.periodStart} to ${s.previous.periodEnd}.`
+          : " Import the period just before this one, with the same number of days, to compare."}
+      </p>
+      <details class="mt-4">
+        <summary class="cursor-pointer text-body font-medium text-brand-700">
+          Top pages ({s.topPages.length})
+        </summary>
+        <Table
+          label={`Top pages, ${PERFORMANCE_SOURCES[s.source].label}`}
+          head={["Page", ...metricList(s.totals).map((m) => m.label)]}
+          rows={s.topPages.map((p) => [
+            p.page,
+            ...metricList(s.totals).map(
+              (m) => metricList(p.metrics).find((x) => x.label === m.label)?.value ?? "Not given",
+            ),
+          ])}
+        />
+      </details>
+    </section>
+  ))
+}

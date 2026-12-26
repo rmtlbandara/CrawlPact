@@ -1,0 +1,42 @@
+---
+/** Confirm or stop report emails. Opening the page changes nothing, because mail scanners open
+ * links. Only the button does. */
+export const prerender = false;
+import MarketingLayout from "../../../layouts/MarketingLayout.astro";
+import { AnswerButton } from "../../../components/growth/PublicForms";
+import { privatePage } from "../../../lib/readiness/private-page";
+
+privatePage(Astro.response.headers);
+const token = Astro.params.token!;
+---
+
+<MarketingLayout
+  title="Report emails | CrawlPact"
+  description="Confirm or stop report emails."
+  noindex={true}
+  privateUrl={true}
+>
+  <div class="mx-auto max-w-xl px-4 py-12 sm:px-6">
+    <h1 class="text-h1 text-neutral-950">Report emails</h1>
+    <p class="mt-3 text-body text-neutral-800">
+      Someone asked us to send you a regular website report. Choose what you want.
+    </p>
+    <div class="mt-6 flex flex-wrap items-start gap-4">
+      <AnswerButton
+        client:load
+        label="Send me the reports"
+        done="Confirmed. The next report comes to you."
+        url="/api/public/respond"
+        body={{ kind: "recipient", token, choice: "confirm" }}
+      />
+      <AnswerButton
+        client:load
+        label="Do not email me"
+        done="Done. You will get no more of these emails."
+        variant="secondary"
+        url="/api/public/respond"
+        body={{ kind: "recipient", token, choice: "unsubscribe" }}
+      />
+    </div>
+  </div>
+</MarketingLayout>

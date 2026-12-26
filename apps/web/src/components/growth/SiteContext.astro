@@ -1,0 +1,64 @@
+---
+/** The context bar on every page about one saved site: what it is, when we looked, what is next. */
+export type Props = {
+  domain: { id: string; displayName: string; canonicalOrigin: string };
+  current: "overview" | "readiness" | "performance" | "policy";
+  observedAt: string | null;
+  source: string;
+  next: { label: string; href: string } | null;
+};
+const { domain, current, observedAt, source, next } = Astro.props;
+const base = `/app/domains/${domain.id}`;
+const tabs = [
+  ["overview", "Overview", base],
+  ["readiness", "Readiness", `${base}/readiness/`],
+  ["performance", "Performance", `${base}/performance/`],
+  ["policy", "Policy", `${base}/policy/`],
+] as const;
+---
+
+<a href="/app/domains" class="text-supporting font-medium text-brand-700 print:hidden"
+  >← All sites</a
+>
+<div class="mt-3 flex flex-wrap items-start justify-between gap-4">
+  <div class="min-w-0">
+    <h1 class="break-words text-h1 text-neutral-950">{domain.displayName}</h1>
+    <p class="break-all text-body text-neutral-600">{domain.canonicalOrigin}</p>
+    <p class="mt-1 text-supporting text-neutral-600">
+      {observedAt ? `Checked ${observedAt.slice(0, 16).replace("T", " ")} UTC` : "Not checked yet"} ·
+      {source}
+    </p>
+  </div>
+  {
+    next && (
+      <a
+        href={next.href}
+        class="rounded-control bg-brand-600 px-4 py-2.5 text-body font-medium text-white hover:bg-brand-700 print:hidden"
+      >
+        {next.label}
+      </a>
+    )
+  }
+</div>
+<nav aria-label="This site" class="mt-5 overflow-x-auto border-b border-neutral-200 print:hidden">
+  <ul class="flex gap-1">
+    {
+      tabs.map(([id, label, href]) => (
+        <li>
+          <a
+            href={href}
+            aria-current={id === current ? "page" : undefined}
+            class:list={[
+              "block border-b-2 px-3 py-2.5 text-body font-medium",
+              id === current
+                ? "border-brand-600 text-brand-700"
+                : "border-transparent text-neutral-600 hover:text-neutral-900",
+            ]}
+          >
+            {label}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>

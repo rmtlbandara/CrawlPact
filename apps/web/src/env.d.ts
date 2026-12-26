@@ -60,5 +60,7 @@ declare namespace Cloudflare {
 declare namespace App {
   interface Locals {
     requestId: string;
+    /** Set only by /embed/: the exact origins that may frame this response. */
+    frameAncestors?: string[];
   }
 }

@@ -2,6 +2,7 @@ import { defineMiddleware } from "astro:middleware";
 import { getEnv } from "./lib/env";
 import {
   CSP_HEADER_VALUE,
+  embedCsp,
   HSTS_VALUE,
   PERMISSIONS_POLICY_VALUE,
   REFERRER_POLICY_VALUE,
@@ -46,9 +47,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   const isLocal = getEnv().PUBLIC_APP_ENV === "local";
 
-  response.headers.set("Content-Security-Policy", CSP_HEADER_VALUE);
+  // Only the widget route may be framed, and only by the origins its owner listed.
+  const framedBy = context.url.pathname.startsWith("/embed/")
+    ? context.locals.frameAncestors
+    : undefined;
+  response.headers.set("Content-Security-Policy", framedBy ? embedCsp(framedBy) : CSP_HEADER_VALUE);
   response.headers.set("X-Content-Type-Options", X_CONTENT_TYPE_OPTIONS_VALUE);
-  response.headers.set("X-Frame-Options", X_FRAME_OPTIONS_VALUE);
+  // X-Frame-Options cannot list origins. A browser that has frame-ancestors ignores it.
+  if (!framedBy) response.headers.set("X-Frame-Options", X_FRAME_OPTIONS_VALUE);
   // A route may only tighten the referrer policy, never loosen it: token-bearing pages
   // (shared scenarios, private Atom feeds) set `no-referrer` themselves so the capability
   // token in their URL path can never leave the site in a Referer header.

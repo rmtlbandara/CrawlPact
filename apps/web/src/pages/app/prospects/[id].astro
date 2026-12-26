@@ -1,0 +1,165 @@
+---
+export const prerender = false;
+import { ErrorState } from "@crawlpact/ui";
+import { createDb } from "@crawlpact/database";
+import AppLayout from "../../../layouts/AppLayout.astro";
+import { ActionButton } from "../../../components/growth/ActionButton";
+import { ProspectNotes } from "../../../components/growth/ProspectNotes";
+import { ReadinessReport } from "../../../components/growth/ReadinessReport";
+import { PrintButton } from "../../../components/policy/PrintButton";
+import { getEnv } from "../../../lib/env";
+import { getPageSession } from "../../../lib/auth/page-session";
+import { listDomains } from "../../../lib/domains";
+import { getPlan } from "../../../lib/plan";
+import { leadForProspect } from "../../../lib/readiness/prospect-pages";
+import { getProspect, PROSPECT_SHARE_DAYS } from "../../../lib/readiness/prospects";
+
+const db = createDb(getEnv().DB);
+const session = await getPageSession(db, Astro.request);
+if (!session) return Astro.redirect("/sign-in");
+const { user } = session;
+const view = await getProspect(db, user.id, Astro.params.id!);
+if (!view) Astro.response.status = 404;
+const [plan, domains, lead] = await Promise.all([
+  getPlan(db, user.planId, user.id),
+  listDomains(db, user.id),
+  view ? leadForProspect(db, user.id, view.prospect.id) : null,
+]);
+const p = view?.prospect;
+const slots = Math.max(0, plan.savedDomainLimit - domains.length);
+const shared = Boolean(p?.shareExpiresAt && p.shareExpiresAt > new Date().toISOString());
+const api = `/api/growth/prospects/${p?.id}`;
+---
+
+<AppLayout title={p ? p.label : "Prospect"} displayName={user.displayName}>
+  {
+    !view || !p ? (
+      <ErrorState title="Prospect not found" description="It was deleted, or it has expired." />
+    ) : (
+      <>
+        <a href="/app/prospects" class="text-supporting font-medium text-brand-700 print:hidden">
+          ← All prospects
+        </a>
+        <h1 class="mt-3 break-words text-h1 text-neutral-950">{p.label}</h1>
+        <p class="break-all text-body text-neutral-600">{p.origin}</p>
+        <p class="mt-1 text-supporting text-neutral-600">
+          Public pages only. This check does not show that you own or represent this website.
+        </p>
+
+        <div class="mt-6 grid gap-6 lg:grid-cols-2 print:hidden">
+          <section class="rounded-card border border-neutral-200 bg-white p-5">
+            <h2 class="text-h3 text-neutral-950">Send the result</h2>
+            <p class="mt-1 text-body text-neutral-700">
+              {shared
+                ? `A private link works until ${p.shareExpiresAt!.slice(0, 10)}. A new link replaces it.`
+                : `Make a private link. It works for ${PROSPECT_SHARE_DAYS} days, and you can stop it at any time.`}
+            </p>
+            <div class="mt-4 flex flex-wrap items-start gap-3">
+              <ActionButton
+                client:load
+                label={shared ? "Make a new link" : "Make a private link"}
+                url={api}
+                action="share"
+                variant="primary"
+              />
+              {shared && (
+                <ActionButton client:load label="Stop the link" url={api} action="unshare" />
+              )}
+              <PrintButton client:load />
+            </div>
+            <dl class="mt-4 flex gap-8">
+              <div>
+                <dt class="text-supporting text-neutral-600">Report views</dt>
+                <dd class="text-h3 text-neutral-950">{p.reportViews}</dd>
+              </div>
+              <div>
+                <dt class="text-supporting text-neutral-600">Button clicks</dt>
+                <dd class="text-h3 text-neutral-950">{p.ctaClicks}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="rounded-card border border-neutral-200 bg-white p-5">
+            <h2 class="text-h3 text-neutral-950">Start monitoring</h2>
+            {p.convertedDomainId ? (
+              <p class="mt-1 text-body text-neutral-700">
+                You already added this site.{" "}
+                <a
+                  href={`/app/domains/${p.convertedDomainId}/readiness/`}
+                  class="text-brand-700 underline underline-offset-2"
+                >
+                  Open it
+                </a>
+              </p>
+            ) : (
+              <>
+                <p class="mb-4 mt-1 text-body text-neutral-700">
+                  {slots > 0
+                    ? `This uses 1 of your ${slots} free site places.`
+                    : `You use all ${plan.savedDomainLimit} site places on your plan.`}
+                </p>
+                {slots > 0 && (
+                  <ActionButton
+                    client:load
+                    label="Add to my sites"
+                    url={api}
+                    action="convert"
+                    goTo="domain"
+                  />
+                )}
+              </>
+            )}
+            {lead && (
+              <div class="mt-5 border-t border-neutral-200 pt-4">
+                <h3 class="text-card-heading text-neutral-950">Contact details</h3>
+                <p class="mt-1 break-all text-body text-neutral-800">
+                  {lead.name && `${lead.name}, `}
+                  {lead.email}
+                </p>
+                <p class="mt-1 text-supporting text-neutral-600">
+                  Given on {lead.createdAt.slice(0, 10)}. They agreed to: “{lead.consentText}” We
+                  have not confirmed that this address is theirs.
+                </p>
+                <div class="mt-3">
+                  <ActionButton
+                    client:load
+                    label="Delete contact details"
+                    method="DELETE"
+                    url={`/api/growth/leads/${lead.id}`}
+                    confirm={{
+                      title: "Delete these contact details?",
+                      text: "You cannot get them back.",
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+
+        <section class="mt-6 rounded-card border border-neutral-200 bg-white p-5 print:hidden">
+          <h2 class="mb-4 text-h3 text-neutral-950">Your notes</h2>
+          <ProspectNotes client:load id={p.id} label={p.label} status={p.status} notes={p.notes} />
+        </section>
+
+        <div class="mt-8">
+          <ReadinessReport client:load assessment={view.assessment} observedAt={p.observedAt} />
+        </div>
+
+        <div class="mt-8 print:hidden">
+          <ActionButton
+            client:visible
+            label="Delete prospect"
+            method="DELETE"
+            url={api}
+            goTo="/app/prospects/"
+            confirm={{
+              title: "Delete this prospect?",
+              text: "The result, its private link and any contact details are deleted. Your monthly allowance does not change.",
+            }}
+          />
+        </div>
+      </>
+    )
+  }
+</AppLayout>

@@ -7,3 +7,5 @@ export * from "./fixes";
 export * from "./performance";
 export * from "./logs";
 export * from "./platforms";
+export * from "./edit";
+export * from "./preferences";

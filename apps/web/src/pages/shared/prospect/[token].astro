@@ -1,0 +1,102 @@
+---
+export const prerender = false;
+import { ErrorState } from "@crawlpact/ui";
+import { createDb } from "@crawlpact/database";
+import MarketingLayout from "../../../layouts/MarketingLayout.astro";
+import { LeadForm } from "../../../components/growth/PublicForms";
+import { ReadinessReport } from "../../../components/growth/ReadinessReport";
+import { PrintButton } from "../../../components/policy/PrintButton";
+import { getAgencyBrandProfile } from "../../../lib/agency-brand-profile";
+import { isCrawlerUserAgent } from "../../../lib/analytics";
+import { getEnv } from "../../../lib/env";
+import { getPlanForUser } from "../../../lib/plan";
+import { privatePage } from "../../../lib/readiness/private-page";
+import { consentText, marketingText, pageForLead } from "../../../lib/readiness/prospect-pages";
+import { countProspect, prospectByToken } from "../../../lib/readiness/prospects";
+
+privatePage(Astro.response.headers);
+const token = Astro.params.token!;
+const db = createDb(getEnv().DB);
+const found = await prospectByToken(db, token);
+if (!found) Astro.response.status = 404;
+if (found && !isCrawlerUserAgent(Astro.request.headers.get("user-agent")))
+  await countProspect(db, found.prospect.id, "report_views");
+const page = found?.prospect.pageId ? await pageForLead(db, found.prospect.pageId) : null;
+const plan = found ? await getPlanForUser(db, found.providerId) : null;
+const brand =
+  found && plan?.agencyBrandingEnabled ? await getAgencyBrandProfile(db, found.providerId) : null;
+const provider = brand?.agencyName ?? page?.providerName ?? null;
+---
+
+<MarketingLayout
+  title="Website check | CrawlPact"
+  description="A private website check result."
+  noindex={true}
+  privateUrl={true}
+>
+  <div class="mx-auto max-w-[1040px] px-4 py-10 sm:px-6">
+    {
+      found ? (
+        <>
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0">
+              {brand?.logoUrl && (
+                <img src={brand.logoUrl} alt="" class="mb-3 h-10 max-w-[12rem] object-contain" />
+              )}
+              {provider && (
+                <p class="text-supporting font-medium text-neutral-700">Prepared by {provider}</p>
+              )}
+              <h1 class="mt-1 break-all text-h1 text-neutral-950">
+                {new URL(found.prospect.origin).hostname}
+              </h1>
+            </div>
+            <PrintButton client:load />
+          </div>
+          <div class="mt-6">
+            <ReadinessReport
+              client:load
+              assessment={found.assessment}
+              observedAt={found.prospect.observedAt}
+            />
+          </div>
+          {found.prospect.ctaUrl && (
+            <section class="mt-10 rounded-card border border-neutral-200 bg-white p-6 text-center print:hidden">
+              <h2 class="text-h3 text-neutral-950">Do you want help with this?</h2>
+              <a
+                href={`/shared/prospect/${token}/next/`}
+                rel="nofollow noopener noreferrer"
+                class="mt-4 inline-block rounded-control bg-brand-600 px-5 py-3 text-body font-medium text-white hover:bg-brand-700"
+              >
+                {found.prospect.ctaLabel}
+              </a>
+            </section>
+          )}
+          {page?.privacyUrl && (
+            <section class="mt-6 rounded-card border border-neutral-200 bg-white p-6 print:hidden">
+              <h2 class="text-h3 text-neutral-950">Leave your contact details</h2>
+              <p class="mb-4 mt-1 text-body text-neutral-700">
+                Optional. You already have your full result.
+              </p>
+              <LeadForm
+                client:visible
+                token={token}
+                consent={consentText(page.providerName)}
+                marketing={marketingText(page.providerName)}
+                privacyUrl={page.privacyUrl}
+              />
+            </section>
+          )}
+          <p class="mt-8 text-supporting text-neutral-600">
+            This link works until {found.prospect.shareExpiresAt?.slice(0, 10)}. CrawlPact checked
+            public pages only. This page does not show that anyone owns or represents the website.
+          </p>
+        </>
+      ) : (
+        <ErrorState
+          title="This result is not available"
+          description="The link expired, was stopped or never existed."
+        />
+      )
+    }
+  </div>
+</MarketingLayout>

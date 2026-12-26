@@ -1,0 +1,117 @@
+---
+export const prerender = true;
+import { DIMENSIONS } from "@crawlpact/readiness";
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
+import { AuditForm } from "../../components/AuditForm";
+
+const path = "/tools/ai-search-readiness-checker/";
+const description =
+  "Check whether AI search crawlers can find, read and show your pages. Free, no account. Get a score, the evidence and the first thing to fix.";
+const faqs = [
+  {
+    question: "Does a high score mean AI search will quote my site?",
+    answer:
+      "No. The score shows that nothing technical stops AI search crawlers. Each AI service decides what it shows.",
+  },
+  {
+    question: "Does it lower my score if I block AI training?",
+    answer:
+      "No. Blocking training crawlers such as GPTBot is your choice. We score search access separately, and only compare training rules with a goal you set yourself.",
+  },
+  {
+    question: "Why is there no score for my site?",
+    answer:
+      "We show a score only when at least 80% of the checks have evidence and we could read your homepage and robots.txt. A failed check never counts as a pass.",
+  },
+];
+---
+
+<MarketingLayout
+  title="AI Search Readiness Checker: Free Website Check | CrawlPact"
+  headline="AI search readiness checker"
+  description={description}
+  canonicalPath={path}
+  ogImage="/og/tools.png"
+  breadcrumbs={[
+    { name: "Free tools", url: "/tools/" },
+    { name: "AI search readiness checker", url: path },
+  ]}
+  extraJsonLd={[
+    {
+      "@type": "WebApplication",
+      name: "CrawlPact AI search readiness checker",
+      url: `https://crawlpact.com${path}`,
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Any (web-based)",
+      isAccessibleForFree: true,
+      description,
+      publisher: { "@type": "Organization", name: "CrawlPact", url: "https://crawlpact.com/" },
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: faqs.map((f) => ({
+        "@type": "Question",
+        name: f.question,
+        acceptedAnswer: { "@type": "Answer", text: f.answer },
+      })),
+    },
+  ]}
+>
+  <AnalyticsBeacon
+    client:load
+    eventName="tool_page_viewed"
+    properties={{ tool: "ai-search-readiness-checker" }}
+  />
+  <section class="cp-grid-bg border-b border-paper-line">
+    <div class="mx-auto max-w-reading px-4 pb-12 pt-12 text-center sm:px-6">
+      <h1 class="text-h1 tracking-tight text-neutral-950 xl:text-h1-lg">
+        Can AI search find your website?
+      </h1>
+      <p class="mt-4 text-body-lg text-neutral-700">
+        Check your homepage and a few important pages. See the first thing to fix, with proof.
+      </p>
+      <div
+        class="mx-auto mt-8 flex max-w-xl justify-center rounded-panel border border-neutral-200 bg-white p-3 text-left shadow-elevated sm:p-4"
+      >
+        <AuditForm client:load idPrefix="ai-search-readiness-checker" focus="readiness" />
+      </div>
+      <p class="mt-4 text-supporting text-neutral-600">
+        Free, no account. We read public pages only. <a
+          href="/sample-dashboard/"
+          class="text-brand-700 underline underline-offset-2">See a sample</a
+        >
+      </p>
+    </div>
+  </section>
+  <div class="mx-auto max-w-reading px-4 py-12 sm:px-6">
+    <h2 class="text-h3 text-neutral-950">What we check</h2>
+    <ul class="mt-3 divide-y divide-neutral-200 border-y border-neutral-200">
+      {
+        DIMENSIONS.map((d) => (
+          <li class="flex justify-between gap-4 py-3 text-body text-neutral-800">
+            <span>{d.label}</span>
+            <span class="shrink-0 text-neutral-600">{d.weight}%</span>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="mt-3 text-body text-neutral-700">
+      The percentages are each area's share of the score. <a
+        href="/scoring/"
+        class="text-brand-700 underline underline-offset-2">Read how we score</a
+      >.
+    </p>
+    <h2 class="mt-10 text-h3 text-neutral-950">Questions</h2>
+    <dl class="mt-4 flex flex-col gap-5">
+      {
+        faqs.map((f) => (
+          <div>
+            <dt class="text-card-heading text-neutral-950">{f.question}</dt>
+            <dd class="mt-1 text-body text-neutral-700">{f.answer}</dd>
+          </div>
+        ))
+      }
+    </dl>
+  </div>
+</MarketingLayout>

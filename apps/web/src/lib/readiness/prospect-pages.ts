@@ -264,3 +264,12 @@ export async function pageForLead(db: Database, pageId: string): Promise<Prospec
     .limit(1);
   return page ?? null;
 }
+
+export async function leadForProspect(db: Database, userId: string, prospectId: string) {
+  const [lead] = await db
+    .select()
+    .from(schema.leads)
+    .where(and(eq(schema.leads.userId, userId), eq(schema.leads.prospectId, prospectId)))
+    .limit(1);
+  return lead ?? null;
+}

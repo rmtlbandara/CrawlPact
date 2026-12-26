@@ -7,6 +7,24 @@ export type FreeTool = { href: string; title: string; body: string; signal: stri
 
 export const FREE_TOOLS: FreeTool[] = [
   {
+    href: "/tools/ai-search-readiness-checker/",
+    title: "AI search readiness checker",
+    body: "See whether AI search crawlers can find, read and show your pages. Get the most important fix first.",
+    signal: "Readiness",
+  },
+  {
+    href: "/tools/robots-txt-editor/",
+    title: "Visual robots.txt editor",
+    body: "Allow or block each AI crawler with a checkbox. See what changes, then copy the new file.",
+    signal: "Editor",
+  },
+  {
+    href: "/tools/ai-training-preference-checker/",
+    title: "AI training preference checker",
+    body: "Read the proposed AI preference lines in your file with the current IETF drafts.",
+    signal: "Draft standard",
+  },
+  {
     href: "/tools/ai-crawler-checker/",
     title: "AI crawler checker",
     body: "See which documented AI crawlers your robots.txt allows or blocks, by purpose, with the rule and line behind each.",

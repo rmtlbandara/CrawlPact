@@ -1,0 +1,219 @@
+---
+export const prerender = false;
+import { StatusChip } from "@crawlpact/ui";
+import { createDb } from "@crawlpact/database";
+import AppLayout from "../../../layouts/AppLayout.astro";
+import { ActionButton } from "../../../components/growth/ActionButton";
+import { TokenForm, WebhookForm } from "../../../components/growth/IntegrationForms";
+import { getEnv } from "../../../lib/env";
+import { getPageSession } from "../../../lib/auth/page-session";
+import { getPlan } from "../../../lib/plan";
+import { toPublicUrl } from "../../../lib/origin";
+import { listApiTokens } from "../../../lib/readiness/api-tokens";
+import {
+  listWebhooks,
+  recentDeliveries,
+  WEBHOOK_GUARD_LEVEL,
+} from "../../../lib/readiness/webhooks";
+
+const db = createDb(getEnv().DB);
+const session = await getPageSession(db, Astro.request);
+if (!session) return Astro.redirect("/sign-in");
+const { user } = session;
+const [plan, tokens, webhooks, deliveries] = await Promise.all([
+  getPlan(db, user.planId, user.id),
+  listApiTokens(db, user.id),
+  listWebhooks(db, user.id),
+  recentDeliveries(db, user.id),
+]);
+const now = new Date().toISOString();
+const canHook = plan.guardLevel >= WEBHOOK_GUARD_LEVEL;
+const STATE: Record<string, string> = {
+  queued: "Waiting",
+  sending: "Sending",
+  sent: "Accepted",
+  uncertain: "Not sure it arrived",
+  dead: "Failed",
+  cancelled: "Cancelled",
+};
+const tools = [
+  ["Command line", "Check a robots.txt change on your computer. Free on every plan.", "#cli"],
+  ["GitHub and GitLab", "Check every change before it goes live.", "#ci"],
+  ["Claude Code, Codex and Cursor", "Let an assistant read your results.", "#mcp"],
+  ["Chrome extension", "Check the site in your current tab.", "#chrome"],
+];
+---
+
+<AppLayout title="Integrations" displayName={user.displayName}>
+  <h1 class="text-h1 text-neutral-950">Integrations</h1>
+  <p class="mt-2 max-w-2xl text-body text-neutral-700">
+    Connect CrawlPact to the tools you already use.
+  </p>
+
+  <section class="mt-6">
+    <h2 class="text-h3 text-neutral-950">Tools to install</h2>
+    <ul class="mt-3 grid gap-3 sm:grid-cols-2">
+      {
+        tools.map(([title, body, hash]) => (
+          <li class="rounded-card border border-neutral-200 bg-white p-4">
+            <a
+              href={toPublicUrl("/guides/website-change-guard/") + hash}
+              class="text-body font-medium text-brand-700 underline underline-offset-2"
+            >
+              {title}
+            </a>
+            <p class="mt-1 text-supporting text-neutral-700">{body}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="mt-8 rounded-card border border-neutral-200 bg-white p-5">
+    <h2 class="text-h3 text-neutral-950">Access tokens</h2>
+    <p class="mb-4 mt-1 text-body text-neutral-700">
+      A token lets a tool read your results. It cannot change your account or your site.
+    </p>
+    {
+      tokens.length > 0 && (
+        <ul class="mb-6 divide-y divide-neutral-200 border-y border-neutral-200">
+          {tokens.map((t) => {
+            const live = !t.revokedAt && t.expiresAt > now;
+            return (
+              <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+                <p class="text-body text-neutral-950">
+                  {t.name}
+                  <span class="block text-supporting text-neutral-600">
+                    {t.scopes.includes("scan") ? "Read and scan" : "Read only"} ·{" "}
+                    {live
+                      ? `Works until ${t.expiresAt.slice(0, 10)}`
+                      : t.revokedAt
+                        ? "Stopped"
+                        : "Expired"}{" "}
+                    ·{" "}
+                    {t.lastUsedAt
+                      ? `Last used ${t.lastUsedAt.slice(0, 16).replace("T", " ")} UTC`
+                      : "Never used"}
+                  </span>
+                </p>
+                {live && (
+                  <ActionButton
+                    client:visible
+                    label="Stop"
+                    method="DELETE"
+                    url={`/api/growth/tokens/${t.id}`}
+                    confirm={{
+                      title: "Stop this token?",
+                      text: "Tools that use it lose access at once.",
+                    }}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+    <TokenForm client:load />
+  </section>
+
+  <section class="mt-8 rounded-card border border-neutral-200 bg-white p-5">
+    <h2 class="text-h3 text-neutral-950">Webhooks</h2>
+    <p class="mb-4 mt-1 text-body text-neutral-700">
+      Get a message when a site changes, a new issue appears or a page is at risk.
+    </p>
+    {
+      webhooks.length > 0 && (
+        <ul class="mb-6 divide-y divide-neutral-200 border-y border-neutral-200">
+          {webhooks.map((w) => (
+            <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+              <p class="text-body text-neutral-950">
+                {w.name}
+                <span class="block text-supporting text-neutral-600">
+                  {w.urlHost} ·{" "}
+                  {!canHook ? "Off on this plan" : w.state === "paused" ? "Paused" : "On"}
+                </span>
+              </p>
+              <div class="flex flex-wrap gap-2">
+                {canHook && w.state === "active" && (
+                  <ActionButton
+                    client:visible
+                    label="Send a test"
+                    url={`/api/growth/webhooks/${w.id}`}
+                    action="test"
+                  />
+                )}
+                <ActionButton
+                  client:visible
+                  label={w.state === "paused" ? "Turn on" : "Pause"}
+                  url={`/api/growth/webhooks/${w.id}`}
+                  action={w.state === "paused" ? "resume" : "pause"}
+                />
+                {w.format === "generic" && (
+                  <ActionButton
+                    client:visible
+                    label="New secret"
+                    url={`/api/growth/webhooks/${w.id}`}
+                    action="rotate"
+                    confirm={{
+                      title: "Make a new signing secret?",
+                      text: "New events use the new secret at once. Update your receiver now.",
+                    }}
+                  />
+                )}
+                <ActionButton
+                  client:visible
+                  label="Delete"
+                  url={`/api/growth/webhooks/${w.id}`}
+                  action="delete"
+                  confirm={{ title: "Delete this webhook?", text: "Waiting events are cancelled." }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    {
+      canHook ? (
+        <WebhookForm client:visible />
+      ) : (
+        <p class="text-body text-neutral-700">
+          Webhooks need the Agency plan.{" "}
+          <a href="/app/billing" class="text-brand-700 underline underline-offset-2">
+            See plans
+          </a>
+        </p>
+      )
+    }
+  </section>
+
+  {
+    deliveries.length > 0 && (
+      <section class="mt-8 rounded-card border border-neutral-200 bg-white p-5">
+        <h2 class="text-h3 text-neutral-950">Recent deliveries</h2>
+        <ul class="mt-3 divide-y divide-neutral-200">
+          {deliveries.map((d) => (
+            <li class="flex flex-wrap items-center justify-between gap-2 py-3">
+              <span class="text-body text-neutral-950">
+                {d.channel === "email" ? "Email" : "Webhook"}
+                <span class="block text-supporting text-neutral-600">
+                  {d.createdAt.slice(0, 16).replace("T", " ")} UTC · {d.attempts} tries
+                  {d.lastError ? ` · ${d.lastError}` : ""} · ID {d.id.slice(0, 8)}
+                </span>
+              </span>
+              <StatusChip
+                tone={d.state === "sent" ? "success" : d.state === "dead" ? "error" : "unknown"}
+                label={STATE[d.state] ?? d.state}
+              />
+            </li>
+          ))}
+        </ul>
+        <p class="mt-3 text-supporting text-neutral-600">
+          “Accepted” means the other service took the message. It does not show that someone read
+          it.
+        </p>
+      </section>
+    )
+  }
+</AppLayout>

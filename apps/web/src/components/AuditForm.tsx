@@ -30,7 +30,7 @@ export function AuditForm({
   /** Reorders the resulting report to lead with the relevant section for
    * this entry point (SRS §30 free tools) — the underlying audit is always
    * the same real scan, nothing is hidden. */
-  focus?: "crawlers" | "robots" | "llms" | "rsl" | "content-signals";
+  focus?: "readiness" | "crawlers" | "robots" | "llms" | "rsl" | "content-signals";
 }) {
   const [value, setValue] = useState("");
   const [state, setState] = useState<SubmitState>({ status: "idle" });
@@ -87,9 +87,12 @@ export function AuditForm({
         return;
       }
 
-      window.location.href = focus
-        ? `/audit/${body.data!.auditId}?focus=${focus}`
-        : `/audit/${body.data!.auditId}`;
+      window.location.href =
+        focus === "readiness"
+          ? `/audit/${body.data!.auditId}#readiness`
+          : focus
+            ? `/audit/${body.data!.auditId}?focus=${focus}`
+            : `/audit/${body.data!.auditId}`;
     } catch {
       setState({
         status: "error",

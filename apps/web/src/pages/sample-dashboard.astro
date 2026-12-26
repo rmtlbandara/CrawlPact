@@ -1,0 +1,122 @@
+---
+/** Public sample with invented data, made by the same engine that customers use. It is static: it
+ * has no account, database, allowance or customer metric behind it. */
+export const prerender = true;
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+import ReportContextBand from "../components/ReportContextBand.astro";
+import PerformanceSummary from "../components/growth/PerformanceSummary.astro";
+import { ReadinessReport, Table } from "../components/growth/ReadinessReport";
+import { Trend } from "../components/growth/Trend";
+import { AnalyticsBeacon } from "../components/AnalyticsBeacon";
+import { SAMPLE, SAMPLE_COMPARISON } from "../lib/sample-dashboard";
+
+const score = SAMPLE.assessment.score;
+const history = [
+  ...SAMPLE.history,
+  { label: SAMPLE.observedAt.slice(0, 10), value: score.state === "scored" ? score.value : null },
+];
+const gap = SAMPLE_COMPARISON.scoreGap;
+const sections = [
+  ["readiness", "Readiness"],
+  ["trend", "Score over time"],
+  ["performance", "Performance"],
+  ["compare", "Compare"],
+];
+---
+
+<MarketingLayout
+  title="Sample AI Search Dashboard | CrawlPact"
+  description="Explore a working CrawlPact dashboard with invented data: readiness score, first fix, pages at risk, AI search performance and a competitor comparison."
+  canonicalPath="/sample-dashboard/"
+>
+  <AnalyticsBeacon
+    client:load
+    eventName="tool_page_viewed"
+    properties={{ tool: "sample-dashboard" }}
+  />
+  <ReportContextBand
+    eyebrow="Sample · invented data"
+    title="Garden Studio is not a real business. Every number on this page is made up."
+    tone="warning"
+  >
+    <a
+      slot="actions"
+      href="/tools/ai-search-readiness-checker/"
+      class="rounded-control bg-brand-600 px-4 py-2.5 text-body font-medium text-white hover:bg-brand-700"
+    >
+      Check your own site
+    </a>
+  </ReportContextBand>
+  <div class="mx-auto max-w-[1040px] px-4 py-10 sm:px-6">
+    <h1 class="text-h1 text-neutral-950">{SAMPLE.site}</h1>
+    <p class="mt-2 max-w-reading text-body text-neutral-700">
+      A new rule stops Google from reading the pricing page, which gets the most AI search activity.
+      Open a fix to see how CrawlPact explains it.
+    </p>
+    <nav aria-label="Sections" class="mt-5 flex flex-wrap gap-2">
+      {
+        sections.map(([id, label]) => (
+          <a
+            href={`#${id}`}
+            class="rounded-pill bg-neutral-100 px-3 py-1.5 text-supporting font-medium text-neutral-800 hover:bg-neutral-200"
+          >
+            {label}
+          </a>
+        ))
+      }
+    </nav>
+    <div id="readiness" class="mt-8 scroll-mt-24">
+      <ReadinessReport
+        client:load
+        assessment={SAMPLE.assessment}
+        observedAt={SAMPLE.observedAt}
+        platform="wordpress"
+      />
+    </div>
+    <section
+      id="trend"
+      class="mt-8 scroll-mt-24 rounded-card border border-neutral-200 bg-white p-5"
+    >
+      <h2 class="mb-3 text-h3 text-neutral-950">Score over time</h2>
+      <Trend title="Readiness score" unit="points" max={100} points={history} />
+    </section>
+    <div id="performance" class="mt-8 flex scroll-mt-24 flex-col gap-8">
+      <PerformanceSummary
+        sources={SAMPLE.sources}
+        risks={SAMPLE.risks}
+        verifyHref="/tools/ai-search-readiness-checker/"
+      />
+    </div>
+    <section
+      id="compare"
+      class="mt-8 scroll-mt-24 rounded-card border border-neutral-200 bg-white p-5"
+    >
+      <h2 class="text-h3 text-neutral-950">Compared with {SAMPLE.peer}</h2>
+      <p class="mt-1 text-body text-neutral-700">
+        {
+          gap === null
+            ? "These two results are not ranked."
+            : `${SAMPLE.site} is ${Math.abs(gap)} points ${gap < 0 ? "behind" : "ahead"}. ${SAMPLE.peer} is also invented.`
+        }
+      </p>
+      <Table
+        label="Results by area"
+        head={["Area", SAMPLE.site, SAMPLE.peer]}
+        rows={SAMPLE_COMPARISON.dimensions.map((d) => [
+          d.label,
+          d.target === null ? "Unknown" : `${d.target}%`,
+          d.peer === null ? "Unknown" : `${d.peer}%`,
+        ])}
+      />
+    </section>
+    <div class="mt-10 rounded-panel border border-neutral-200 bg-white p-8 text-center">
+      <h2 class="text-h3 text-neutral-950">See this for your own site</h2>
+      <p class="mt-2 text-body text-neutral-700">The check is free and needs no account.</p>
+      <a
+        href="/tools/ai-search-readiness-checker/"
+        class="mt-4 inline-block rounded-control bg-brand-600 px-5 py-2.5 text-body font-medium text-white hover:bg-brand-700"
+        >Check my site</a
+      >
+    </div>
+  </div>
+</MarketingLayout>

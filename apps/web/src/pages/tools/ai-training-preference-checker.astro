@@ -1,0 +1,87 @@
+---
+export const prerender = true;
+import { PREFERENCE_DRAFTS } from "@crawlpact/readiness";
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
+import { PreferenceChecker } from "../../components/growth/PreferenceChecker";
+
+const path = "/tools/ai-training-preference-checker/";
+const { vocabulary, attachment, trainingToken, checkedOn } = PREFERENCE_DRAFTS;
+const description =
+  "Read the AI preference lines in your robots.txt or HTTP header. See what the IETF drafts say about AI training, AI answers and search for any page.";
+---
+
+<MarketingLayout
+  title="AI Training Preference Checker (IETF Draft) | CrawlPact"
+  headline="AI training preference checker"
+  description={description}
+  canonicalPath={path}
+  ogImage="/og/tools.png"
+  breadcrumbs={[
+    { name: "Free tools", url: "/tools/" },
+    { name: "AI training preference checker", url: path },
+  ]}
+  extraJsonLd={[
+    {
+      "@type": "WebApplication",
+      name: "CrawlPact AI training preference checker",
+      url: `https://crawlpact.com${path}`,
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: "Any (web-based)",
+      isAccessibleForFree: true,
+      description,
+      publisher: { "@type": "Organization", name: "CrawlPact", url: "https://crawlpact.com/" },
+    },
+  ]}
+>
+  <AnalyticsBeacon
+    client:load
+    eventName="tool_page_viewed"
+    properties={{ tool: "ai-training-preference-checker" }}
+  />
+  <div class="mx-auto max-w-[1040px] px-4 py-12 sm:px-6">
+    <p class="text-supporting font-medium text-warning">Draft standard. It can still change.</p>
+    <h1 class="mt-2 text-h1 text-neutral-950">Check your AI training preferences</h1>
+    <p class="mt-3 max-w-reading text-body-lg text-neutral-700">
+      There are two proposed ways to say how AI may use your content. Paste your file to see how the
+      current drafts read it. Nothing leaves this page.
+    </p>
+    <div class="mt-8"><PreferenceChecker client:load /></div>
+    <section class="mt-12 max-w-reading">
+      <h2 class="text-h3 text-neutral-950">Does anyone follow it yet?</h2>
+      <p class="mt-2 text-body text-neutral-700">
+        Anthropic says it began to follow the training group (<code>__usage_ai-training</code>) on
+        30 October 2026. A rule that names ClaudeBot comes first. We found no such statement from
+        other large operators, and none for <code>Content-Usage</code> lines. To keep a training crawler
+        out today, add a <code>Disallow</code> rule for that crawler.
+      </p>
+      <h2 class="mt-6 text-h3 text-neutral-950">Sources, read on {checkedOn}</h2>
+      <ul class="mt-2 list-disc pl-5 text-body text-neutral-700">
+        {
+          [vocabulary, attachment, trainingToken].map((d) => (
+            <li>
+              <a href={d.url} class="text-brand-700 underline underline-offset-2">
+                {d.name}
+              </a>{" "}
+              ({d.date}), an Internet-Draft and not a standard
+            </li>
+          ))
+        }
+        <li>
+          <a
+            href="https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+            class="text-brand-700 underline underline-offset-2"
+            >Anthropic: crawling and site owner controls</a
+          >
+        </li>
+      </ul>
+      <p class="mt-4 text-body text-neutral-700">
+        Cloudflare's <code>Content-Signal</code> line is a different proposal. Use the
+        <a
+          href="/tools/content-signals-checker/"
+          class="text-brand-700 underline underline-offset-2">Content Signals checker</a
+        > for it.
+      </p>
+    </section>
+  </div>
+</MarketingLayout>

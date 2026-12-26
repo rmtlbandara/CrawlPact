@@ -1,8 +1,8 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { ApiError } from "@crawlpact/core";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
-import { pagesAtRisk, previewImport, sumMetrics } from "@crawlpact/readiness";
+import { pagesAtRisk, previewImport } from "@crawlpact/readiness";
 import type {
   ImportPreview,
   PageAtRisk,
@@ -14,6 +14,10 @@ import { sha256Hex } from "../persist-scan";
 import { getActiveRegistry } from "../registry-data";
 import { selectScanResources } from "../scan-resources";
 import { enqueueEvent } from "./events";
+import type { StoredImport } from "./summary";
+
+export { summarizeImports } from "./summary";
+export type { PerformanceSummary, StoredImport } from "./summary";
 
 const MAX_IMPORTS_PER_SITE = 60;
 
@@ -87,7 +91,7 @@ export async function deleteImport(db: Database, userId: string, id: string): Pr
   return rows.length > 0;
 }
 
-const parse = (row: typeof schema.performanceImports.$inferSelect) => ({
+const parse = (row: typeof schema.performanceImports.$inferSelect): StoredImport => ({
   id: row.id,
   source: row.source,
   periodStart: row.periodStart,
@@ -96,7 +100,6 @@ const parse = (row: typeof schema.performanceImports.$inferSelect) => ({
   rowCount: row.rowCount,
   rows: JSON.parse(row.rowsJson) as PerformanceRow[],
 });
-export type StoredImport = ReturnType<typeof parse>;
 
 export async function loadImports(db: Database, domainId: string): Promise<StoredImport[]> {
   const t = schema.performanceImports;
@@ -108,48 +111,6 @@ export async function loadImports(db: Database, domainId: string): Promise<Store
     .limit(12);
   return rows.map(parse);
 }
-
-const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000 + 1;
-
-/** Latest period per source, with the one before it only when both cover the same number of days
- * and touch each other. Anything else is not a fair comparison and is left out. */
-export function summarizeImports(imports: readonly StoredImport[]) {
-  return (["gsc_ai", "bing_ai", "ga4_ai"] as const).flatMap((source) => {
-    const [latest, previous] = imports.filter((i) => i.source === source);
-    if (!latest) return [];
-    const fair =
-      previous &&
-      days(previous.periodStart, previous.periodEnd) ===
-        days(latest.periodStart, latest.periodEnd) &&
-      days(previous.periodEnd, latest.periodStart) === 2;
-    const byPage = new Map<string, PerformanceRow[]>();
-    for (const row of latest.rows) byPage.set(row.page, [...(byPage.get(row.page) ?? []), row]);
-    const weight = (m: ReturnType<typeof sumMetrics>) =>
-      m.impressions ?? m.citations ?? m.sessions ?? 0;
-    return [
-      {
-        source,
-        importId: latest.id,
-        importedAt: latest.createdAt,
-        periodStart: latest.periodStart,
-        periodEnd: latest.periodEnd,
-        totals: sumMetrics(latest.rows),
-        previous: fair
-          ? {
-              periodStart: previous.periodStart,
-              periodEnd: previous.periodEnd,
-              totals: sumMetrics(previous.rows),
-            }
-          : null,
-        topPages: [...byPage]
-          .map(([page, rows]) => ({ page, metrics: sumMetrics(rows) }))
-          .sort((a, b) => weight(b.metrics) - weight(a.metrics))
-          .slice(0, 50),
-      },
-    ];
-  });
-}
-export type PerformanceSummary = ReturnType<typeof summarizeImports>[number];
 
 async function robotsOf(db: Database, domainId: string) {
   const t = schema.scanResources;
@@ -163,9 +124,9 @@ async function robotsOf(db: Database, domainId: string) {
     const status = row.statusCode;
     if (status === null) return [];
     if (status >= 200 && status < 300)
-      return [{ scanId: row.scanId, text: row.snapshotText ?? "" }];
+      return [{ observedAt: row.fetchedAt, text: row.snapshotText ?? "" }];
     return status >= 400 && status < 500 && status !== 429
-      ? [{ scanId: row.scanId, text: "" }]
+      ? [{ observedAt: row.fetchedAt, text: "" }]
       : [];
   });
 }
@@ -224,4 +185,24 @@ export async function notifyPagesAtRisk(
       summary: `${pages.length} page(s) with AI search activity are now blocked for a search crawler.`,
       path: `/app/domains/${domain.id}/performance/`,
     });
+}
+
+/** The last imported day for each site, for the list of sites. */
+export async function latestImports(db: Database, userId: string): Promise<Map<string, string>> {
+  const t = schema.performanceImports;
+  const rows = await db
+    .select({ domainId: t.domainId, end: sql<string>`max(${t.periodEnd})` })
+    .from(t)
+    .where(eq(t.userId, userId))
+    .groupBy(t.domainId);
+  return new Map(rows.map((r) => [r.domainId, r.end]));
+}
+
+/** Saved robots.txt versions for one site, oldest first, so a log can be read beside the rules that
+ * applied then. Repeats are left out. */
+export async function robotsTimeline(db: Database, domainId: string) {
+  const versions: { observedAt: string; text: string }[] = [];
+  for (const row of (await robotsOf(db, domainId)).reverse())
+    if (versions.at(-1)?.text !== row.text) versions.push(row);
+  return versions;
 }
