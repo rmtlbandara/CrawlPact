@@ -22,7 +22,8 @@ good first message has four parts:
 If you find no problem, say so. Then offer to watch for changes. Contact only people you may contact
 under the rules where you and they live.
 
-The [sample report](/sample-report/) shows how a finding and its evidence look.
+The [example prospect report](/sample-prospect-report/) shows the page that a prospect opens. The
+[sample report](/sample-report/) shows how a finding and its evidence look.
 
 ## 2. Ask these questions before you start
 

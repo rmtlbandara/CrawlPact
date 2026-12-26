@@ -13,6 +13,7 @@ const ask = (headers: Record<string, string>, init: ResponseInit = {}, method = 
 describe("withVideoRange", () => {
   it.each([
     ["bytes=0-1", 206, "01", "bytes 0-1/10"],
+    ["Bytes=0-1", 206, "01", "bytes 0-1/10"],
     ["bytes=4-", 206, "456789", "bytes 4-9/10"],
     ["bytes=8-50", 206, "89", "bytes 8-9/10"],
     ["bytes=-3", 206, "789", "bytes 7-9/10"],
@@ -34,6 +35,8 @@ describe("withVideoRange", () => {
   it("sends the whole file when it changed since the browser's first part", async () => {
     expect((await ask({ Range: "bytes=0-1", "If-Range": '"b"' })).status).toBe(200);
     expect((await ask({ Range: "bytes=0-1", "If-Range": '"a"' })).status).toBe(206);
+    const weak = { headers: { "Content-Type": "video/mp4", ETag: 'W/"a"' } };
+    expect((await ask({ Range: "bytes=0-1", "If-Range": 'W/"a"' }, weak)).status).toBe(200);
   });
 
   it("leaves a HEAD request, other files and other statuses alone", async () => {

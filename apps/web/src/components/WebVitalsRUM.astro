@@ -40,6 +40,8 @@
   }
 
   function send(metric: Metric) {
+    // An automated browser is not a visitor. Lighthouse does not set this and is labelled by the API.
+    if (navigator.webdriver) return;
     const payload = JSON.stringify({
       route: location.pathname,
       device: deviceCategory(),

@@ -34,6 +34,7 @@ export const PRERENDERED_ROUTES = [
   "/tools/ai-search-readiness-checker",
   "/tools/ai-training-preference-checker",
   "/sample-dashboard",
+  "/sample-prospect-report",
   "/demo",
   "/tools/robots-txt-ai-validator",
   "/tools/rsl-validator",

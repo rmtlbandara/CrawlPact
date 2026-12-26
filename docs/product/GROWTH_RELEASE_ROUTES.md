@@ -41,6 +41,7 @@ These pages are 256-bit tokens stored as SHA-256, `noindex`, `no-referrer`, outs
 | `/tools/robots-txt-editor/`                      | Edits and compares in the browser. Nothing is sent                                     | Static page | Says when a proposed file blocks search                              | `scenario_opened` is not used          |
 | `/demo/`                                         | Video, transcript and nine screens, all with example data                              |
 | `/sample-dashboard/`                             | Invented accounts, labelled on every section                                           | Static page | none                                                                 | none                                   |
+| `/sample-prospect-report/`                       | The page a prospect receives, with invented data                                       | Static page | none                                                                 | none                                   |
 | `/check/`, `/check/:slug`, `/embed/:slug`        | A customer's hosted check. The embed answers only for the sites the customer listed    | `no-store`  | 5 checks a day per network. The owner's allowance is never mentioned | `prospect_audit_created`, `lead_saved` |
 | `/downloads/crawlpact-1.0.0.mjs`, `…chrome….zip` | Command line and Chrome extension. A version never changes. Checksums are in the guide | Static      | none                                                                 | none                                   |
 

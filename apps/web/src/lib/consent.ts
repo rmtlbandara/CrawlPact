@@ -71,6 +71,10 @@ const GA_ALLOWED_EXACT = new Set([
   "/sample-report",
   "/audit",
   "/monitoring",
+  // Added 2026-12-26: public pages with example data that lead to the check and to the plans.
+  "/demo",
+  "/sample-dashboard",
+  "/sample-prospect-report",
 ]);
 
 // "/insights/" added 2026-09-30 (Insights Phase 1): article pages get exactly the treatment

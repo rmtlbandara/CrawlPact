@@ -84,4 +84,4 @@ used to decide whether content may appear in search. See
 - Whether fixing access brings more visits. Compare your own analytics before and after.
 
 The [AI search readiness checker](/tools/ai-search-readiness-checker/) runs the public checks on this
-page for you. It shows the file, the rule and the line for each problem.
+page for you. When a robots.txt rule blocks a crawler, it shows the file, the rule and the line.

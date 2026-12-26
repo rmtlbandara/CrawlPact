@@ -161,11 +161,11 @@ const riskCount = entry?.data.risks.length ?? 0;
                   Audit a domain
                 </a>
                 <a
-                  href="/sample-report/"
+                  href={entry.id === "agencies" ? "/sample-prospect-report/" : "/sample-report/"}
                   data-analytics-event="vertical_sample_report_clicked"
                   class="rounded-control border border-neutral-300 bg-white px-5 py-3 text-body font-medium text-neutral-800 hover:bg-neutral-50"
                 >
-                  View a sample report
+                  {entry.id === "agencies" ? "See a prospect report" : "View a sample report"}
                 </a>
               </div>
               <p class="mt-4 text-supporting text-neutral-600">
