@@ -19,7 +19,7 @@
     "@radix-ui/react-switch": "1.4.6",
     "@radix-ui/react-tabs": "1.2.6",
     "@radix-ui/react-tooltip": "1.5.1",
-    "lucide-react": "1.94.0"
+    "lucide-react": "1.96.0"
   },
   "peerDependencies": {
     "react": "^19.0.0",

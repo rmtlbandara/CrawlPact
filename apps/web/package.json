@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@astrojs/cloudflare": "14.4.11",
-    "@astrojs/react": "7.1.10",
+    "@astrojs/react": "7.1.11",
     "@crawlpact/config": "workspace:*",
     "@crawlpact/core": "workspace:*",
     "@crawlpact/database": "workspace:*",
@@ -27,10 +27,10 @@
     "@simplewebauthn/browser": "14.2.0",
     "@simplewebauthn/server": "14.2.1",
     "@tailwindcss/vite": "4.3.5",
-    "astro": "7.5.2",
+    "astro": "7.5.3",
     "drizzle-orm": "0.45.2",
     "jose": "6.3.1",
-    "lucide-react": "1.94.0",
+    "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwindcss": "4.3.5",
@@ -39,12 +39,12 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
-    "@cloudflare/workers-types": "5.20261216.1",
+    "@cloudflare/workers-types": "5.20261217.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
-    "miniflare": "5.20261216.0",
+    "miniflare": "5.20261217.1",
     "typescript": "6.0.3",
-    "wrangler": "4.176.0"
+    "wrangler": "4.177.0"
   }
 }
