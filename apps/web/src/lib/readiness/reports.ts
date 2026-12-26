@@ -15,7 +15,7 @@ import { getComparison, listComparisons } from "./prospects";
 import { currentPagesAtRisk, loadImports, summarizeImports } from "./performance";
 import type { PdfBlock } from "./pdf";
 import { queueConfirmation, queueReportEmail } from "./email";
-import { enqueueEvent } from "./webhooks";
+import { enqueueEvent } from "./events";
 import { isTimeZone, nextRun, periodKey } from "./schedule";
 
 export const REPORT_LINK_DAYS = 90;

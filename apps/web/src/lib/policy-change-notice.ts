@@ -2,7 +2,7 @@ import type { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { buildPolicyChangeNotificationIntent } from "./notification-intents";
 import { createNotificationOnce } from "./notifications";
-import { enqueueEvent } from "./readiness/webhooks";
+import { enqueueEvent } from "./readiness/events";
 
 type Event = Parameters<typeof buildPolicyChangeNotificationIntent>[1];
 

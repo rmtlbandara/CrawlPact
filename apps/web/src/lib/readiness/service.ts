@@ -1,4 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
+import { ApiError } from "@crawlpact/core";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import {
@@ -11,6 +12,7 @@ import {
 import type {
   FetchOutcome,
   PageObservation,
+  PlatformId,
   ReadinessAssessment,
   SiteIntent,
 } from "@crawlpact/readiness";
@@ -23,7 +25,7 @@ import { getBlockedTargetPatterns } from "../blocked-targets";
 import { sha256Hex } from "../persist-scan";
 import { getBoolConfig } from "../runtime-config";
 import { notifyPagesAtRisk } from "./performance";
-import { enqueueEvent } from "./webhooks";
+import { enqueueEvent } from "./events";
 
 export const UNDECLARED: SiteIntent = { search: "undeclared", training: "undeclared" };
 export type DomainProfile = {
@@ -372,4 +374,55 @@ export async function listIssues(db: Database, domainId: string) {
     .from(schema.readinessIssues)
     .where(eq(schema.readinessIssues.domainId, domainId))
     .orderBy(desc(schema.readinessIssues.lastSeenAt));
+}
+
+/** Saves the owner's goals. More pages than the plan allows, or another site's page, is refused. */
+export async function saveDomainProfile(
+  db: Database,
+  domain: { id: string; canonicalOrigin: string },
+  limit: number,
+  input: {
+    search: SiteIntent["search"];
+    training: SiteIntent["training"];
+    importantUrls: string[];
+    platform: PlatformId | null;
+  },
+): Promise<{ importantUrls: string[] }> {
+  const urls = [
+    ...new Set(
+      input.importantUrls.map((raw) => {
+        const url = URL.canParse(raw, `${domain.canonicalOrigin}/`)
+          ? new URL(raw, `${domain.canonicalOrigin}/`)
+          : null;
+        if (
+          !url ||
+          !/^https?:$/.test(url.protocol) ||
+          bareHost(url.origin) !== bareHost(domain.canonicalOrigin)
+        )
+          throw new ApiError(
+            "VALIDATION_FAILED",
+            `${raw.slice(0, 80)} is not a page on this site.`,
+          );
+        url.hash = "";
+        return url.href;
+      }),
+    ),
+  ];
+  if (urls.length > limit)
+    throw new ApiError(
+      "PLAN_FEATURE_REQUIRED",
+      `Your plan checks ${limit} important page${limit === 1 ? "" : "s"} on each site.`,
+    );
+  const row = {
+    searchIntent: input.search,
+    trainingIntent: input.training,
+    importantUrls: JSON.stringify(urls),
+    platform: input.platform,
+    updatedAt: new Date().toISOString(),
+  };
+  await db
+    .insert(schema.domainProfiles)
+    .values({ domainId: domain.id, ...row })
+    .onConflictDoUpdate({ target: schema.domainProfiles.domainId, set: row });
+  return { importantUrls: urls };
 }

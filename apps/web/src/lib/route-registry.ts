@@ -122,6 +122,8 @@ export function isNonIndexablePath(pathname: string): boolean {
     pathname.startsWith("/app") || // also covers the public /app-shell landing page
     isAuditResultPath(pathname) ||
     pathname.startsWith("/shared/") ||
+    pathname.startsWith("/check/") ||
+    pathname.startsWith("/embed/") ||
     pathname.startsWith("/dev/") ||
     pathname === "/sign-in"
   );

@@ -23,7 +23,7 @@ import { getActiveRegistry } from "../registry-data";
 import { getPlan } from "../plan";
 import { trackEvent } from "../analytics";
 import { createNotificationOnce } from "../notifications";
-import { enqueueEvent } from "../readiness/webhooks";
+import { enqueueEvent } from "../readiness/events";
 import type { ManualScanOutcome } from "../manual-scan";
 import { loadRetainedRobots } from "./scenarios";
 

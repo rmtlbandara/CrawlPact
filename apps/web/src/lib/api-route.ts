@@ -4,8 +4,11 @@ import { ApiError, ok } from "@crawlpact/core";
 import { createDb } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { getEnv } from "./env";
+import { isRateLimited, recordSecurityEvent } from "./auth/rate-limit";
 import { requireSession } from "./auth/require-session";
+import { assertSameOrigin } from "./auth/same-origin";
 import type { AuthenticatedContext } from "./auth/require-session";
+import { hashIp } from "./ip-hash";
 import { getPlan } from "./plan";
 import type { Plan } from "./plan";
 import { jsonErrorResponse, jsonResponse } from "./json-response";
@@ -60,4 +63,42 @@ export async function readBody<T extends z.ZodType>(
 
 export function requirePlan(allowed: boolean, message: string): void {
   if (!allowed) throw new ApiError("PLAN_FEATURE_REQUIRED", message);
+}
+
+export type OpenContext = {
+  db: Database;
+  request: Request;
+  /** Counts this request against the visitor's daily limit. */
+  charge: () => Promise<void>;
+};
+
+/** Public JSON route for a visitor without an account: same-origin only, with a daily limit for
+ * each network address. The address itself is never stored, only its keyed hash. */
+export function openRoute(
+  limit: { scope: "public_check" | "public_form"; perDay: number },
+  run: (ctx: OpenContext) => Promise<unknown>,
+): APIRoute {
+  return async ({ request }) => {
+    const requestId = crypto.randomUUID();
+    try {
+      assertSameOrigin(request);
+      const db = createDb(getEnv().DB);
+      const ipHash = await hashIp(request);
+      const limited =
+        ipHash &&
+        (await isRateLimited(db, "rate_limit", ipHash, {
+          max: limit.perDay,
+          windowMs: 86_400_000,
+          scope: limit.scope,
+        }));
+      if (limited)
+        throw new ApiError("RATE_LIMITED", "You have reached today's limit. Try again tomorrow.");
+      const charge = async () => {
+        if (ipHash) await recordSecurityEvent(db, "rate_limit", { ipHash, target: limit.scope });
+      };
+      return jsonResponse(ok((await run({ db, request, charge })) ?? null, requestId), 200);
+    } catch (error) {
+      return jsonErrorResponse(error, requestId);
+    }
+  };
 }

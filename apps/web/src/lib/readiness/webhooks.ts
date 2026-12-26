@@ -9,17 +9,9 @@ import { getBlockedTargetPatterns } from "../blocked-targets";
 import { toAppUrl } from "../origin";
 import { getPlan } from "../plan";
 import { getBoolConfig } from "../runtime-config";
+import { enqueueEvent } from "./events";
+import type { EventData, EventType } from "./events";
 import { derivedSecret, seal, unseal } from "../secret-token";
-
-export const EVENT_TYPES = {
-  policy_change: "A monitored policy changed",
-  readiness_issue: "A readiness issue appeared or was resolved",
-  pages_at_risk: "A page with AI search activity was blocked",
-  report_ready: "A scheduled report is ready",
-  test: "A test you sent",
-} as const;
-export type EventType = keyof typeof EVENT_TYPES;
-export type EventData = { site: string; summary: string; path: string };
 
 const MAX_ENDPOINTS = 10;
 const MAX_ATTEMPTS = 6;
@@ -111,46 +103,6 @@ export async function changeWebhook(
     .returning({ version: t.secretVersion });
   if (!row) throw new ApiError("NOT_FOUND", "This webhook does not exist.");
   return { secret: action === "rotate" ? await secretFor(id, row.version) : null };
-}
-
-/** Queues one event for each active webhook. Repeating a key queues nothing. */
-export async function enqueueEvent(
-  db: Database,
-  userId: string,
-  type: EventType,
-  dedupeKey: string,
-  data: EventData,
-  onlyEndpoint?: string,
-): Promise<number> {
-  const endpoints = await db
-    .select({ id: t.id })
-    .from(t)
-    .where(
-      and(
-        eq(t.userId, userId),
-        eq(t.state, "active"),
-        onlyEndpoint ? eq(t.id, onlyEndpoint) : undefined,
-      ),
-    );
-  if (!endpoints.length) return 0;
-  const now = new Date().toISOString();
-  const rows = await db
-    .insert(schema.outbox)
-    .values(
-      endpoints.map((e) => ({
-        id: crypto.randomUUID(),
-        userId,
-        channel: "webhook" as const,
-        targetId: e.id,
-        dedupeKey,
-        payload: JSON.stringify({ type, createdAt: now, data }),
-        nextAttemptAt: now,
-        createdAt: now,
-      })),
-    )
-    .onConflictDoNothing()
-    .returning({ id: schema.outbox.id });
-  return rows.length;
 }
 
 /** Text shown inside a chat service. Its control characters are removed, so a site name cannot

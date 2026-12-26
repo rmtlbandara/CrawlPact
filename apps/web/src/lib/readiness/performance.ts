@@ -13,7 +13,7 @@ import { createNotificationOnce } from "../notifications";
 import { sha256Hex } from "../persist-scan";
 import { getActiveRegistry } from "../registry-data";
 import { selectScanResources } from "../scan-resources";
-import { enqueueEvent } from "./webhooks";
+import { enqueueEvent } from "./events";
 
 const MAX_IMPORTS_PER_SITE = 60;
 

@@ -13,6 +13,20 @@ import type { Database } from "@crawlpact/database";
  */
 export const PRODUCT_EVENT_NAMES = [
   "landing_viewed",
+  // Growth release (ADR-0014). Counts only: no site, address, contact or token is ever a property.
+  "goal_selected",
+  "readiness_viewed",
+  "fix_copied",
+  "prospect_audit_created",
+  "prospect_shared",
+  "lead_saved",
+  "comparison_created",
+  "performance_imported",
+  "client_report_created",
+  "report_schedule_created",
+  "client_portal_created",
+  "integration_connected",
+  "log_analysis_completed",
   "audit_started",
   "audit_completed",
   "audit_failed",

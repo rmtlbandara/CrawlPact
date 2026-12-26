@@ -5,9 +5,11 @@ import type { Database } from "@crawlpact/database";
 import type { ReadinessAssessment } from "@crawlpact/readiness";
 import { compareToPeer } from "@crawlpact/readiness";
 import type { PeerComparison } from "@crawlpact/readiness";
+import { createDomain, findOwnedDomainByOrigin } from "../domains";
 import { getEnv } from "../env";
 import { chargeOnce } from "../feature-usage";
 import { sha256Hex } from "../persist-scan";
+import type { Plan } from "../plan";
 import { getBlockedTargetPatterns } from "../blocked-targets";
 import { getActiveRegistry } from "../registry-data";
 import { getBoolConfig, getIntConfig } from "../runtime-config";
@@ -168,6 +170,65 @@ export async function listProspects(db: Database, userId: string, limit = 200) {
 
 const owned = (userId: string, id: string) =>
   and(eq(schema.prospects.id, id), eq(schema.prospects.userId, userId));
+
+export async function updateProspect(
+  db: Database,
+  userId: string,
+  id: string,
+  change: Partial<Pick<typeof schema.prospects.$inferInsert, "status" | "notes" | "label">>,
+): Promise<boolean> {
+  const rows = await db
+    .update(schema.prospects)
+    .set({ ...change, updatedAt: new Date().toISOString() })
+    .where(owned(userId, id))
+    .returning({ id: schema.prospects.id });
+  return rows.length > 0;
+}
+
+/** Deletes the prospect, its share link and any contact details with it. */
+export async function deleteProspect(db: Database, userId: string, id: string): Promise<boolean> {
+  const rows = await db
+    .delete(schema.prospects)
+    .where(owned(userId, id))
+    .returning({ id: schema.prospects.id });
+  return rows.length > 0;
+}
+
+/** Turns a won prospect into a saved site, using the normal saved-site limit. */
+export async function convertProspect(
+  db: Database,
+  userId: string,
+  plan: Plan,
+  id: string,
+): Promise<string> {
+  const found = await getProspect(db, userId, id);
+  if (!found) throw new ApiError("NOT_FOUND", "This prospect does not exist.");
+  const { origin, label } = found.prospect;
+  const existing = await findOwnedDomainByOrigin(db, userId, origin);
+  let domainId = existing?.id;
+  if (!domainId) {
+    const created = await createDomain(db, userId, {
+      canonicalOrigin: origin,
+      originalInput: origin,
+      displayName: label,
+      groupId: null,
+      preset: undefined,
+      savedDomainLimit: plan.savedDomainLimit,
+      monitoringFrequency: plan.monitoringFrequency,
+    });
+    if (!created.ok)
+      throw new ApiError(
+        "DOMAIN_LIMIT_REACHED",
+        `Your plan allows up to ${plan.savedDomainLimit} saved sites.`,
+      );
+    domainId = created.domain.id;
+  }
+  await db
+    .update(schema.prospects)
+    .set({ status: "won", convertedDomainId: domainId, updatedAt: new Date().toISOString() })
+    .where(owned(userId, id));
+  return domainId;
+}
 
 /** A new link replaces the old one, so a prospect never has two live links. */
 export async function shareProspect(
@@ -351,4 +412,13 @@ export async function listComparisons(db: Database, userId: string, domainId?: s
     .where(and(eq(t.userId, userId), domainId ? eq(t.domainId, domainId) : undefined))
     .orderBy(desc(t.createdAt))
     .limit(100);
+}
+
+export async function deleteComparison(db: Database, userId: string, id: string) {
+  const t = schema.peerComparisons;
+  const rows = await db
+    .delete(t)
+    .where(and(eq(t.id, id), eq(t.userId, userId)))
+    .returning({ id: t.id });
+  return rows.length > 0;
 }

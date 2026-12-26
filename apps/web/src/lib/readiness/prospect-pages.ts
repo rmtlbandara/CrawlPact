@@ -227,3 +227,40 @@ export async function withdrawLead(db: Database, token: string): Promise<boolean
     .returning({ id: schema.leads.id });
   return rows.length > 0;
 }
+
+export async function deleteLead(db: Database, userId: string, id: string): Promise<boolean> {
+  const rows = await db
+    .delete(schema.leads)
+    .where(and(eq(schema.leads.id, id), eq(schema.leads.userId, userId)))
+    .returning({ id: schema.leads.id });
+  return rows.length > 0;
+}
+
+export async function listLeads(db: Database, userId: string) {
+  const l = schema.leads;
+  return db
+    .select({
+      createdAt: l.createdAt,
+      origin: schema.prospects.origin,
+      name: l.name,
+      email: l.email,
+      marketingConsent: l.marketingConsent,
+      consentText: l.consentText,
+    })
+    .from(l)
+    .innerJoin(schema.prospects, eq(schema.prospects.id, l.prospectId))
+    .where(eq(l.userId, userId))
+    .orderBy(desc(l.createdAt))
+    .limit(5_000);
+}
+
+/** The page a visitor's check came from, while it still collects contact details. */
+export async function pageForLead(db: Database, pageId: string): Promise<ProspectPage | null> {
+  const t = schema.prospectPages;
+  const [page] = await db
+    .select()
+    .from(t)
+    .where(and(eq(t.id, pageId), eq(t.state, "active"), eq(t.collectContact, true)))
+    .limit(1);
+  return page ?? null;
+}

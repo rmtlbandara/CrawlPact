@@ -6,3 +6,4 @@ export * from "./guard";
 export * from "./fixes";
 export * from "./performance";
 export * from "./logs";
+export * from "./platforms";
