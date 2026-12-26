@@ -5,9 +5,10 @@ import {
   comparePolicies,
   compareSitemaps,
   GUARD_EXIT,
+  pagesUnavailable,
   readPageVersion,
 } from "@crawlpact/readiness";
-import type { GuardLevel, ReadinessCrawler } from "@crawlpact/readiness";
+import type { GuardLevel, PageVersion, ReadinessCrawler } from "@crawlpact/readiness";
 import registry from "./crawlers.json";
 import pkg from "../package.json";
 import { call, findSite, GuardError } from "./api";
@@ -81,11 +82,21 @@ function paths(values: string[] | undefined): string[] {
   return list;
 }
 
+const unavailable = (notes: string[], data?: unknown): Outcome => ({
+  status: "unavailable",
+  findings: [],
+  notes,
+  ...(data === undefined ? {} : { data }),
+});
+/** An error page saved in place of the real file would otherwise read as "nothing is blocked". */
+export const isHtml = (text: string) => /^\s*<(?:!doctype\s+html|html|head|body)\b/i.test(text);
+
 async function live(site: Site, scan: boolean, io: Io): Promise<Outcome> {
   if (!scan) {
     const result = await call<SiteResult>(io.env, `/sites/${site.id}`, "GET", io.fetch);
-    if (!result.readiness)
-      return { status: "unavailable", findings: [], notes: ["This site has no saved result yet."] };
+    if (!result.readiness) return unavailable(["This site has no saved result yet."], result);
+    if (result.readiness.score.state === "withheld")
+      return unavailable(result.readiness.score.reasons, result);
     const findings = result.readiness.issues.map((i): Finding => ({
       level: i.blocker ? "critical" : "warning",
       message: i.summary,
@@ -100,13 +111,10 @@ async function live(site: Site, scan: boolean, io: Io): Promise<Outcome> {
   const result = await call<ScanResult>(io.env, `/sites/${site.id}`, "POST", io.fetch);
   const ready = result.readiness;
   if (!ready || ready.score.state === "withheld")
-    return {
-      status: "unavailable",
-      findings: [],
-      notes:
-        ready?.score.state === "withheld" ? ready.score.reasons : ["The scan found no evidence."],
-      data: result,
-    };
+    return unavailable(
+      ready?.score.state === "withheld" ? ready.score.reasons : ["The scan found no evidence."],
+      result,
+    );
   const findings = result.changes
     ? result.changes.map((c): Finding => ({
         level: c.state === "new" ? (c.blocker ? "critical" : "warning") : "info",
@@ -199,30 +207,37 @@ export async function run(argv: string[], io: Io): Promise<number> {
       for (const name of intended)
         if (!known.has(name.toLowerCase()))
           throw new GuardError("invalid", `${name} is not a crawler or purpose we know.`);
-      outcome = comparePolicies({
-        before: read(args[0]!),
-        after: read(args[1]!),
-        crawlers: CRAWLERS,
-        paths: paths(values.path),
-        intended,
-      });
+      const [before, after] = [read(args[0]!), read(args[1]!)];
+      const wrong = [before, after].findIndex(isHtml);
+      outcome =
+        wrong >= 0
+          ? unavailable([`${args[wrong]} is a web page, not a robots.txt file.`])
+          : comparePolicies({
+              before,
+              after,
+              crawlers: CRAWLERS,
+              paths: paths(values.path),
+              intended,
+            });
     } else if (command === "page") {
       need(2);
       const [path] = paths(values.path);
-      const findings = comparePages({
-        path: path!,
-        before: readPageVersion(read(args[0]!)),
-        after: readPageVersion(read(args[1]!)),
-      });
-      outcome = { status: worst(findings), findings, notes: [] };
+      const [before, after] = [read(args[0]!), read(args[1]!)].map(readPageVersion) as [
+        PageVersion,
+        PageVersion,
+      ];
+      const findings = comparePages({ path: path!, before, after });
+      outcome = pagesUnavailable(before, after)
+        ? unavailable([`Both files are error answers (HTTP ${before.status} and ${after.status}).`])
+        : { status: worst(findings), findings, notes: [] };
     } else if (command === "sitemap") {
       need(2);
-      const findings = compareSitemaps({
-        before: read(args[0]!),
-        after: read(args[1]!),
-        paths: paths(values.path),
-      });
-      outcome = { status: worst(findings), findings, notes: [] };
+      const [before, after] = [read(args[0]!), read(args[1]!)];
+      const findings = compareSitemaps({ before, after, paths: paths(values.path) });
+      outcome =
+        !/<loc>/i.test(before) && !/<loc>/i.test(after)
+          ? unavailable(["Neither file has a page address, so there is nothing to compare."])
+          : { status: worst(findings), findings, notes: [] };
     } else if (command === "live") {
       need(1);
       outcome = await live(await findSite(io.env, args[0]!, io.fetch), values.scan, io);

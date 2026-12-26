@@ -4,7 +4,7 @@ import { ApiError, ok } from "@crawlpact/core";
 import { createDb } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { getEnv } from "./env";
-import { isRateLimited, recordSecurityEvent } from "./auth/rate-limit";
+import { releaseRateLimitSlot, takeRateLimitSlot } from "./auth/rate-limit";
 import { requireSession } from "./auth/require-session";
 import { assertSameOrigin } from "./auth/same-origin";
 import type { AuthenticatedContext } from "./auth/require-session";
@@ -68,8 +68,9 @@ export function requirePlan(allowed: boolean, message: string): void {
 export type OpenContext = {
   db: Database;
   request: Request;
-  /** Counts this request against the visitor's daily limit. */
-  charge: () => Promise<void>;
+  /** Counts this request against the visitor's daily limit, or refuses it. Call it before any
+   * expensive work. The returned function gives the slot back when no work was done. */
+  charge: () => Promise<() => Promise<void>>;
 };
 
 /** Public JSON route for a visitor without an account: same-origin only, with a daily limit for
@@ -84,17 +85,16 @@ export function openRoute(
       assertSameOrigin(request);
       const db = createDb(getEnv().DB);
       const ipHash = await hashIp(request);
-      const limited =
-        ipHash &&
-        (await isRateLimited(db, "rate_limit", ipHash, {
+      const charge = async () => {
+        if (!ipHash) return async () => {};
+        const slot = await takeRateLimitSlot(db, ipHash, {
+          scope: limit.scope,
           max: limit.perDay,
           windowMs: 86_400_000,
-          scope: limit.scope,
-        }));
-      if (limited)
-        throw new ApiError("RATE_LIMITED", "You have reached today's limit. Try again tomorrow.");
-      const charge = async () => {
-        if (ipHash) await recordSecurityEvent(db, "rate_limit", { ipHash, target: limit.scope });
+        });
+        if (slot === null)
+          throw new ApiError("RATE_LIMITED", "You have reached today's limit. Try again tomorrow.");
+        return () => releaseRateLimitSlot(db, slot);
       };
       return jsonResponse(ok((await run({ db, request, charge })) ?? null, requestId), 200);
     } catch (error) {

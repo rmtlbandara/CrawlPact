@@ -3,6 +3,7 @@ import type { Database } from "@crawlpact/database";
 import { CHECKS } from "@crawlpact/readiness";
 import type { CheckId, ReadinessAssessment } from "@crawlpact/readiness";
 import { createNotificationOnce } from "../notifications";
+import { unpackJson } from "../packed";
 import { getBoolConfig } from "../runtime-config";
 
 const DAY = 86_400_000;
@@ -90,8 +91,11 @@ export async function watchedPages(db: Database, userId: string): Promise<Watche
       WHERE d.owner_user_id=${userId} AND d.deleted_at IS NULL AND p.important_urls<>'[]'
       ORDER BY d.display_name LIMIT ${MAX_WATCHED_SITES}`,
   );
-  return rows.flatMap(({ domainId, site, urls, json }) => {
-    const pages = json ? (JSON.parse(json) as ReadinessAssessment).sample.pages : [];
+  const latest = await Promise.all(
+    rows.map((r) => (r.json ? unpackJson<ReadinessAssessment>(r.json) : null)),
+  );
+  return rows.flatMap(({ domainId, site, urls }, i) => {
+    const pages = latest[i]?.sample.pages ?? [];
     return (JSON.parse(urls) as string[]).map((url): WatchedPage => {
       // A site may answer on www while the owner typed the bare name, so the path decides.
       const page = pages.find((p) => path(p.url) === path(url));

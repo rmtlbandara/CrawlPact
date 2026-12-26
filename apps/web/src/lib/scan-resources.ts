@@ -45,12 +45,22 @@ export async function scanResourcesOf(
   scanId: string,
   history?: R2Bucket,
 ): Promise<Array<typeof schema.scanResources.$inferSelect>> {
-  const rows = await selectScanResources(db).where(eq(schema.scanResources.scanId, scanId));
+  const inDatabase = () => selectScanResources(db).where(eq(schema.scanResources.scanId, scanId));
+  const rows = await inDatabase();
   if (rows.length > 0) return rows;
   const [scan] = await db
     .select({ archiveId: schema.scans.archiveId })
     .from(schema.scans)
     .where(eq(schema.scans.id, scanId))
     .limit(1);
-  return scan?.archiveId ? archivedResources(db, history, scanId, scan.archiveId) : [];
+  // A restore can finish between these reads. The rows are back in the database then, so look there
+  // once more before saying that there are none, or that the archive cannot be read.
+  if (!scan?.archiveId) return inDatabase();
+  try {
+    return await archivedResources(db, history, scanId, scan.archiveId);
+  } catch (error) {
+    const restored = await inDatabase();
+    if (restored.length > 0) return restored;
+    throw error;
+  }
 }

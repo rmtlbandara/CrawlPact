@@ -187,6 +187,9 @@ a private bucket, one compressed object per site and month, when `history_archiv
 rows never change, belong to one site and are read rarely. Everything that is queried across rows
 (accounts, scans, scores, findings, usage, billing, change events) stays in D1. Decision: ADR-0014.
 
+Readiness results and performance imports stay in D1 and are stored compressed
+(`apps/web/src/lib/packed.ts`), because they are always read whole. SQL cannot look inside them.
+
 ## Related documents
 
 - `docs/deployment/CLOUDFLARE_ARCHITECTURE_AUDIT.md` — Phase 1 evidence this policy is built on.

@@ -1,7 +1,7 @@
 import { evaluateRobots, parseRobotsTxt } from "@crawlpact/robots";
 import { extractPageSignals } from "./page-signals";
 import { readPreferences } from "./preferences";
-import type { ReadinessCrawler } from "./types";
+import type { PageSignals, ReadinessCrawler } from "./types";
 
 /**
  * Offline deployment guard: compares two robots.txt texts for the crawlers and paths a team cares
@@ -158,6 +158,25 @@ export function readPageVersion(text: string): PageVersion {
   };
 }
 
+const answered = (v: PageVersion) => (v.status ?? 200) < 400;
+
+/** True when neither version is a real answer, so nothing can be said about the page. */
+export const pagesUnavailable = (before: PageVersion, after: PageVersion) =>
+  !answered(before) && !answered(after);
+
+const NOINDEX = ["noindex", "none"];
+const NOSNIPPET = ["nosnippet", "max-snippet:0"];
+
+/** The rules each named crawler must follow: the general ones and its own. "" is any other one. */
+function effectiveDirectives(s: PageSignals, agent: string): Set<string> {
+  return new Set([
+    ...s.metaRobots,
+    ...s.xRobots,
+    ...(s.metaByAgent[agent] ?? []),
+    ...(s.xRobotsByAgent[agent] ?? []),
+  ]);
+}
+
 /**
  * Compares two versions of one page. It looks only at what decides whether a search engine may
  * reach, index, quote or read the page.
@@ -183,21 +202,29 @@ export function comparePages(input: {
   }
   const was = extractPageSignals(input.before.html, input.before.xRobotsTag ?? null);
   const now = extractPageSignals(input.after.html, input.after.xRobotsTag ?? null);
-  const directives = (s: typeof was) =>
-    new Set([
-      ...s.metaRobots,
-      ...s.xRobots,
-      ...Object.values(s.metaByAgent).flat(),
-      ...Object.values(s.xRobotsByAgent).flat(),
-    ]);
-  const [a, b] = [directives(was), directives(now)];
-  const has = (d: Set<string>, ...names: string[]) => names.some((n) => d.has(n));
-  if (has(b, "noindex", "none") && !has(a, "noindex", "none"))
-    add("critical", "now asks search engines not to index it.");
-  if (has(a, "noindex", "none") && !has(b, "noindex", "none"))
-    add("info", "no longer asks search engines to leave it out.");
-  if (has(b, "nosnippet", "max-snippet:0") && !has(a, "nosnippet", "max-snippet:0"))
-    add("warning", "now asks search engines not to show its text.");
+  // Each crawler is compared on its own. A rule that grows from one crawler to all of them is new
+  // for the others.
+  const agents = [
+    "",
+    ...new Set([was, now].flatMap((s) => Object.keys({ ...s.metaByAgent, ...s.xRobotsByAgent }))),
+  ];
+  const changed = (names: string[], after: boolean): string | null => {
+    const hit = agents.filter((agent) => {
+      const [a, b] = [was, now].map((s) => {
+        const rules = effectiveDirectives(s, agent);
+        return names.some((n) => rules.has(n));
+      });
+      return a !== b && b === after;
+    });
+    if (hit.length === 0) return null;
+    return hit.includes("") ? "search engines" : hit.join(", ");
+  };
+  const hidden = changed(NOINDEX, true);
+  if (hidden) add("critical", `now asks ${hidden} not to index it.`);
+  const shown = changed(NOINDEX, false);
+  if (shown) add("info", `no longer asks ${shown} to leave it out.`);
+  const quiet = changed(NOSNIPPET, true);
+  if (quiet) add("warning", `now asks ${quiet} not to show its text.`);
   // The old version was an error or a redirect, so there is no earlier text to compare with.
   if (from >= 300) return out;
   if (now.canonical !== was.canonical)

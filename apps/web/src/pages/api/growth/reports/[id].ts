@@ -4,6 +4,8 @@ import { signedIn, readBody, requirePlan } from "../../../../lib/api-route";
 import { toPublicUrl } from "../../../../lib/origin";
 import { renderPdf } from "../../../../lib/readiness/pdf";
 import {
+  REPORT_LEVEL,
+  REPORT_PLAN_MESSAGE,
   ownedReport,
   renewReport,
   reportBlocks,
@@ -35,12 +37,14 @@ export const GET = signedIn(async ({ db, user, plan, params }) => {
 });
 
 const body = z.object({ action: z.enum(["revoke", "renew"]) });
-export const POST = signedIn(async ({ db, user, request, params }) => {
+export const POST = signedIn(async ({ db, user, plan, request, params }) => {
   const { action } = await readBody(request, body);
   if (action === "revoke") {
     if (!(await revokeReport(db, user.id, params.id!))) throw missing();
     return null;
   }
+  // Ending a link always works. A new one needs the plan.
+  requirePlan(plan.clientPortalLevel >= REPORT_LEVEL, REPORT_PLAN_MESSAGE);
   const renewed = await renewReport(db, user.id, params.id!);
   if (!renewed) throw missing();
   return {

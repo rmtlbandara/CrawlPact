@@ -1,9 +1,10 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { toPublicUrl } from "../origin";
 import { getPlan } from "../plan";
-import { seal, unseal } from "../secret-token";
+import type { Plan } from "../plan";
+import { hashToken, seal, unseal } from "../secret-token";
 import type { Deliver } from "./webhooks";
 
 /** The Cloudflare Email Sending binding. Only the calls used here are described. */
@@ -50,26 +51,43 @@ type EmailPayload =
   | { kind: "confirm"; sealedToken: string }
   | { kind: "report"; reportId: string; sealedToken: string; sealedStop: string };
 
+type Schedule = typeof schema.reportSchedules.$inferSelect;
+
+/** After a downgrade the oldest active schedules keep running, up to the new limit. */
+export async function withinScheduleLimit(
+  db: Database,
+  schedule: Schedule,
+  plan: Plan,
+): Promise<boolean> {
+  const older = await db.get<{ n: number }>(
+    sql`SELECT count(*) AS n FROM report_schedules WHERE user_id=${schedule.userId} AND state='active'
+      AND (created_at,id)<(${schedule.createdAt},${schedule.id})`,
+  );
+  return (older?.n ?? 0) < plan.reportDestinationsLimit;
+}
+
 export async function queueConfirmation(
   db: Database,
   userId: string,
   scheduleId: string,
   token: string,
 ): Promise<void> {
-  await queue(db, userId, scheduleId, "confirm", {
+  const row = emailRow(userId, scheduleId, "confirm", {
     kind: "confirm",
     sealedToken: await seal("email", token),
   });
+  await db.insert(schema.outbox).values(row).onConflictDoNothing();
 }
 
-export async function queueReportEmail(
-  db: Database,
-  schedule: typeof schema.reportSchedules.$inferSelect,
+/** The queue row of a scheduled report, saved in the same batch as the report. Null when nobody
+ * confirmed the address. */
+export async function reportEmailRow(
+  schedule: Schedule,
   periodKey: string,
   report: { id: string; token: string },
-): Promise<void> {
-  if (!schedule.recipientToken) return;
-  await queue(db, schedule.userId, schedule.id, periodKey, {
+) {
+  if (schedule.emailState !== "verified" || !schedule.recipientToken) return null;
+  return emailRow(schedule.userId, schedule.id, periodKey, {
     kind: "report",
     reportId: report.id,
     sealedToken: await seal("email", report.token),
@@ -77,27 +95,18 @@ export async function queueReportEmail(
   });
 }
 
-async function queue(
-  db: Database,
-  userId: string,
-  targetId: string,
-  dedupeKey: string,
-  payload: EmailPayload,
-): Promise<void> {
+function emailRow(userId: string, targetId: string, dedupeKey: string, payload: EmailPayload) {
   const now = new Date().toISOString();
-  await db
-    .insert(schema.outbox)
-    .values({
-      id: crypto.randomUUID(),
-      userId,
-      channel: "email",
-      targetId,
-      dedupeKey,
-      payload: JSON.stringify(payload),
-      nextAttemptAt: now,
-      createdAt: now,
-    })
-    .onConflictDoNothing();
+  return {
+    id: crypto.randomUUID(),
+    userId,
+    channel: "email" as const,
+    targetId,
+    dedupeKey,
+    payload: JSON.stringify(payload),
+    nextAttemptAt: now,
+    createdAt: now,
+  };
 }
 
 /** The address never received the message, so nobody can have been emailed twice. */
@@ -114,30 +123,44 @@ export function emailDelivery(
     if (interrupted) return { state: "uncertain", error: "worker stopped during send" };
     const s = schema.reportSchedules;
     const [found] = await db
-      .select({ schedule: s, domain: schema.domains, planId: schema.users.planId })
+      .select({
+        schedule: s,
+        domain: schema.domains,
+        planId: schema.users.planId,
+        account: schema.users.status,
+      })
       .from(s)
       .innerJoin(schema.domains, eq(schema.domains.id, s.domainId))
       .innerJoin(schema.users, eq(schema.users.id, s.userId))
       .where(and(eq(s.id, row.targetId), eq(s.userId, row.userId)))
       .limit(1);
     if (!found?.schedule.email) return { state: "cancelled", error: "schedule deleted" };
-    const { schedule, domain, planId } = found;
+    const { schedule, domain, planId, account } = found;
+    if (domain.deletedAt || account !== "active")
+      return { state: "cancelled", error: "site or account closed" };
     const to = found.schedule.email;
     const payload = JSON.parse(row.payload) as EmailPayload;
     const needs = payload.kind === "confirm" ? "unverified" : "verified";
     if (schedule.emailState !== needs)
       return { state: "cancelled", error: `recipient is ${schedule.emailState}` };
+    const token = await unseal("email", payload.sealedToken);
     if (payload.kind === "report") {
       const plan = await getPlan(db, planId, row.userId);
-      if (schedule.state !== "active" || plan.reportDestinationsLimit < 1)
+      if (schedule.state !== "active" || !(await withinScheduleLimit(db, schedule, plan)))
         return { state: "cancelled", error: "schedule paused or not in plan" };
       const [report] = await db
-        .select({ revokedAt: schema.reportDeliveries.revokedAt })
+        .select()
         .from(schema.reportDeliveries)
         .where(eq(schema.reportDeliveries.id, payload.reportId));
-      if (!report || report.revokedAt) return { state: "cancelled", error: "report revoked" };
+      // A renewed report has a new link, which its owner shares. The old one would not open.
+      if (
+        !report ||
+        report.revokedAt ||
+        report.expiresAt <= new Date().toISOString() ||
+        report.tokenHash !== (await hashToken(token))
+      )
+        return { state: "cancelled", error: "report link ended or replaced" };
     }
-    const token = await unseal("email", payload.sealedToken);
     const stop = payload.kind === "confirm" ? token : await unseal("email", payload.sealedStop);
     const recipientUrl = toPublicUrl(`/shared/recipient/${stop}/`);
     const message =

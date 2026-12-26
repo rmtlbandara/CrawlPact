@@ -3,7 +3,7 @@ import { comparePolicies, FIX_GUIDES, PLATFORM_IDS, PLATFORMS } from "@crawlpact
 import type { CheckId, PlatformId } from "@crawlpact/readiness";
 import { call, findSite, GuardError } from "./api";
 import type { Env, Site, SiteResult } from "./api";
-import { CRAWLERS, VERSION } from "./cli";
+import { CRAWLERS, isHtml, VERSION } from "./cli";
 
 /**
  * Model Context Protocol server over standard input and output, one JSON message on each line.
@@ -74,14 +74,18 @@ export const TOOLS: Record<string, Tool> = {
       },
       required: ["before", "after"],
     },
-    run: async (args) =>
-      comparePolicies({
-        before: text(args, "before"),
-        after: text(args, "after"),
+    run: async (args) => {
+      const [before, after] = [text(args, "before"), text(args, "after")];
+      if (isHtml(before) || isHtml(after))
+        throw new GuardError("invalid", "One of the files is a web page, not a robots.txt file.");
+      return comparePolicies({
+        before,
+        after,
         crawlers: CRAWLERS,
         paths: list(args, "paths"),
         intended: list(args, "intended"),
-      }),
+      });
+    },
   },
   how_to_fix: {
     description:

@@ -77,7 +77,7 @@ export async function deliveryOverview(db: Database, rawDb: D1Database, now = ne
       (SELECT count(*) FROM performance_imports) AS imports,
       (SELECT count(*) FROM webhook_endpoints WHERE state='active') AS webhooks,
       (SELECT count(*) FROM api_tokens WHERE revoked_at IS NULL) AS tokens,
-      (SELECT coalesce(sum(byte_length),0) FROM readiness_blobs) AS readinessBytes`),
+      (SELECT coalesce(sum(length(json)),0) FROM readiness_blobs) AS readinessBytes`),
     databaseBytes(rawDb),
   ]);
   return { signals, states, stopped, usage, totals: totals!, bytes, period };

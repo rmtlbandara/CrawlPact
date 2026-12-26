@@ -11,7 +11,12 @@ import { listDomains } from "../../../lib/domains";
 import { getPlan } from "../../../lib/plan";
 import { getBoolConfig } from "../../../lib/runtime-config";
 import { listPortals, PORTAL_LEVEL, QUESTIONS } from "../../../lib/readiness/portals";
-import { listReports, listSchedules } from "../../../lib/readiness/reports";
+import {
+  listReports,
+  listSchedules,
+  REPORT_LEVEL,
+  REPORT_PLAN_MESSAGE,
+} from "../../../lib/readiness/reports";
 
 const db = createDb(getEnv().DB);
 const session = await getPageSession(db, Astro.request);
@@ -58,11 +63,20 @@ const siteName = new Map(sites.map((s) => [s.id, s.name]));
       <>
         <section class="mt-6 rounded-card border border-neutral-200 bg-white p-5">
           <h2 class="mb-4 text-h3 text-neutral-950">New report</h2>
-          <ReportForm
-            client:load
-            sites={sites}
-            initialSite={Astro.url.searchParams.get("site") ?? undefined}
-          />
+          {plan.clientPortalLevel >= REPORT_LEVEL ? (
+            <ReportForm
+              client:load
+              sites={sites}
+              initialSite={Astro.url.searchParams.get("site") ?? undefined}
+            />
+          ) : (
+            <p class="text-body text-neutral-700">
+              {REPORT_PLAN_MESSAGE}{" "}
+              <a href="/app/billing" class="text-brand-700 underline underline-offset-2">
+                See plans
+              </a>
+            </p>
+          )}
         </section>
 
         <section class="mt-8">

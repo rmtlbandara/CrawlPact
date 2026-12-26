@@ -21,7 +21,9 @@ const found = await prospectByToken(db, token);
 if (!found) Astro.response.status = 404;
 if (found && !isCrawlerUserAgent(Astro.request.headers.get("user-agent")))
   await countProspect(db, found.prospect.id, "report_views");
-const page = found?.prospect.pageId ? await pageForLead(db, found.prospect.pageId) : null;
+const page = found?.prospect.pageId
+  ? await pageForLead(db, found.prospect.pageId, (id) => getPlanForUser(db, id))
+  : null;
 const plan = found ? await getPlanForUser(db, found.providerId) : null;
 const brand =
   found && plan?.agencyBrandingEnabled ? await getAgencyBrandProfile(db, found.providerId) : null;

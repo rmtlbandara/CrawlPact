@@ -269,38 +269,31 @@ export async function dispatchOutbox(
     }
     if (verdict.state === "retry" && claimed.attempts >= MAX_ATTEMPTS)
       verdict = { state: "dead", error: verdict.error };
-    const done = eq(o.id, row.id);
-    if (verdict.state === "sent") {
-      totals.sent += 1;
-      await db
-        .update(o)
-        .set({
-          state: "sent",
-          sentAt: at,
-          receipt: verdict.receipt,
-          lastError: null,
-          leaseUntil: null,
-        })
-        .where(done);
-    } else if (verdict.state === "retry") {
-      totals.retried += 1;
-      const wait = Math.max(verdict.afterSeconds ?? 0, 60 * 2 ** claimed.attempts * 5);
-      await db
-        .update(o)
-        .set({
-          state: "queued",
-          lastError: verdict.error,
-          leaseUntil: null,
-          nextAttemptAt: new Date(now.getTime() + wait * 1000).toISOString(),
-        })
-        .where(done);
-    } else {
-      totals.stopped += 1;
-      await db
-        .update(o)
-        .set({ state: verdict.state, lastError: verdict.error, leaseUntil: null })
-        .where(done);
-    }
+    const wait =
+      verdict.state === "retry"
+        ? Math.max(verdict.afterSeconds ?? 0, 60 * 2 ** claimed.attempts * 5)
+        : 0;
+    // Only the worker that still holds this attempt may record a result. One that slept past its
+    // lease must not overwrite the result of the worker that took over.
+    const recorded = await db
+      .update(o)
+      .set({
+        leaseUntil: null,
+        ...(verdict.state === "sent"
+          ? { state: "sent" as const, sentAt: at, receipt: verdict.receipt, lastError: null }
+          : verdict.state === "retry"
+            ? {
+                state: "queued" as const,
+                lastError: verdict.error,
+                nextAttemptAt: new Date(now.getTime() + wait * 1000).toISOString(),
+              }
+            : { state: verdict.state, lastError: verdict.error }),
+      })
+      .where(and(eq(o.id, row.id), eq(o.state, "sending"), eq(o.attempts, claimed.attempts)))
+      .returning({ id: o.id });
+    if (!recorded.length) continue;
+    totals[verdict.state === "sent" ? "sent" : verdict.state === "retry" ? "retried" : "stopped"] +=
+      1;
   }
   return totals;
 }

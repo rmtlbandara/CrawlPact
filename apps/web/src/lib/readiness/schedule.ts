@@ -38,8 +38,11 @@ export function isTimeZone(zone: string): boolean {
 /** UTC instant of a local wall-clock hour. A time skipped by daylight saving moves forward. */
 function toUtc(zone: string, y: number, m: number, d: number, hour: number): Date {
   const wall = Date.UTC(y, m, d, hour);
-  const first = new Date(wall - offsetMs(zone, new Date(wall)));
-  return new Date(wall - offsetMs(zone, first));
+  const first = wall - offsetMs(zone, new Date(wall));
+  const second = wall - offsetMs(zone, new Date(first));
+  // Inside a skipped hour neither instant shows the asked time. The later one is after the gap.
+  const exists = second + offsetMs(zone, new Date(second)) === wall;
+  return new Date(exists ? second : Math.max(first, second));
 }
 
 export type Cadence = {

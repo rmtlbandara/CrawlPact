@@ -15,7 +15,7 @@ For readiness, prospects, comparisons, imports, client reports, portals, log ana
 
 ## Jobs
 
-`17 * * * *` runs `hourly_jobs`: due reports, weekly digests, sites the daily sweep left over, the queue, then the history archive. One row per hour in `scheduled_job_runs` shows each part. One failing part does not stop the next. Maintenance mode skips all of it.
+`17 * * * *` runs `hourly_jobs`: due reports, weekly digests, sites the daily sweep left over, the queue, then the history archive. One row per hour in `scheduled_job_runs` shows each part. One failing part does not stop the next. A scheduled report that fails is tried again each hour and skipped after a day, so it cannot block later ones. Maintenance mode skips all of it.
 
 ## Queue (`/admin/deliveries`)
 
@@ -23,6 +23,7 @@ Rows move from `queued` to `sending` to `sent`. A failed webhook is tried up to 
 
 - **Replay** sends one stopped row again with the same event id, so a receiver that keeps ids ignores a duplicate. It needs a reason and is audited.
 - An `uncertain` email is never sent again by the system. Cloudflare Email Sending has no idempotency key. Ask the recipient before a replay.
+- `cancelled` means it must not be sent any more: the recipient stopped, the plan changed, or the report link ended or was replaced.
 - `deliveries.queue_age`: something is due for three hours. Check `hourly_jobs`, then `feature_webhooks_enabled`.
 - `deliveries.stopped`: five deliveries stopped in 24 hours. If they share one host, the receiver is down. If they do not, check recent changes.
 

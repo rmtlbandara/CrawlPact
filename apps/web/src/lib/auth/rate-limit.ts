@@ -1,4 +1,4 @@
-import { and, eq, gte, notInArray } from "drizzle-orm";
+import { and, eq, gte, notInArray, sql } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 
@@ -81,4 +81,29 @@ export async function isRateLimited(
     .where(and(...conditions))
     .limit(Math.max(1, options.max));
   return rows.length >= options.max;
+}
+
+/**
+ * Takes one slot in a window, or returns null when none is left. The count and the insert are one
+ * statement, so requests that arrive together cannot all pass. Use this wherever the work behind
+ * the limit is expensive. `releaseRateLimitSlot` gives the slot back when no work was done.
+ */
+export async function takeRateLimitSlot(
+  db: Database,
+  key: string,
+  options: { scope: (typeof NAMED_RATE_LIMIT_SCOPES)[number]; max: number; windowMs: number },
+): Promise<number | null> {
+  const now = Date.now();
+  const cutoff = new Date(now - options.windowMs).toISOString();
+  const [row] = await db.all<{ id: number }>(sql`
+    INSERT INTO security_events(event_type,ip_hash,target,created_at)
+    SELECT 'rate_limit',${key},${options.scope},${new Date(now).toISOString()}
+    WHERE (SELECT count(*) FROM security_events WHERE event_type='rate_limit' AND ip_hash=${key}
+      AND target=${options.scope} AND created_at>=${cutoff})<${options.max}
+    RETURNING id`);
+  return row?.id ?? null;
+}
+
+export async function releaseRateLimitSlot(db: Database, id: number): Promise<void> {
+  await db.delete(schema.securityEvents).where(eq(schema.securityEvents.id, id));
 }

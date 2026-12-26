@@ -23,6 +23,8 @@ const hooks = {
   ...(await import("../../src/lib/readiness/webhooks")),
 };
 const reports = await import("../../src/lib/readiness/reports");
+const { nextRun } = await import("../../src/lib/readiness/schedule");
+const rateLimit = await import("../../src/lib/auth/rate-limit");
 const portals = await import("../../src/lib/readiness/portals");
 const performance = await import("../../src/lib/readiness/performance");
 const digest = await import("../../src/lib/readiness/digest");
@@ -363,7 +365,7 @@ describe("hosted pages and leads", () => {
       "hosted",
       page({ collectContact: true, privacyUrl: "https://studio.example/privacy" }),
     );
-    const row = (await pages.pageForLead(db, id))!;
+    const row = (await pages.pageForLead(db, id, () => getPlan(db, "agency")))!;
     const p = await prospects.createProspect(
       db,
       {
@@ -933,5 +935,266 @@ describe("weekly digest, important pages and operator view", () => {
     expect(await deliveries.replayDelivery(db, id)).toBe(true);
     expect(await deliveries.replayDelivery(db, id)).toBe(false);
     expect((await deliveries.accountGrowthCounts(db, owner.id)).stoppedDeliveries).toBe(0);
+  });
+});
+
+describe("defects found in the independent review", () => {
+  it("keeps client reports in paid plans, but always lets an old link be ended", async () => {
+    const create = async (u: { cookie: string }, domainId: string) =>
+      reportsRoute.POST(
+        ctx(jsonRequest("http://x/api/growth/reports", "POST", { domainId }, u.cookie)),
+      );
+    const act = (u: { cookie: string }, id: string, action: string) =>
+      reportRoute.POST(
+        ctx(jsonRequest("http://x/api/growth/reports/1", "POST", { action }, u.cookie), { id }),
+      );
+    const free = await user("free");
+    expect((await create(free, (await site(free.id)).id)).status).toBe(403);
+
+    const paid = await user("solo");
+    const made = await readJson<{ id: string }>(await create(paid, (await site(paid.id)).id));
+    if (!made.ok) throw new Error("report failed");
+    await db.run(sql`UPDATE users SET plan_id='free' WHERE id=${paid.id}`);
+    expect((await act(paid, made.data.id, "renew")).status).toBe(403);
+    expect((await act(paid, made.data.id, "revoke")).status).toBe(200);
+  });
+
+  it("holds a visitor's daily limit when requests arrive together", async () => {
+    const options = { scope: "public_check", max: 5, windowMs: 86_400_000 } as const;
+    const take = () => rateLimit.takeRateLimitSlot(db, "visitor-1", options);
+    const slots = (await Promise.all(Array.from({ length: 12 }, take))).filter((s) => s !== null);
+    expect(slots).toHaveLength(5);
+    expect(await take()).toBeNull();
+    await rateLimit.releaseRateLimitSlot(db, slots[0]!);
+    expect(await take()).not.toBeNull();
+    expect(await rateLimit.takeRateLimitSlot(db, "visitor-2", options)).not.toBeNull();
+  });
+
+  it("never stores two imports for the same day, even from two uploads at once", async () => {
+    const u = await user();
+    const d = await site(u.id);
+    const save = (periodStart: string, periodEnd: string) =>
+      performance.saveImport(db, {
+        userId: u.id,
+        domainId: d.id,
+        origin: d.canonicalOrigin,
+        source: "gsc_ai",
+        text: `Top pages,Clicks,Impressions\n${d.canonicalOrigin}/a,1,10\n`,
+        periodStart,
+        periodEnd,
+      });
+    const overlapping = await Promise.allSettled([
+      save("2026-12-01", "2026-12-15"),
+      save("2026-12-10", "2026-12-20"),
+    ]);
+    expect(overlapping.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const [a, b] = await Promise.all([
+      save("2026-10-01", "2026-10-31"),
+      save("2026-10-01", "2026-10-31"),
+    ]);
+    expect(a.id).toBe(b.id);
+    expect([a.duplicate, b.duplicate].sort()).toEqual([false, true]);
+    expect((await performance.loadImports(db, d.id)).map((i) => i.id)).toContain(a.id);
+  });
+
+  const weekly = (domainId: string, email?: string) => ({
+    domainId,
+    email,
+    frequency: "weekly" as const,
+    day: 1,
+    hour: 9,
+    timeZone: "UTC",
+  });
+  const confirmed = (userId: string) =>
+    db.run(sql`UPDATE report_schedules SET email_state='verified' WHERE user_id=${userId}`);
+  const emails = (userId: string) =>
+    db.all<{ state: string; dedupe_key: string }>(
+      sql`SELECT state,dedupe_key FROM outbox WHERE user_id=${userId} AND channel='email' AND dedupe_key<>'confirm' ORDER BY created_at,id`,
+    );
+  const sendMail = async (at: Date) => {
+    const sent: string[] = [];
+    const binding = {
+      send: async (m: { to: string }) => {
+        sent.push(m.to);
+        return { messageId: "m" };
+      },
+    };
+    await db.run(
+      sql`UPDATE runtime_configuration SET value='true' WHERE key='feature_report_email_enabled'`,
+    );
+    await hooks.dispatchOutbox(
+      db,
+      {
+        email: emailDelivery(binding, "reports@mail.crawlpact.com"),
+        webhook: async () => ({ state: "cancelled", error: "test" }),
+      },
+      { now: at },
+    );
+    await db.run(
+      sql`UPDATE runtime_configuration SET value='false' WHERE key='feature_report_email_enabled'`,
+    );
+    return sent;
+  };
+
+  it("finishes a scheduled report that failed half way, without a second one", async () => {
+    const u = await user("solo");
+    const d = await site(u.id);
+    const plan = await getPlan(db, "solo", u.id);
+    const { id } = await reports.createSchedule(db, u.id, plan, weekly(d.id, "c@example.com"));
+    await confirmed(u.id);
+    const next = async () =>
+      (await db.get<{ at: string }>(
+        sql`SELECT next_run_at AS at FROM report_schedules WHERE id=${id}`,
+      ))!.at;
+    const planned = await next();
+    const due = new Date(new Date(planned).getTime() + 60_000);
+    await db.run(
+      sql`CREATE TRIGGER notice_down BEFORE INSERT ON notifications BEGIN SELECT RAISE(ABORT,'down'); END`,
+    );
+    await reports.runDueSchedules(db, due);
+    await db.run(sql`DROP TRIGGER notice_down`);
+    // The schedule waits for the next hour, and the report and its email exist together.
+    expect(await next()).toBe(planned);
+    expect(await reports.listReports(db, u.id)).toHaveLength(1);
+    expect(await emails(u.id)).toHaveLength(1);
+
+    await reports.runDueSchedules(db, new Date(due.getTime() + 3_600_000));
+    expect(await reports.listReports(db, u.id)).toHaveLength(1);
+    expect(await emails(u.id)).toHaveLength(1);
+    const notices = await db.get<{ n: number }>(
+      sql`SELECT count(*) AS n FROM notifications WHERE user_id=${u.id}`,
+    );
+    expect(notices!.n).toBe(1);
+    expect((await next()) > planned).toBe(true);
+  });
+
+  it("skips a report that still fails after a day, so later ones are not blocked", async () => {
+    const u = await user("solo");
+    const d = await site(u.id);
+    const { id } = await reports.createSchedule(
+      db,
+      u.id,
+      await getPlan(db, "solo", u.id),
+      weekly(d.id),
+    );
+    const next = () =>
+      db.get<{ at: string }>(sql`SELECT next_run_at AS at FROM report_schedules WHERE id=${id}`);
+    const planned = (await next())!.at;
+    await db.run(
+      sql`CREATE TRIGGER report_down BEFORE INSERT ON report_deliveries BEGIN SELECT RAISE(ABORT,'down'); END`,
+    );
+    const at = (hours: number) => new Date(new Date(planned).getTime() + hours * 3_600_000);
+    await reports.runDueSchedules(db, at(1));
+    expect((await next())!.at).toBe(planned);
+    await reports.runDueSchedules(db, at(25));
+    expect((await next())!.at > planned).toBe(true);
+    await db.run(sql`DROP TRIGGER report_down`);
+  });
+
+  it("does not email a link that was replaced, or more schedules than the plan has now", async () => {
+    await db.run(sql`DELETE FROM outbox`);
+    const u = await user("agency");
+    const d = await site(u.id);
+    const plan = await getPlan(db, "agency", u.id);
+    for (const name of ["first", "second", "third"]) {
+      await reports.createSchedule(db, u.id, plan, weekly(d.id, `${name}@example.com`));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    await confirmed(u.id);
+    const due = new Date(Date.now() + 8 * 86_400_000);
+    await reports.runDueSchedules(db, due);
+    expect(await emails(u.id)).toHaveLength(3);
+    // The plan drops to one schedule before anything was sent.
+    await db.run(sql`UPDATE users SET plan_id='free' WHERE id=${u.id}`);
+    const key = `key_drop_${u.id}`;
+    await db.run(sql`INSERT INTO appsumo_licenses(key_hash,tier,state,changed_at,owner_id,claimed,root_hash)
+      VALUES(${key},1,'active',${now()},${u.id},1,${key})`);
+    await db.run(
+      sql`INSERT INTO appsumo_grants(root,key_hash,user_id) VALUES(${key},${key},${u.id})`,
+    );
+    expect((await getPlan(db, "free", u.id)).reportDestinationsLimit).toBe(1);
+    expect(await sendMail(due)).toEqual(["first@example.com"]);
+    expect((await emails(u.id)).map((e) => e.state).sort()).toEqual([
+      "cancelled",
+      "cancelled",
+      "sent",
+    ]);
+
+    const v = await user("agency");
+    const s = await site(v.id);
+    await reports.createSchedule(db, v.id, plan, weekly(s.id, "renewed@example.com"));
+    await confirmed(v.id);
+    await reports.runDueSchedules(db, due);
+    const [report] = await reports.listReports(db, v.id);
+    await reports.renewReport(db, v.id, report!.id);
+    expect(await sendMail(due)).toEqual([]);
+    expect((await emails(v.id)).map((e) => e.state)).toEqual(["cancelled"]);
+  });
+
+  it("ignores the late result of a worker that lost its turn", async () => {
+    const u = await user("agency");
+    await hooks.createWebhook(db, u.id, {
+      name: "Hook",
+      format: "generic",
+      url: "https://hook.example.com/in",
+    });
+    await hooks.enqueueEvent(db, u.id, "policy_change", "fence", {
+      site: "x.example",
+      summary: "Changed",
+      path: "/app/",
+    });
+    const run = (send: Parameters<typeof hooks.deliverWebhook>[2], at: Date) =>
+      hooks.dispatchOutbox(
+        db,
+        {
+          webhook: (x, r, i) => hooks.deliverWebhook(x, r, send, i),
+          email: async () => ({ state: "cancelled", error: "test" }),
+        },
+        { now: at },
+      );
+    const start = new Date();
+    const totals = await run(async () => {
+      // While this worker waits, its lease ends and another worker delivers the event.
+      const other = await run(
+        async () => ({ outcome: "answered", status: 200, retryAfterSeconds: null }),
+        new Date(start.getTime() + 3_600_000),
+      );
+      expect(other.sent).toBe(1);
+      return { outcome: "answered", status: 500, retryAfterSeconds: null };
+    }, start);
+    expect(totals).toEqual({ sent: 0, retried: 0, stopped: 0 });
+    expect((await hooks.recentDeliveries(db, u.id)).map((x) => x.state)).toEqual(["sent"]);
+  });
+
+  it("stops collecting contacts from an old result when the page is no longer in the plan", async () => {
+    const u = await user("agency");
+    const agency = await getPlan(db, "agency", u.id);
+    const id = await pages.createProspectPage(
+      db,
+      u.id,
+      agency,
+      "hosted",
+      pages.prospectPageSchema.parse({
+        title: "Free check",
+        providerName: "Studio",
+        collectContact: true,
+        privacyUrl: "https://studio.example/privacy",
+      }),
+    );
+    expect(await pages.pageForLead(db, id, async () => agency)).not.toBeNull();
+    const free = await getPlan(db, "free", u.id);
+    expect(await pages.pageForLead(db, id, async () => free)).toBeNull();
+  });
+
+  it("keeps local times through daylight saving", () => {
+    const run = (timeZone: string, hour: number, after: string) =>
+      nextRun({ frequency: "weekly", day: 0, hour, timeZone }, new Date(after)).toISOString();
+    // 02:00 does not exist on these days. The report goes out after the gap, not before it.
+    expect(run("America/New_York", 2, "2027-03-13T12:00:00Z")).toBe("2027-03-14T07:00:00.000Z");
+    expect(run("Australia/Sydney", 2, "2027-10-02T00:00:00Z")).toBe("2027-10-02T16:00:00.000Z");
+    // 01:00 and 02:00 happen twice on these days. One of the two is chosen, once.
+    expect(run("America/New_York", 1, "2027-11-06T12:00:00Z")).toBe("2027-11-07T05:00:00.000Z");
+    expect(run("Australia/Sydney", 2, "2027-04-03T00:00:00Z")).toBe("2027-04-03T16:00:00.000Z");
+    expect(run("Asia/Colombo", 9, "2027-03-13T12:00:00Z")).toBe("2027-03-14T03:30:00.000Z");
   });
 });

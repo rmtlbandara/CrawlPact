@@ -22,6 +22,7 @@ import type { ActiveRegistry } from "../registry-data";
 import { robotsTxtAvailability } from "../run-audit";
 import type { AuditResult } from "../run-audit";
 import { getBlockedTargetPatterns } from "../blocked-targets";
+import { packJson, unpackJson } from "../packed";
 import { sha256Hex } from "../persist-scan";
 import { getBoolConfig } from "../runtime-config";
 import { notifyPagesAtRisk } from "./performance";
@@ -159,11 +160,12 @@ export async function assessAudit(
 }
 
 /** Stores an assessment once per distinct content and returns its key. */
+/** The hash is of the plain text, so equal results share one row. */
 export async function readinessBlob(assessment: ReadinessAssessment) {
   const json = JSON.stringify(assessment);
   return {
     hash: await sha256Hex(json),
-    json,
+    json: await packJson(json),
     byteLength: new TextEncoder().encode(json).length,
     createdAt: new Date().toISOString(),
   };
@@ -336,7 +338,7 @@ export async function readinessForScan(
     ? {
         scanId: row.scanId,
         observedAt: row.observedAt,
-        assessment: JSON.parse(row.json) as ReadinessAssessment,
+        assessment: await unpackJson<ReadinessAssessment>(row.json),
       }
     : null;
 }

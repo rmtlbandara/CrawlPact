@@ -8,6 +8,7 @@ import type { PeerComparison } from "@crawlpact/readiness";
 import { createDomain, findOwnedDomainByOrigin } from "../domains";
 import { getEnv } from "../env";
 import { chargeOnce } from "../feature-usage";
+import { unpackJson } from "../packed";
 import { sha256Hex } from "../persist-scan";
 import type { Plan } from "../plan";
 import { getBlockedTargetPatterns } from "../blocked-targets";
@@ -150,7 +151,7 @@ export async function getProspect(
     .innerJoin(schema.readinessBlobs, blobJoin)
     .where(and(eq(schema.prospects.id, id), eq(schema.prospects.userId, userId)))
     .limit(1);
-  return row ? { prospect: row.prospect, assessment: JSON.parse(row.json) } : null;
+  return row ? { prospect: row.prospect, assessment: await unpackJson(row.json) } : null;
 }
 
 export async function listProspects(db: Database, userId: string, limit = 200) {
@@ -273,7 +274,7 @@ export async function prospectByToken(
   return row
     ? {
         prospect: row.prospect,
-        assessment: JSON.parse(row.json),
+        assessment: await unpackJson(row.json),
         providerId: row.prospect.userId,
       }
     : null;
@@ -384,8 +385,10 @@ export async function getComparison(
     FROM peer_comparisons c JOIN readiness_blobs t ON t.hash=c.target_hash
     JOIN readiness_blobs p ON p.hash=c.peer_hash WHERE c.id=${id} AND c.user_id=${userId}`);
   if (!row) return null;
-  const target = JSON.parse(row.target) as ReadinessAssessment;
-  const peer = JSON.parse(row.peer) as ReadinessAssessment;
+  const [target, peer] = await Promise.all([
+    unpackJson<ReadinessAssessment>(row.target),
+    unpackJson<ReadinessAssessment>(row.peer),
+  ]);
   return {
     id: row.id,
     domainId: row.domain_id,

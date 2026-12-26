@@ -2,6 +2,7 @@ import { ApiError } from "@crawlpact/core";
 import { z } from "zod";
 import { openRoute, readBody } from "../../../lib/api-route";
 import { trackEvent } from "../../../lib/analytics";
+import { getPlanForUser } from "../../../lib/plan";
 import {
   leadSchema,
   pageForLead,
@@ -21,7 +22,9 @@ export const POST = openRoute(
       leadSchema.extend({ token: z.string().max(80) }),
     );
     const found = await prospectByToken(db, token);
-    const page = found?.prospect.pageId ? await pageForLead(db, found.prospect.pageId) : null;
+    const page = found?.prospect.pageId
+      ? await pageForLead(db, found.prospect.pageId, (id) => getPlanForUser(db, id))
+      : null;
     if (!found || !page) throw new ApiError("NOT_FOUND", "This form is no longer available.");
     await charge();
     const saved = await saveLead(db, page, found.prospect.id, input);

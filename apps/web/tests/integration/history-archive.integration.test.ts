@@ -13,6 +13,7 @@ import {
   sweepHistoryArchive,
 } from "../../src/lib/history-archive";
 import { loadReportViewData } from "../../src/lib/report-view-data";
+import { scanResourcesOf } from "../../src/lib/scan-resources";
 import { createD1TestHarness } from "./d1-harness";
 
 const NOW = new Date("2027-12-15T12:00:00.000Z");
@@ -224,6 +225,26 @@ describe("history archive", () => {
     expect(await sweep(NOW)).toMatchObject({ missing: 1 });
     await expect(restoreArchive(db, history, archive!)).rejects.toThrow(HistoryUnavailableError);
     expect(domainId).toBe(archive!.domainId);
+  });
+
+  it("shows evidence that a restore brings back while a report is being read", async () => {
+    const { scans } = await site();
+    await drain();
+    const before = await scanResourcesOf(db, scans[0]!, history);
+    // The restore finishes after the reader saw the pointer and before it opened the file.
+    const racing = {
+      get: async () => {
+        await mode("restore");
+        for (let i = 0; i < 20 && (await total("history_archives")); i += 1)
+          await runHistoryArchive(db, history, NOW);
+        return null;
+      },
+    } as unknown as R2Bucket;
+    const during = await scanResourcesOf(db, scans[0]!, racing);
+    expect(await total("history_archives")).toBe(0);
+    expect(during.map((r) => [r.id, r.snapshotText]).sort()).toEqual(
+      before.map((r) => [r.id, r.snapshotText]).sort(),
+    );
   });
 
   it("keeps tenants apart", async () => {

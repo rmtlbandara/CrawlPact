@@ -152,26 +152,33 @@ export async function listProspectPages(db: Database, userId: string): Promise<P
     .orderBy(desc(schema.prospectPages.createdAt));
 }
 
-/** The page behind a public slug, only while its owner's plan still covers it. After a downgrade
- * the oldest pages stay active, up to the new limit. */
+type PlanFor = (userId: string) => Promise<Plan>;
+
+/** The page while it is on and its owner's plan still covers it. After a downgrade the oldest pages
+ * stay active, up to the new limit. */
+async function covered(db: Database, page: ProspectPage | undefined, planFor: PlanFor) {
+  if (!page || page.state !== "active") return null;
+  const plan = await planFor(page.userId);
+  const older = await db.get<{ n: number }>(
+    sql`SELECT count(*) AS n FROM prospect_pages WHERE user_id=${page.userId} AND kind=${page.kind}
+      AND state='active' AND (created_at,id)<(${page.createdAt},${page.id})`,
+  );
+  return (older?.n ?? 0) < limitFor(plan, page.kind) ? { page, plan } : null;
+}
+
+/** The page behind a public slug. */
 export async function livePage(
   db: Database,
   slug: string,
   kind: "hosted" | "widget",
-  planFor: (userId: string) => Promise<Plan>,
+  planFor: PlanFor,
 ): Promise<{ page: ProspectPage; plan: Plan } | null> {
   const [page] = await db
     .select()
     .from(schema.prospectPages)
     .where(and(eq(schema.prospectPages.slug, slug), eq(schema.prospectPages.kind, kind)))
     .limit(1);
-  if (!page || page.state !== "active") return null;
-  const plan = await planFor(page.userId);
-  const older = await db.get<{ n: number }>(
-    sql`SELECT count(*) AS n FROM prospect_pages WHERE user_id=${page.userId} AND kind=${kind}
-      AND state='active' AND (created_at,id)<(${page.createdAt},${page.id})`,
-  );
-  return (older?.n ?? 0) < limitFor(plan, kind) ? { page, plan } : null;
+  return covered(db, page, planFor);
 }
 
 // --- Leads -------------------------------------------------------------------------------------
@@ -254,15 +261,20 @@ export async function listLeads(db: Database, userId: string) {
     .limit(5_000);
 }
 
-/** The page a visitor's check came from, while it still collects contact details. */
-export async function pageForLead(db: Database, pageId: string): Promise<ProspectPage | null> {
+/** The page a visitor's check came from, while it still collects contact details. An old result
+ * link must not collect contacts for a page that no longer works. */
+export async function pageForLead(
+  db: Database,
+  pageId: string,
+  planFor: PlanFor,
+): Promise<ProspectPage | null> {
   const t = schema.prospectPages;
   const [page] = await db
     .select()
     .from(t)
-    .where(and(eq(t.id, pageId), eq(t.state, "active"), eq(t.collectContact, true)))
+    .where(and(eq(t.id, pageId), eq(t.collectContact, true)))
     .limit(1);
-  return page ?? null;
+  return (await covered(db, page, planFor))?.page ?? null;
 }
 
 export async function leadForProspect(db: Database, userId: string, prospectId: string) {

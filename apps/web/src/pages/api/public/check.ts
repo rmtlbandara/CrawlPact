@@ -24,6 +24,7 @@ export const POST = openRoute(
     const live = await livePage(db, input.slug, input.kind, (id) => getPlanForUser(db, id));
     if (!live) throw new ApiError("NOT_FOUND", "This check is no longer available.");
     const { page, plan } = live;
+    const refund = await charge();
     let created: { id: string; replayed: boolean };
     try {
       created = await createProspect(db, {
@@ -34,18 +35,19 @@ export const POST = openRoute(
         page,
       });
     } catch (error) {
+      // A site we could not read still used the network, so it counts. Any other refusal does not.
+      if (error instanceof ApiError && error.code !== "EVIDENCE_UNAVAILABLE") await refund();
       // A visitor is not told about the owner's plan.
       if (error instanceof ApiError && error.code === "FEATURE_QUOTA_EXCEEDED")
         throw new ApiError("SERVICE_UNAVAILABLE", "This check is not available right now.");
       throw error;
     }
-    if (!created.replayed) {
-      await charge();
+    if (created.replayed) await refund();
+    else
       await trackEvent(db, "prospect_audit_created", {
         userId: page.userId,
         properties: { surface: input.kind },
       });
-    }
     const share = await shareProspect(db, page.userId, created.id);
     return { path: `/shared/prospect/${share!.token}/`, token: share!.token };
   },

@@ -4,7 +4,7 @@ import { ApiError, ok } from "@crawlpact/core";
 import { createDb, schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import type { APIContext, APIRoute } from "astro";
-import { isRateLimited, recordSecurityEvent } from "../auth/rate-limit";
+import { takeRateLimitSlot } from "../auth/rate-limit";
 import { getEnv } from "../env";
 import { jsonErrorResponse, jsonResponse } from "../json-response";
 import { getPlan } from "../plan";
@@ -132,16 +132,13 @@ export function tokenRoute(
     try {
       const db = createDb(getEnv().DB);
       const who = await authenticateToken(db, request, scope);
-      const limited = await isRateLimited(db, "rate_limit", `token:${who.id}`, {
+      const slot = await takeRateLimitSlot(db, `token:${who.id}`, {
+        scope: "api_token",
         max: 300,
         windowMs: 3_600_000,
-        scope: "api_token",
       });
-      if (limited) throw new ApiError("RATE_LIMITED", "This token allows 300 requests an hour.");
-      await recordSecurityEvent(db, "rate_limit", {
-        ipHash: `token:${who.id}`,
-        target: "api_token",
-      });
+      if (slot === null)
+        throw new ApiError("RATE_LIMITED", "This token allows 300 requests an hour.");
       const plan = await getPlan(db, who.planId, who.userId);
       return jsonResponse(
         ok(

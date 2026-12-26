@@ -14,6 +14,39 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Growth release: readiness, prospects, reports, imports and change guard (2026-12-26)
+
+SRS §42, ADR-0014, migrations 0057 and 0058. Screens: `docs/product/GROWTH_RELEASE_ROUTES.md`.
+Operation: `docs/operations/GROWTH_RELEASE_RUNBOOK.md`.
+
+#### Added
+
+- AI search readiness: a second, separately versioned score with coverage, evidence, goals,
+  important pages, platform fixes and issue tracking. The policy score does not change.
+- Prospect audits, hosted check pages, widgets and leads with recorded consent.
+- Comparisons with one other site, ranked only when both were checked the same way.
+- Imports of Search Console, Bing and GA4 exports, and pages at risk.
+- Client reports with private links and PDF, scheduled reports, client portals.
+- Log analysis that runs in the browser and uploads nothing.
+- Change guard: command line, MCP server, GitHub and GitLab examples, signed webhooks and a Chrome
+  extension. Downloads are at `/downloads/`.
+- An hourly job, an outbox with retries, and `/admin/deliveries`.
+- A history archive that can move old scan evidence to private R2 storage. Off by default.
+
+#### Changed
+
+- Plans have allowances for the new work. No existing allowance is lower.
+- Readiness results and imports are stored compressed.
+
+#### Fixed before release (independent review)
+
+- Free accounts could publish client reports. Simultaneous visitor checks could pass the daily
+  limit. Simultaneous imports could cover the same day twice. A failure could lose a scheduled
+  report. A slow worker could overwrite a newer delivery result. The guard could pass when it had
+  no evidence, or miss a page rule that grew from one crawler to all. Each has a regression test.
+
+### Earlier
+
 - **Ruleset 2026.12.2** (`rules_2026_12_2`, migration 0050 — activates on the next production
   deploy). Corrects four defects found by the 2026-12-14 ruleset review: a robots.txt 4xx other
   than 429 is "no robots.txt file" (RFC 9309 §2.3.1.3, SRS FR-ROB-009) and a 429 is unreachable;

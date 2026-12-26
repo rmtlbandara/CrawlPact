@@ -758,6 +758,18 @@ function readPageVersion(text2) {
     xRobotsTag: values("x-robots-tag").join(", ") || null
   };
 }
+var answered = (v) => (v.status ?? 200) < 400;
+var pagesUnavailable = (before, after) => !answered(before) && !answered(after);
+var NOINDEX = ["noindex", "none"];
+var NOSNIPPET = ["nosnippet", "max-snippet:0"];
+function effectiveDirectives(s, agent) {
+  return /* @__PURE__ */ new Set([
+    ...s.metaRobots,
+    ...s.xRobots,
+    ...s.metaByAgent[agent] ?? [],
+    ...s.xRobotsByAgent[agent] ?? []
+  ]);
+}
 function comparePages(input) {
   const out = [];
   const add = (level, message) => out.push({ level, path: input.path, message: `${input.path} ${message}` });
@@ -773,20 +785,27 @@ function comparePages(input) {
   }
   const was = extractPageSignals(input.before.html, input.before.xRobotsTag ?? null);
   const now = extractPageSignals(input.after.html, input.after.xRobotsTag ?? null);
-  const directives2 = (s) => /* @__PURE__ */ new Set([
-    ...s.metaRobots,
-    ...s.xRobots,
-    ...Object.values(s.metaByAgent).flat(),
-    ...Object.values(s.xRobotsByAgent).flat()
-  ]);
-  const [a, b] = [directives2(was), directives2(now)];
-  const has = (d, ...names) => names.some((n) => d.has(n));
-  if (has(b, "noindex", "none") && !has(a, "noindex", "none"))
-    add("critical", "now asks search engines not to index it.");
-  if (has(a, "noindex", "none") && !has(b, "noindex", "none"))
-    add("info", "no longer asks search engines to leave it out.");
-  if (has(b, "nosnippet", "max-snippet:0") && !has(a, "nosnippet", "max-snippet:0"))
-    add("warning", "now asks search engines not to show its text.");
+  const agents = [
+    "",
+    ...new Set([was, now].flatMap((s) => Object.keys({ ...s.metaByAgent, ...s.xRobotsByAgent })))
+  ];
+  const changed = (names, after) => {
+    const hit = agents.filter((agent) => {
+      const [a, b] = [was, now].map((s) => {
+        const rules = effectiveDirectives(s, agent);
+        return names.some((n) => rules.has(n));
+      });
+      return a !== b && b === after;
+    });
+    if (hit.length === 0) return null;
+    return hit.includes("") ? "search engines" : hit.join(", ");
+  };
+  const hidden = changed(NOINDEX, true);
+  if (hidden) add("critical", `now asks ${hidden} not to index it.`);
+  const shown = changed(NOINDEX, false);
+  if (shown) add("info", `no longer asks ${shown} to leave it out.`);
+  const quiet = changed(NOSNIPPET, true);
+  if (quiet) add("warning", `now asks ${quiet} not to show its text.`);
   if (from >= 300) return out;
   if (now.canonical !== was.canonical)
     add(
@@ -1522,13 +1541,18 @@ var TOOLS = {
       },
       required: ["before", "after"]
     },
-    run: async (args) => comparePolicies({
-      before: text(args, "before"),
-      after: text(args, "after"),
-      crawlers: CRAWLERS,
-      paths: list(args, "paths"),
-      intended: list(args, "intended")
-    })
+    run: async (args) => {
+      const [before, after] = [text(args, "before"), text(args, "after")];
+      if (isHtml(before) || isHtml(after))
+        throw new GuardError("invalid", "One of the files is a web page, not a robots.txt file.");
+      return comparePolicies({
+        before,
+        after,
+        crawlers: CRAWLERS,
+        paths: list(args, "paths"),
+        intended: list(args, "intended")
+      });
+    }
   },
   how_to_fix: {
     description: "Get the fix, its side effects, how to undo it and how to check it for one problem id from get_site_result.",
@@ -1666,11 +1690,19 @@ function paths(values) {
     if (!p.startsWith("/")) throw new GuardError("invalid", `Start the path with a slash: /${p}`);
   return list2;
 }
+var unavailable = (notes, data) => ({
+  status: "unavailable",
+  findings: [],
+  notes,
+  ...data === void 0 ? {} : { data }
+});
+var isHtml = (text2) => /^\s*<(?:!doctype\s+html|html|head|body)\b/i.test(text2);
 async function live(site, scan, io) {
   if (!scan) {
     const result2 = await call(io.env, `/sites/${site.id}`, "GET", io.fetch);
-    if (!result2.readiness)
-      return { status: "unavailable", findings: [], notes: ["This site has no saved result yet."] };
+    if (!result2.readiness) return unavailable(["This site has no saved result yet."], result2);
+    if (result2.readiness.score.state === "withheld")
+      return unavailable(result2.readiness.score.reasons, result2);
     const findings2 = result2.readiness.issues.map((i) => ({
       level: i.blocker ? "critical" : "warning",
       message: i.summary
@@ -1685,12 +1717,10 @@ async function live(site, scan, io) {
   const result = await call(io.env, `/sites/${site.id}`, "POST", io.fetch);
   const ready = result.readiness;
   if (!ready || ready.score.state === "withheld")
-    return {
-      status: "unavailable",
-      findings: [],
-      notes: ready?.score.state === "withheld" ? ready.score.reasons : ["The scan found no evidence."],
-      data: result
-    };
+    return unavailable(
+      ready?.score.state === "withheld" ? ready.score.reasons : ["The scan found no evidence."],
+      result
+    );
   const findings = result.changes ? result.changes.map((c) => ({
     level: c.state === "new" ? c.blocker ? "critical" : "warning" : "info",
     message: `${{ new: "New", resolved: "Fixed", still_open: "Still open", inconclusive: "Could not check again", no_longer_applies: "No longer applies" }[c.state]}: ${c.state === "resolved" ? c.label : c.summary}`
@@ -1776,9 +1806,11 @@ async function run(argv, io) {
       for (const name of intended)
         if (!known.has(name.toLowerCase()))
           throw new GuardError("invalid", `${name} is not a crawler or purpose we know.`);
-      outcome = comparePolicies({
-        before: read(args[0]),
-        after: read(args[1]),
+      const [before, after] = [read(args[0]), read(args[1])];
+      const wrong = [before, after].findIndex(isHtml);
+      outcome = wrong >= 0 ? unavailable([`${args[wrong]} is a web page, not a robots.txt file.`]) : comparePolicies({
+        before,
+        after,
         crawlers: CRAWLERS,
         paths: paths(values.path),
         intended
@@ -1786,20 +1818,14 @@ async function run(argv, io) {
     } else if (command === "page") {
       need(2);
       const [path] = paths(values.path);
-      const findings = comparePages({
-        path,
-        before: readPageVersion(read(args[0])),
-        after: readPageVersion(read(args[1]))
-      });
-      outcome = { status: worst(findings), findings, notes: [] };
+      const [before, after] = [read(args[0]), read(args[1])].map(readPageVersion);
+      const findings = comparePages({ path, before, after });
+      outcome = pagesUnavailable(before, after) ? unavailable([`Both files are error answers (HTTP ${before.status} and ${after.status}).`]) : { status: worst(findings), findings, notes: [] };
     } else if (command === "sitemap") {
       need(2);
-      const findings = compareSitemaps({
-        before: read(args[0]),
-        after: read(args[1]),
-        paths: paths(values.path)
-      });
-      outcome = { status: worst(findings), findings, notes: [] };
+      const [before, after] = [read(args[0]), read(args[1])];
+      const findings = compareSitemaps({ before, after, paths: paths(values.path) });
+      outcome = !/<loc>/i.test(before) && !/<loc>/i.test(after) ? unavailable(["Neither file has a page address, so there is nothing to compare."]) : { status: worst(findings), findings, notes: [] };
     } else if (command === "live") {
       need(1);
       outcome = await live(await findSite(io.env, args[0], io.fetch), values.scan, io);

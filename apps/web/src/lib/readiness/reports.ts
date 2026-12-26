@@ -14,7 +14,7 @@ import { listIssues, latestReadiness, readinessHistory } from "./service";
 import { getComparison, listComparisons } from "./prospects";
 import { currentPagesAtRisk, loadImports, summarizeImports } from "./performance";
 import type { PdfBlock } from "./pdf";
-import { queueConfirmation, queueReportEmail } from "./email";
+import { queueConfirmation, reportEmailRow, withinScheduleLimit } from "./email";
 import { enqueueEvent } from "./events";
 import { isTimeZone, nextRun, periodKey } from "./schedule";
 
@@ -215,23 +215,30 @@ export function reportBlocks(r: ReportSnapshot): PdfBlock[] {
 
 // --- Report links ------------------------------------------------------------------------------
 
+/** Private reports start at client portal level 1. */
+export const REPORT_LEVEL = 1;
+export const REPORT_PLAN_MESSAGE =
+  "Client reports need a paid plan. You can still print your own result.";
+
+/** Saves a frozen report. For a schedule, the report and its email are saved together or not at
+ * all, and a second run for the same date returns null. */
 export async function publishReport(
   db: Database,
   domain: DomainRow,
   snapshot: ReportSnapshot,
-  schedule?: { id: string; periodKey: string },
+  schedule?: { row: typeof schema.reportSchedules.$inferSelect; periodKey: string },
 ): Promise<{ id: string; token: string; expiresAt: string } | null> {
   const { token, hash } = await newToken();
   const id = crypto.randomUUID();
   const now = new Date();
   const expiresAt = new Date(now.getTime() + REPORT_LINK_DAYS * DAY).toISOString();
-  const rows = await db
+  const insert = db
     .insert(schema.reportDeliveries)
     .values({
       id,
       userId: domain.ownerUserId,
       domainId: domain.id,
-      scheduleId: schedule?.id ?? null,
+      scheduleId: schedule?.row.id ?? null,
       periodKey: schedule?.periodKey ?? now.toISOString(),
       snapshot: JSON.stringify(snapshot),
       tokenHash: hash,
@@ -240,6 +247,10 @@ export async function publishReport(
     })
     .onConflictDoNothing()
     .returning({ id: schema.reportDeliveries.id });
+  const email = schedule && (await reportEmailRow(schedule.row, schedule.periodKey, { id, token }));
+  const [rows] = email
+    ? await db.batch([insert, db.insert(schema.outbox).values(email).onConflictDoNothing()])
+    : [await insert];
   return rows.length ? { id, token, expiresAt } : null;
 }
 
@@ -446,8 +457,14 @@ export async function setRecipient(
   return { site: row.site };
 }
 
-/** Prepares due reports. The schedule moves on first, and (schedule, date) is unique, so a repeated
- * or concurrent run cannot create a second report for the same date. */
+/** After this long, a report that cannot be made is skipped, so it cannot block later ones. */
+const GIVE_UP_MS = DAY;
+
+/**
+ * Prepares due reports. The schedule moves to its next date only when every step is done, so a
+ * failure is tried again in the next hour. Each step is safe to repeat: (schedule, date) is unique
+ * for the report, and the email, the notice and the event each have a key.
+ */
 export async function runDueSchedules(db: Database, now = new Date(), limit = 200) {
   const at = now.toISOString();
   const due = await db
@@ -468,49 +485,68 @@ export async function runDueSchedules(db: Database, now = new Date(), limit = 20
   let prepared = 0;
   for (const { schedule, domain, planId } of due) {
     const run = new Date(schedule.nextRunAt!);
-    const [claimed] = await db
-      .update(s)
-      .set({ nextRunAt: nextRun(schedule, now).toISOString(), updatedAt: at })
-      .where(and(eq(s.id, schedule.id), eq(s.nextRunAt, schedule.nextRunAt!)))
-      .returning({ id: s.id });
-    if (!claimed) continue;
     try {
-      const plan = await getPlan(db, planId, schedule.userId);
-      // After a downgrade the oldest schedules keep running, up to the new limit.
-      const older = await db.get<{ n: number }>(
-        sql`SELECT count(*) AS n FROM report_schedules WHERE user_id=${schedule.userId} AND state='active'
-          AND (created_at,id)<(${schedule.createdAt},${schedule.id})`,
-      );
-      if ((older?.n ?? 0) >= plan.reportDestinationsLimit) continue;
-      const key = periodKey(schedule, run);
-      const report = await publishReport(db, domain, await buildReport(db, domain, plan), {
-        id: schedule.id,
-        periodKey: key,
-      });
-      if (!report) continue;
-      prepared += 1;
-      const dedupeKey = `report_ready:${schedule.id}:${key}`;
-      await createNotificationOnce(db, {
-        userId: schedule.userId,
-        domainId: domain.id,
-        type: "platform_notice",
-        category: "report_sharing",
-        title: `Your report for ${domain.displayName} is ready`,
-        body: "Review it, then share the private link with your client.",
-        sourceType: "shared_report",
-        sourceId: report.id,
-        dedupeKey,
-        actionPath: `/app/reports/${report.id}/`,
-      });
-      await enqueueEvent(db, schedule.userId, "report_ready", dedupeKey, {
-        site: domain.displayName,
-        summary: "A scheduled report is ready.",
-        path: `/app/reports/${report.id}/`,
-      });
-      if (schedule.emailState === "verified") await queueReportEmail(db, schedule, key, report);
+      if (await prepareScheduled(db, schedule, domain, planId, periodKey(schedule, run)))
+        prepared += 1;
     } catch (error) {
       console.error("Scheduled report failed", { scheduleId: schedule.id, error });
+      if (now.getTime() - run.getTime() < GIVE_UP_MS) continue;
     }
+    await db
+      .update(s)
+      .set({ nextRunAt: nextRun(schedule, now).toISOString(), updatedAt: at })
+      .where(and(eq(s.id, schedule.id), eq(s.nextRunAt, schedule.nextRunAt!)));
   }
   return { due: due.length, prepared };
+}
+
+/** True when this run made the report. A later attempt finds it and finishes the other steps. */
+async function prepareScheduled(
+  db: Database,
+  schedule: typeof schema.reportSchedules.$inferSelect,
+  domain: DomainRow,
+  planId: string,
+  key: string,
+): Promise<boolean> {
+  const plan = await getPlan(db, planId, schedule.userId);
+  if (!(await withinScheduleLimit(db, schedule, plan))) return false;
+  const saved = async () =>
+    (
+      await db
+        .select({ id: r.id })
+        .from(r)
+        .where(and(eq(r.scheduleId, schedule.id), eq(r.periodKey, key)))
+        .limit(1)
+    )[0]?.id;
+  let id = await saved();
+  let made = false;
+  if (!id) {
+    const report = await publishReport(db, domain, await buildReport(db, domain, plan), {
+      row: schedule,
+      periodKey: key,
+    });
+    made = report !== null;
+    id = report?.id ?? (await saved());
+  }
+  if (!id) throw new Error("The report was not saved.");
+  const dedupeKey = `report_ready:${schedule.id}:${key}`;
+  const actionPath = `/app/reports/${id}/`;
+  await createNotificationOnce(db, {
+    userId: schedule.userId,
+    domainId: domain.id,
+    type: "platform_notice",
+    category: "report_sharing",
+    title: `Your report for ${domain.displayName} is ready`,
+    body: "Review it, then share the private link with your client.",
+    sourceType: "shared_report",
+    sourceId: id,
+    dedupeKey,
+    actionPath,
+  });
+  await enqueueEvent(db, schedule.userId, "report_ready", dedupeKey, {
+    site: domain.displayName,
+    summary: "A scheduled report is ready.",
+    path: actionPath,
+  });
+  return made;
 }

@@ -10,6 +10,7 @@ import type {
   PerformanceSource,
 } from "@crawlpact/readiness";
 import { createNotificationOnce } from "../notifications";
+import { packJson, unpackJson } from "../packed";
 import { sha256Hex } from "../persist-scan";
 import { getActiveRegistry } from "../registry-data";
 import { selectScanResources } from "../scan-resources";
@@ -20,7 +21,8 @@ export { summarizeImports } from "./summary";
 export type { PerformanceSummary, StoredImport } from "./summary";
 
 const MAX_IMPORTS_PER_SITE = 60;
-/** Imports are the only customer files in the database, so an account has a size limit too. */
+/** Imports are the only customer files in the database, so an account has a size limit too. It
+ * counts what is stored, which is about a quarter of the file. */
 const MAX_ACCOUNT_BYTES = 25_000_000;
 
 export async function saveImport(
@@ -49,48 +51,35 @@ export async function saveImport(
   const contentHash = await sha256Hex(
     JSON.stringify([input.periodStart, input.periodEnd, rowsJson]),
   );
-  const mine = and(eq(t.domainId, input.domainId), eq(t.source, input.source));
+  const id = crypto.randomUUID();
+  const packed = await packJson(rowsJson);
+  // One statement decides, so two uploads at the same moment cannot count a day twice or pass a
+  // limit together. The reads below only explain a refusal.
+  const added =
+    await db.run(sql`INSERT INTO performance_imports(id,user_id,domain_id,source,period_start,period_end,content_hash,row_count,rows_json,created_at)
+    SELECT ${id},${input.userId},${input.domainId},${input.source},${input.periodStart},${input.periodEnd},${contentHash},${rows.length},${packed},${new Date().toISOString()}
+    WHERE NOT EXISTS (SELECT 1 FROM performance_imports WHERE domain_id=${input.domainId} AND source=${input.source}
+        AND period_start<=${input.periodEnd} AND period_end>=${input.periodStart})
+      AND (SELECT count(*) FROM performance_imports WHERE domain_id=${input.domainId} AND source=${input.source})<${MAX_IMPORTS_PER_SITE}
+      AND (SELECT coalesce(sum(length(rows_json)),0) FROM performance_imports WHERE user_id=${input.userId})+${packed.length}<=${MAX_ACCOUNT_BYTES}`);
+  if (added.meta.changes) return { id, duplicate: false, rows: rows.length, preview };
+
   const existing = await db
     .select({ id: t.id, contentHash: t.contentHash, start: t.periodStart, end: t.periodEnd })
     .from(t)
-    .where(mine);
+    .where(and(eq(t.domainId, input.domainId), eq(t.source, input.source)));
   const same = existing.find((e) => e.contentHash === contentHash);
   if (same) return { id: same.id, duplicate: true, rows: rows.length, preview };
   // Overlapping periods would count the same days twice.
   const overlap = existing.find((e) => e.start <= input.periodEnd && e.end >= input.periodStart);
-  if (overlap)
-    throw new ApiError(
-      "VALIDATION_FAILED",
-      `You already imported ${overlap.start} to ${overlap.end} for this source. Delete that import first to replace it.`,
-    );
-  if (existing.length >= MAX_IMPORTS_PER_SITE)
-    throw new ApiError("VALIDATION_FAILED", "Delete an older import first. A site keeps up to 60.");
-  const [stored] = await db
-    .select({ bytes: sql<number>`coalesce(sum(length(${t.rowsJson})), 0)` })
-    .from(t)
-    .where(eq(t.userId, input.userId));
-  if ((stored?.bytes ?? 0) + rowsJson.length > MAX_ACCOUNT_BYTES)
-    throw new ApiError(
-      "VALIDATION_FAILED",
-      "Your imports have reached the 25 MB account limit. Delete an older import first.",
-    );
-  const id = crypto.randomUUID();
-  await db
-    .insert(t)
-    .values({
-      id,
-      userId: input.userId,
-      domainId: input.domainId,
-      source: input.source,
-      periodStart: input.periodStart,
-      periodEnd: input.periodEnd,
-      contentHash,
-      rowCount: rows.length,
-      rowsJson,
-      createdAt: new Date().toISOString(),
-    })
-    .onConflictDoNothing();
-  return { id, duplicate: false, rows: rows.length, preview };
+  throw new ApiError(
+    "VALIDATION_FAILED",
+    overlap
+      ? `You already imported ${overlap.start} to ${overlap.end} for this source. Delete that import first to replace it.`
+      : existing.length >= MAX_IMPORTS_PER_SITE
+        ? "Delete an older import first. A site keeps up to 60."
+        : "Your imports have reached the 25 MB account limit. Delete an older import first.",
+  );
 }
 
 export async function deleteImport(db: Database, userId: string, id: string): Promise<boolean> {
@@ -102,14 +91,14 @@ export async function deleteImport(db: Database, userId: string, id: string): Pr
   return rows.length > 0;
 }
 
-const parse = (row: typeof schema.performanceImports.$inferSelect): StoredImport => ({
+const open = async (row: typeof schema.performanceImports.$inferSelect): Promise<StoredImport> => ({
   id: row.id,
   source: row.source,
   periodStart: row.periodStart,
   periodEnd: row.periodEnd,
   createdAt: row.createdAt,
   rowCount: row.rowCount,
-  rows: JSON.parse(row.rowsJson) as PerformanceRow[],
+  rows: await unpackJson<PerformanceRow[]>(row.rowsJson),
 });
 
 export async function loadImports(db: Database, domainId: string): Promise<StoredImport[]> {
@@ -120,7 +109,7 @@ export async function loadImports(db: Database, domainId: string): Promise<Store
     .where(eq(t.domainId, domainId))
     .orderBy(desc(t.periodEnd))
     .limit(12);
-  return rows.map(parse);
+  return Promise.all(rows.map(open));
 }
 
 async function robotsOf(db: Database, domainId: string) {

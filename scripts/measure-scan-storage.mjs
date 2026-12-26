@@ -88,8 +88,10 @@ const NOTIFICATION_BODY = 300;
 const READ_NOTIFICATION_RETENTION_DAYS = 90;
 // Growth release, measured on the local test database on 2026-12-26 and rounded up.
 const READINESS_BYTES = 12_000;
+// Both are stored as gzip in base64 (lib/packed.ts). Measured: 10,122 to 2,837 and 52,255 to 13,156.
+const READINESS_STORED = 3_400;
+const IMPORT_STORED = 15_200;
 const REPORT_BYTES = 2_500;
-const IMPORT_BYTES = 60_000; // about 750 rows of one monthly Search Console or Bing export
 // Retention (data-retention.ts): prospects and comparisons, reports, imports, usage rows.
 const GROWTH_DAYS = { results: 180, reports: 120, imports: 490, usage: 400 };
 // History archive rules (history-archive.ts).
@@ -219,8 +221,15 @@ function archived(source, path, days, empty) {
   db.exec("COMMIT");
   db.exec("VACUUM");
   const bytes = fileBytes(db) - empty;
+  const tables = db
+    .prepare(
+      `SELECT m.tbl_name AS name, sum(s.pgsize) AS b FROM dbstat s JOIN sqlite_master m ON m.name = s.name
+       GROUP BY 1 HAVING b > 50000 ORDER BY 2 DESC`,
+    )
+    .all();
   db.close();
   return {
+    archivedByTableKb: Object.fromEntries(tables.map((t) => [t.name, Math.round(t.b / 1e3)])),
     archivedMb: +(bytes / 1e6).toFixed(2),
     r2Mb: +(r2 / 1e6).toFixed(2),
     r2Objects: objects,
@@ -308,7 +317,7 @@ function simulate({ tier, usage, profile, months }) {
       insReadiness,
       "readiness_blobs",
       hash,
-      JSON.stringify(text(READINESS_BYTES)),
+      JSON.stringify(text(READINESS_STORED)),
       READINESS_BYTES,
       at,
     );
@@ -562,7 +571,7 @@ function simulate({ tier, usage, profile, months }) {
       "performance_imports",
       id(),
       sha(`i${i}`),
-      JSON.stringify(text(IMPORT_BYTES)),
+      JSON.stringify(text(IMPORT_STORED)), // about 750 rows of one monthly export
       at,
     );
   db.exec("COMMIT");

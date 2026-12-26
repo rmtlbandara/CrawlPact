@@ -92,6 +92,55 @@ describe("exit codes", () => {
   });
 });
 
+describe("missing evidence", () => {
+  const down = file("503.html", "HTTP/2 503\r\n\r\nBusy");
+  const page = file("page.html", "<!doctype html><title>Not found</title>");
+  it.each([
+    ["two error answers of a page", ["page", down, down]],
+    ["a web page in place of robots.txt", ["robots", page, open]],
+    ["a web page as the new robots.txt", ["robots", open, page]],
+    ["two files without addresses", ["sitemap", page, page]],
+  ])("is not a pass: %s", async (_name, args) => {
+    const report = await cli(args);
+    expect(report.text).toContain("No result.");
+    expect(report.text).not.toContain("Pass.");
+    expect((await cli([...args, "--enforce"])).code).toBe(3);
+    expect((await cli([...args, "--enforce", "--allow-unavailable"])).code).toBe(0);
+  });
+  it("compares a page that came back from an error", async () => {
+    const good = file("ok.html", "HTTP/2 200\r\n\r\n<title>A</title>");
+    expect((await cli(["page", down, good, "--enforce"])).code).toBe(0);
+  });
+});
+
+describe("rules for one crawler", () => {
+  const html = (name: string, content: string) =>
+    file(`${name}-${content}.html`, `<meta name="${name}" content="${content}"><title>A</title>`);
+  it("finds a rule that grew from one crawler to all", async () => {
+    const result = await cli([
+      "page",
+      html("googlebot", "noindex"),
+      html("robots", "noindex"),
+      "--enforce",
+    ]);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain("now asks search engines not to index it");
+  });
+  it("names the crawler when only that one changed", async () => {
+    const plain = file("plain.html", "<title>A</title>");
+    const result = await cli(["page", plain, html("bingbot", "noindex"), "--enforce"]);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain("now asks bingbot not to index it");
+    const narrower = await cli([
+      "page",
+      html("robots", "noindex"),
+      html("googlebot", "noindex"),
+      "--enforce",
+    ]);
+    expect(narrower.code).toBe(0);
+  });
+});
+
 describe("live checks", () => {
   const readiness = {
     observedAt: "2026-12-26T00:00:00Z",
@@ -119,6 +168,10 @@ describe("live checks", () => {
       api({ readiness: withheld, changes: null }),
     );
     expect(result.code).toBe(3);
+    const saved = api({ ...site, readiness: withheld });
+    const read = await cli(["live", "example.com", "--enforce"], token, saved);
+    expect(read.code).toBe(3);
+    expect(read.text).toContain("No answer.");
   });
   it("cannot be used to forge a workflow command, and never prints the token", async () => {
     const issue = {
@@ -186,6 +239,13 @@ describe("MCP server", () => {
     const { result } = await ask("tools/call", { name: "list_sites" }, revoked);
     expect(result.isError).toBe(true);
     expect(result.content[0]!.text).toBe("This token is not valid.");
+  });
+  it("refuses a web page in place of robots.txt", async () => {
+    const { result } = await ask("tools/call", {
+      name: "compare_robots",
+      arguments: { before: "", after: "<html><body>Error</body></html>" },
+    });
+    expect(result.isError).toBe(true);
   });
   it("works without an account for local tools", async () => {
     const compare = {

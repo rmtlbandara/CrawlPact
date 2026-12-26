@@ -16,7 +16,7 @@ You need Node.js 20 or later. The guard is one file with no other packages.
 
 ```sh
 curl -fsSLO https://crawlpact.com/downloads/crawlpact-1.0.0.mjs
-echo "fbf52ba11087458aa7eb9e439efd1adfefaf5109db78bb6c8e28cf5e6a7a80ad  crawlpact-1.0.0.mjs" | shasum -a 256 -c
+echo "83bbeae0e7d5fc991ba5e63a5ed176668db0fc48549cda1878a6a474eab343bf  crawlpact-1.0.0.mjs" | shasum -a 256 -c
 node crawlpact-1.0.0.mjs robots old-robots.txt new-robots.txt --path / --path /pricing
 ```
 
@@ -44,7 +44,7 @@ The guard only reports by default, so it never stops a build. Add `--enforce` wh
 | 0    | Pass, or a warning                                  | Also every report without enforce |
 | 1    | Critical: search crawlers can lose access           | With `--enforce`                  |
 | 2    | Wrong command, file, token or site                  | Always                            |
-| 3    | No evidence, for example the website did not answer | With `--enforce`                  |
+| 3    | No evidence, for example the site or both saved pages gave an error | With `--enforce`                  |
 
 </div>
 
@@ -73,7 +73,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           curl -fsSLO https://crawlpact.com/downloads/crawlpact-1.0.0.mjs
-          echo "fbf52ba11087458aa7eb9e439efd1adfefaf5109db78bb6c8e28cf5e6a7a80ad  crawlpact-1.0.0.mjs" | sha256sum -c
+          echo "83bbeae0e7d5fc991ba5e63a5ed176668db0fc48549cda1878a6a474eab343bf  crawlpact-1.0.0.mjs" | sha256sum -c
           git show "$BASE:public/robots.txt" > old-robots.txt || touch old-robots.txt
           node crawlpact-1.0.0.mjs robots old-robots.txt public/robots.txt
 ```
@@ -89,7 +89,7 @@ crawler-access:
     GIT_DEPTH: 0
   script:
     - curl -fsSLO https://crawlpact.com/downloads/crawlpact-1.0.0.mjs
-    - echo "fbf52ba11087458aa7eb9e439efd1adfefaf5109db78bb6c8e28cf5e6a7a80ad  crawlpact-1.0.0.mjs" | sha256sum -c
+    - echo "83bbeae0e7d5fc991ba5e63a5ed176668db0fc48549cda1878a6a474eab343bf  crawlpact-1.0.0.mjs" | sha256sum -c
     - git show "$CI_MERGE_REQUEST_DIFF_BASE_SHA:public/robots.txt" > old-robots.txt || touch old-robots.txt
     - node crawlpact-1.0.0.mjs robots old-robots.txt public/robots.txt
 ```

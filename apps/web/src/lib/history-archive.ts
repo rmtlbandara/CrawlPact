@@ -3,6 +3,7 @@ import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { eq, inArray, like, lt, sql } from "drizzle-orm";
 import { EXPORT_MAX_VERIFICATIONS_PER_BASELINE } from "./policy/export";
+import { pipeBytes } from "./packed";
 import { getIntConfig, getStringConfig } from "./runtime-config";
 
 /**
@@ -54,11 +55,6 @@ export class HistoryUnavailableError extends ApiError {
   }
 }
 
-async function pipe(bytes: Uint8Array<ArrayBuffer>, stream: GenericTransformStream) {
-  const body = new Response(bytes).body!.pipeThrough(stream as TransformStream);
-  return new Uint8Array(await new Response(body).arrayBuffer());
-}
-
 async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -75,7 +71,7 @@ async function readObject(bucket: R2Bucket, key: string, expected: string): Prom
   const bytes = new Uint8Array(await object.arrayBuffer());
   if ((await sha256(bytes)) !== expected)
     throw new HistoryUnavailableError("the stored file does not match its checksum");
-  const json = await pipe(bytes, new DecompressionStream("gzip"));
+  const json = await pipeBytes(bytes, new DecompressionStream("gzip"));
   return JSON.parse(new TextDecoder().decode(json)) as Payload;
 }
 
@@ -148,7 +144,7 @@ export async function archiveBatch(
 
   const id = crypto.randomUUID();
   const objectKey = `${PREFIX}${batch.domainId}/${batch.period}-${batch.kind}-${id}.json.gz`;
-  const bytes = await pipe(
+  const bytes = await pipeBytes(
     new TextEncoder().encode(JSON.stringify(payload)),
     new CompressionStream("gzip"),
   );
