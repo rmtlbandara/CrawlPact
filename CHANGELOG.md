@@ -14,6 +14,31 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Fixed
+
+- A problem that was fixed and came back is no longer also listed as fixed in client reports, the
+  weekly summary and its notice.
+- Dates look the same in Safari as in other browsers. Before, Safari drew the report and site pages
+  twice.
+- Large text no longer pushes content off the screen on the overview, site, performance and agency
+  pages.
+
+### Earlier
+
+- **Ruleset 2026.12.2** (`rules_2026_12_2`, migration 0050 — activates on the next production
+  deploy). Corrects four defects found by the 2026-12-14 ruleset review: a robots.txt 4xx other
+  than 429 is "no robots.txt file" (RFC 9309 §2.3.1.3, SRS FR-ROB-009) and a 429 is unreachable;
+  a missing default `/sitemap.xml` no longer costs points; Applebot follows a Googlebot group when
+  no group names Applebot (Apple-documented); a trailing `$` counts toward rule specificity.
+  Scans recorded under earlier rulesets replay unchanged. The report view now builds the diff and
+  proposed robots.txt from an empty file when the stored robots.txt response was not 2xx (all
+  rulesets; rendering only). See `docs/registry/RULESET_2026_12_2_RELEASE.md`.
+
+## Production deployment — growth release (2026-12-26)
+
+PR #340 (`e6d72dc`), migrations 0057 and 0058, Worker `b103ba72`. Evidence:
+`docs/baseline/2026-12-26-growth-release/PRODUCTION_RELEASE_EVIDENCE.md`.
+
 ### Growth release: readiness, prospects, reports, imports and change guard (2026-12-26)
 
 SRS §42, ADR-0014, migrations 0057 and 0058. Screens: `docs/product/GROWTH_RELEASE_ROUTES.md`.
@@ -44,17 +69,6 @@ Operation: `docs/operations/GROWTH_RELEASE_RUNBOOK.md`.
   limit. Simultaneous imports could cover the same day twice. A failure could lose a scheduled
   report. A slow worker could overwrite a newer delivery result. The guard could pass when it had
   no evidence, or miss a page rule that grew from one crawler to all. Each has a regression test.
-
-### Earlier
-
-- **Ruleset 2026.12.2** (`rules_2026_12_2`, migration 0050 — activates on the next production
-  deploy). Corrects four defects found by the 2026-12-14 ruleset review: a robots.txt 4xx other
-  than 429 is "no robots.txt file" (RFC 9309 §2.3.1.3, SRS FR-ROB-009) and a 429 is unreachable;
-  a missing default `/sitemap.xml` no longer costs points; Applebot follows a Googlebot group when
-  no group names Applebot (Apple-documented); a trailing `$` counts toward rule specificity.
-  Scans recorded under earlier rulesets replay unchanged. The report view now builds the diff and
-  proposed robots.txt from an empty file when the stored robots.txt response was not 2xx (all
-  rulesets; rendering only). See `docs/registry/RULESET_2026_12_2_RELEASE.md`.
 
 ## Production deployment — policy workflows closure (2026-12-08)
 

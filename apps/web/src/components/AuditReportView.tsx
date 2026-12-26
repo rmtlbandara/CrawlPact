@@ -9,16 +9,8 @@ import { AuditConversionCta } from "./AuditConversionCta";
 import { BrandMark } from "./BrandMark";
 import { ContentSignalsPanel, RobotsTxtPanel, RslPanel } from "./report/DeclarationSignals";
 import { CRAWLER_PURPOSE_LABELS, type CrawlerPurpose } from "@crawlpact/registry";
+import { formatDateTimeUtc } from "../lib/format-date";
 import { RESULT_LABEL, RESULT_TONE, SEVERITY_TONE } from "../lib/report-labels";
-
-// Report timestamps are always shown in UTC with an explicit "UTC" suffix: a locale-default
-// `toLocaleString()` rendered differently on the server and in the browser (and silently in the
-// reader's own timezone), which is wrong for an evidence record two people may compare.
-const UTC_DATE_TIME = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
 
 const SEVERITY_LABEL: Record<string, string> = {
   critical: "Critical",
@@ -150,7 +142,7 @@ function LlmsTxtBlock({
         </p>
       ) : (
         <ul className="mt-2 flex flex-col gap-1 text-body text-neutral-700">
-          <li>Size: {signal.sizeBytes.toLocaleString()} bytes</li>
+          <li>Size: {signal.sizeBytes.toLocaleString("en-US")} bytes</li>
           <li>Top-level Markdown heading: {signal.hasH1Heading ? "Present" : "Missing"}</li>
           <li>Linked resources found: {signal.linkedResources.length}</li>
           {signal.linkedResources.length > 0 && (
@@ -475,7 +467,7 @@ export function AuditReportView({
           domain={report.domain}
           reportState={{ tone: STATUS_TONE[report.status], label: STATUS_LABEL[report.status] }}
           fields={[
-            { label: "Scanned", value: `${UTC_DATE_TIME.format(new Date(report.scanDate))} UTC` },
+            { label: "Scanned", value: formatDateTimeUtc(report.scanDate) },
             { label: "Registry version", value: report.registryVersion },
             { label: "Ruleset version", value: report.rulesetVersion },
             { label: "Objective", value: report.preset },
@@ -510,7 +502,7 @@ export function AuditReportView({
                   ["Monitoring", policySummary.monitoring],
                 ] as const
               ).map(([label, value]) => (
-                <div key={label} className="flex items-center justify-between gap-3 py-2">
+                <div key={label} className="flex flex-wrap items-center justify-between gap-3 py-2">
                   <dt className="text-body text-neutral-700">{label}</dt>
                   <dd>
                     <StatusChip tone={SUMMARY_TONE[value]} label={value} />

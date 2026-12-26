@@ -19,6 +19,10 @@ export type AccountDigest = {
   registry: { label: string; summary: string; publishedAt: string } | null;
 };
 
+/** A problem that was fixed and came back is a problem now, so older episodes do not count. */
+const latestEpisode = sql`NOT EXISTS (SELECT 1 FROM readiness_issues o WHERE o.domain_id=i.domain_id
+          AND o.check_id=i.check_id AND o.episode>i.episode)`;
+
 /** What changed on this account's sites in the last seven days. Saved evidence only. */
 export async function accountDigest(
   db: Database,
@@ -39,6 +43,7 @@ export async function accountDigest(
       FROM readiness_issues i JOIN domains d ON d.id=i.domain_id
       WHERE d.owner_user_id=${userId} AND d.deleted_at IS NULL
         AND (i.first_seen_at>=${from} OR i.resolved_at>=${from})
+        AND ${latestEpisode}
       ORDER BY max(i.first_seen_at, coalesce(i.resolved_at,'')) DESC LIMIT 200`),
     db.get<{ n: number }>(sql`SELECT count(DISTINCT s.domain_id) AS n
       FROM domains d JOIN scans s ON s.domain_id=d.id JOIN readiness_assessments a ON a.scan_id=s.id
@@ -140,6 +145,7 @@ export async function sendWeeklyDigests(db: Database, now = new Date(), limit = 
       FROM readiness_issues i JOIN domains d ON d.id=i.domain_id JOIN users u ON u.id=d.owner_user_id
       WHERE d.deleted_at IS NULL AND u.status='active'
         AND (i.resolved_at>=${from} OR (i.state<>'resolved' AND i.first_seen_at>=${from}))
+        AND ${latestEpisode}
         AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id=u.id AND n.dedupe_key=${key})
       GROUP BY d.owner_user_id LIMIT ${limit}`,
   );
