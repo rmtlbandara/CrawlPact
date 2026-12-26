@@ -54,7 +54,7 @@ async function site(options: { scans?: number; plan?: string } = {}) {
   const id = `${(n += 1)}`;
   const count = options.scans ?? 80;
   const owner = `owner_${id}`;
-  // A UUID, as in production: the daily sweep is split by its first character.
+  // A UUID, as in production: the sweep splits its work by the first character.
   const domainId = crypto.randomUUID();
   await db.run(sql`INSERT INTO users(id,display_name,status,plan_id,is_admin,created_at,updated_at)
     VALUES(${owner},'Test','active',${options.plan ?? "agency"},0,${day(-900)},${day(-900)})`);
@@ -93,16 +93,7 @@ const drain = async (now = NOW) => {
   }
   throw new Error("The archive never finished.");
 };
-/** One sweep per shard, so every key is visited whatever its first character is. */
-const sweepAll = async (from: Date) => {
-  const results = [];
-  for (let i = 0; i < 16; i += 1)
-    results.push(await sweepHistoryArchive(db, history, new Date(from.getTime() + i * 864e5)));
-  return {
-    missing: results.reduce((sum, r) => sum + r.missing, 0),
-    deleted: results.reduce((sum, r) => sum + r.deleted, 0),
-  };
-};
+const sweep = (at: Date) => sweepHistoryArchive(db, history, at);
 
 describe("history archive", () => {
   it("does nothing while it is switched off", async () => {
@@ -228,7 +219,7 @@ describe("history archive", () => {
     expect((await getScanReport(db, scan!.id, history))?.auditId).toBe(scan!.id);
 
     await history.delete(archive!.objectKey);
-    expect(await sweepAll(NOW)).toMatchObject({ missing: 1 });
+    expect(await sweep(NOW)).toMatchObject({ missing: 1 });
     await expect(restoreArchive(db, history, archive!)).rejects.toThrow(HistoryUnavailableError);
     expect(domainId).toBe(archive!.domainId);
   });
@@ -258,10 +249,10 @@ describe("history archive", () => {
     const all = await keys();
     await db.run(sql`DELETE FROM scans WHERE domain_id=${domainId}`);
     await db.run(sql`DELETE FROM domains WHERE id=${domainId}`);
-    expect(await sweepAll(NOW)).toEqual({ missing: 0, deleted: 0 });
+    expect(await sweep(NOW)).toMatchObject({ missing: 0, deleted: 0 });
     expect(await keys()).toEqual(all);
-    const later = new Date(NOW.getTime() + 48 * 864e5);
-    expect((await sweepAll(later)).deleted).toBeGreaterThan(0);
+    const later = new Date(NOW.getTime() + 31 * 864e5);
+    expect((await sweep(later)).deleted).toBeGreaterThan(0);
     const left = await keys();
     expect(left.length).toBeGreaterThan(0);
     expect(left.every((key) => key.includes(kept.domainId))).toBe(true);
@@ -274,12 +265,12 @@ describe("history archive", () => {
     const records = await db.select().from(schema.historyArchives);
     await db.run(sql`UPDATE scans SET archive_id=NULL`);
     await db.run(sql`DELETE FROM history_archives`);
-    await sweepAll(NOW);
+    await sweep(NOW);
     expect(await total("history_archive_orphans")).toBe(records.length);
     // Time Travel puts the records back within the 30-day window.
     await db.insert(schema.historyArchives).values(records);
-    const later = await sweepAll(new Date(NOW.getTime() + 48 * 864e5));
-    expect(later).toEqual({ missing: 0, deleted: 0 });
+    const later = await sweep(new Date(NOW.getTime() + 31 * 864e5));
+    expect(later).toMatchObject({ missing: 0, deleted: 0 });
     expect(await total("history_archive_orphans")).toBe(0);
   });
 

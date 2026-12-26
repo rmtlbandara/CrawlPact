@@ -47,6 +47,21 @@ facts.
 | CrawlPact does not require installation                                                    | `verified-boundary` — SaaS, browser-based, no agent/plugin exists                                |
 | CrawlPact does not require server/traffic-log access for policy auditing                   | `verified-boundary` — scanner only performs public HTTP requests, `packages/scanner`             |
 
+### Growth release (SRS §42)
+
+These may be used once the release is verified in production. The wording matters.
+
+| Say                                                                               | Do not say                                                    | Evidence                                             |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------- |
+| Finds published settings that can keep pages out of AI search                     | Gets you into, or ranks you in, ChatGPT, Gemini or Perplexity | `packages/readiness`, `/scoring/`                    |
+| Blocking AI training does not lower the readiness score                           | You should block (or allow) training                          | `packages/readiness/src/assess.ts` tests             |
+| Compares your site with one other public site, with the same checks               | Beats your competitors                                        | SRS §42.3                                            |
+| Shows policy changes beside the numbers you import                                | Proves that a change raised or lowered traffic                | "This does not prove a cause" on every such chart    |
+| Reads log files in your browser. The file is not uploaded                         | Detects or blocks bots                                        | `packages/readiness/src/logs.ts`, no network request |
+| Warns before a release that would block AI search. Advisory unless you enforce it | Prevents outages, or protects your site                       | `packages/guard`                                     |
+| Reports are prepared on a schedule and can be emailed to a confirmed address      | Every email arrives                                           | `report_schedules`, outbox                           |
+| Import your Search Console or Bing export                                         | Connects to Search Console or Bing                            | RISK-068                                             |
+
 ## Qualified claims — required wording
 
 Use qualifying language for any claim not fully verified as a current fact:

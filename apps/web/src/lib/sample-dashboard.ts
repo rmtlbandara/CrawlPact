@@ -39,7 +39,7 @@ function page(origin: string, path: string, kind: PageObservation["kind"], head 
     },
     signals: extractPageSignals(
       `<html lang="en"><head><title>Sample</title>${head}</head><body><h1>Sample</h1><p>${words}</p>
-       <a href="/pricing">Pricing</a><a href="/services">Services</a><a href="/guide">Guide</a></body></html>`,
+       <a href="${origin}/pricing">Pricing</a><a href="/services">Services</a><a href="/guide">Guide</a></body></html>`,
       null,
     ),
   } satisfies PageObservation;

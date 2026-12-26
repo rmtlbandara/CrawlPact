@@ -179,6 +179,14 @@ This is the R2 adoption the "Store in R2 (deferred — no current candidate)" se
 to eventually happen — its inventory should be read alongside this section now that one real
 object type exists.
 
+## 2026-12-26: old scan evidence may move to R2
+
+Revisit trigger: the realistic buyer mix reaches the 5 GB action point (`SCAN_CAPACITY_BUDGET.md` §7).
+Migration 0058 moves `scan_resources` and `baseline_verifications` rows older than about 120 days to
+a private bucket, one compressed object per site and month, when `history_archive_mode` is on. These
+rows never change, belong to one site and are read rarely. Everything that is queried across rows
+(accounts, scans, scores, findings, usage, billing, change events) stays in D1. Decision: ADR-0014.
+
 ## Related documents
 
 - `docs/deployment/CLOUDFLARE_ARCHITECTURE_AUDIT.md` — Phase 1 evidence this policy is built on.

@@ -855,6 +855,8 @@ function growthRules(now: Date) {
   return {
     expired_leads: [s.leads, lt(s.leads.expiresAt, nowIso)],
     expired_prospects: [s.prospects, lt(s.prospects.expiresAt, nowIso)],
+    // Kept as long as a prospect result: both hold an assessment of a site as it was that day.
+    expired_comparisons: [s.peerComparisons, lt(s.peerComparisons.createdAt, daysAgo(180, now))],
     expired_performance_imports: [
       s.performanceImports,
       lt(s.performanceImports.periodEnd, daysAgo(490, now).slice(0, 10)),
@@ -904,6 +906,7 @@ const CATEGORIES = [
   "history_archive_sweep",
   "expired_leads",
   "expired_prospects",
+  "expired_comparisons",
   "expired_performance_imports",
   "expired_client_portals",
   "expired_report_deliveries",
@@ -1006,6 +1009,7 @@ export async function runDataRetentionPurge(
     },
     expired_leads: purge("expired_leads"),
     expired_prospects: purge("expired_prospects"),
+    expired_comparisons: purge("expired_comparisons"),
     expired_performance_imports: purge("expired_performance_imports"),
     expired_client_portals: purge("expired_client_portals"),
     expired_report_deliveries: purge("expired_report_deliveries"),

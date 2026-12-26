@@ -1,5 +1,8 @@
 # Phase 09 — Client Entity Decision Gate
 
+> **Superseded in part, 2026-12-26.** [ADR-0014](../architecture/adr/ADR-0014-GROWTH-RELEASE.md) adds a
+> read-only client page behind a private link. There is still no client entity, account or login.
+
 ## Question
 
 Is a first-class `clients` entity, distinct from `domain_groups`, necessary?

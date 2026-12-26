@@ -20,6 +20,8 @@ export { summarizeImports } from "./summary";
 export type { PerformanceSummary, StoredImport } from "./summary";
 
 const MAX_IMPORTS_PER_SITE = 60;
+/** Imports are the only customer files in the database, so an account has a size limit too. */
+const MAX_ACCOUNT_BYTES = 25_000_000;
 
 export async function saveImport(
   db: Database,
@@ -63,6 +65,15 @@ export async function saveImport(
     );
   if (existing.length >= MAX_IMPORTS_PER_SITE)
     throw new ApiError("VALIDATION_FAILED", "Delete an older import first. A site keeps up to 60.");
+  const [stored] = await db
+    .select({ bytes: sql<number>`coalesce(sum(length(${t.rowsJson})), 0)` })
+    .from(t)
+    .where(eq(t.userId, input.userId));
+  if ((stored?.bytes ?? 0) + rowsJson.length > MAX_ACCOUNT_BYTES)
+    throw new ApiError(
+      "VALIDATION_FAILED",
+      "Your imports have reached the 25 MB account limit. Delete an older import first.",
+    );
   const id = crypto.randomUUID();
   await db
     .insert(t)

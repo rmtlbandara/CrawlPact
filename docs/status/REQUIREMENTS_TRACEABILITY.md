@@ -129,6 +129,23 @@ the release is verified live.
 
 The AppSumo offer extends the account, billing and monitoring requirements. Migration 0051 and the account-aware plan resolver implement four lifetime tiers, verified signed event delivery, buyer proof and isolated partner tests. The AppSumo D1 integration suite covers redemption, stale and duplicate events, plan limits, refunds and retention. The aggregate Paddle webhook suite covers cancellation with a surviving lifetime license, and an AppSumo refund with a surviving Paddle subscription through the retention grace period. A production refund alongside a genuinely paid subscription has not been observed. Migration 0052 preserves the advertised monthly rescans after a lifetime buyer saves the initial audit baseline. Migration 0053 preserves signed evidence for held events and indexes bound license reads. Native workerd OAuth, returning-buyer reauthentication, recovery, scheduled monitoring and D1 read budgets have regression coverage. Production fulfillment and external buyer activation require separate partner evidence. See [ADR-0013](../architecture/adr/ADR-0013-APPSUMO-LIFETIME-GRANTS.md).
 
+## Growth release (SRS §42)
+
+`growth` below is `apps/web/tests/integration/growth-release.integration.test.ts`.
+
+| Requirement                    | Code                                                                                             | Tests                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| §42.1 Readiness                | `packages/readiness/src/assess.ts`, `apps/web/src/lib/readiness/service.ts`                      | `packages/readiness` unit tests, `growth`                                        |
+| §42.2 Prospects, hosted, leads | `lib/readiness/prospects.ts`, `prospect-pages.ts`, `pages/check`, `pages/embed`                  | `growth`, `e2e/growth.spec.ts`                                                   |
+| §42.3 Comparison               | `lib/readiness/prospects.ts`, `pages/app/compare`                                                | `packages/readiness` unit tests, `growth`                                        |
+| §42.4 Performance imports      | `lib/readiness/performance.ts`, `summary.ts`                                                     | `packages/readiness` unit tests, `growth`                                        |
+| §42.5 Fixes, important pages   | `packages/readiness`, `components/growth/ReadinessReport.tsx`                                    | `packages/readiness` unit tests, `growth`                                        |
+| §42.6 Reports and portals      | `lib/readiness/reports.ts`, `portals.ts`, `pdf.ts`, `email.ts`, `schedule.ts`                    | `growth`, `e2e/growth.spec.ts`                                                   |
+| §42.7 Log analysis             | `packages/readiness/src/logs.ts`, `components/growth/LogTool.tsx`                                | `packages/readiness` unit tests, `a11y/growth.spec.ts`                           |
+| §42.8 Change guard             | `packages/guard`, `packages/readiness/src/guard.ts`, `pages/api/v1`, `lib/readiness/webhooks.ts` | `packages/guard`, `scripts/build-downloads.test.mjs`, `e2e/growth-tools.spec.ts` |
+| §42.9 Entitlements             | migration 0057, `lib/plan.ts`, `lib/feature-usage.ts`                                            | `growth`                                                                         |
+| §42.10 Storage                 | migration 0058, `lib/history-archive.ts`                                                         | `history-archive.integration.test.ts`                                            |
+
 ## How to update this document
 
 When a requirement's implementation state changes, update its row in the same change — not as a

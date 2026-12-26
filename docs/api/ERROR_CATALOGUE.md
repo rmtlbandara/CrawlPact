@@ -100,3 +100,11 @@ Every error response has the shape:
 | `IDEMPOTENCY_CONFLICT`      |         409 | The same `Idempotency-Key` was reused with a different request payload.                                                                                                          |
 | `BASELINE_APPROVAL_INVALID` |         400 | The approval was missing the explicit confirmation statement, or its reference (fix pack, scenario or scan) is not usable.                                                       |
 | `BASELINE_CONFLICT`         |         409 | The active baseline changed while this approval was in flight; reload and approve again.                                                                                         |
+
+## Growth release (December 2026, ADR-0014)
+
+| Code                     | HTTP status | Meaning                                                                                                                                         |
+| ------------------------ | ----------: | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FEATURE_QUOTA_EXCEEDED` |         429 | The monthly allowance for prospect audits or comparisons is used up. It resets on the first day of the next UTC month. Saved results stay open. |
+| `PLAN_FEATURE_REQUIRED`  |         403 | The plan does not include this feature. The message names the plan that does.                                                                   |
+| `EVIDENCE_UNAVAILABLE`   |         422 | The website, or an archived report, could not be read. It is never reported as a pass or as "no robots.txt". A reserved allowance is returned.  |

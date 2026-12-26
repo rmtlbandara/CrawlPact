@@ -1,7 +1,7 @@
 import { ApiError } from "@crawlpact/core";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
-import { eq, inArray, like, sql } from "drizzle-orm";
+import { eq, inArray, like, lt, sql } from "drizzle-orm";
 import { EXPORT_MAX_VERIFICATIONS_PER_BASELINE } from "./policy/export";
 import { getIntConfig, getStringConfig } from "./runtime-config";
 
@@ -26,7 +26,8 @@ const HOT_DAYS = 120;
 const HOT_SCANS = 30;
 /** D1 Time Travel can restore 30 days back, so an unreferenced object is kept that long. */
 const ORPHAN_DAYS = 30;
-const RESTORE_CHUNK = 100;
+/** D1 binds at most 100 values in one statement. */
+const DELETE_CHUNK = 100;
 const PREFIX = "history/";
 
 type ResourceRow = typeof schema.scanResources.$inferSelect;
@@ -352,60 +353,59 @@ export async function archivedResources(
 export type HistorySweepResult = { checked: number; missing: number; deleted: number };
 
 /**
- * Daily check of one sixteenth of the bucket: every manifest has its object, and an object no
- * manifest names (a failed run, a deleted domain, an expired archive) is deleted 30 days after it
- * was first seen. A missing object is reported, never repaired by guessing.
+ * Daily check of the bucket: every record has its file, and a file no record names (a failed run, a
+ * deleted domain, an expired archive) is deleted 30 days after it was first seen. A missing file is
+ * reported, never repaired by guessing. Keys start with a random UUID, so its first character
+ * splits the work into sixteen parts that fit in memory.
  */
 export async function sweepHistoryArchive(
   db: Database,
   bucket: R2Bucket,
   now: Date = new Date(),
 ): Promise<HistorySweepResult> {
-  const shard = (Math.floor(now.getTime() / 864e5) % 16).toString(16);
-  const prefix = `${PREFIX}${shard}`;
-  const manifests = await db
-    .select({ key: schema.historyArchives.objectKey })
-    .from(schema.historyArchives)
-    .where(like(schema.historyArchives.objectKey, `${prefix}%`));
-  const known = new Set(manifests.map((row) => row.key));
-  const seen = new Set<string>();
-  const unreferenced: string[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await bucket.list({ prefix, cursor });
-    for (const { key } of page.objects) {
-      seen.add(key);
-      if (!known.has(key)) unreferenced.push(key);
-    }
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
-
   const o = schema.historyArchiveOrphans;
-  const list = JSON.stringify(unreferenced);
-  await db
-    .delete(o)
-    .where(
-      sql`${like(o.objectKey, `${prefix}%`)} AND ${o.objectKey} NOT IN (SELECT value FROM json_each(${list}))`,
+  const result: HistorySweepResult = { checked: 0, missing: 0, deleted: 0 };
+  for (const part of "0123456789abcdef") {
+    const prefix = `${PREFIX}${part}`;
+    const seen = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const page = await bucket.list({ prefix, cursor });
+      for (const { key } of page.objects) seen.add(key);
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+    // Records are read after the files, so a file written meanwhile is never seen as unreferenced.
+    const records = await db
+      .select({ key: schema.historyArchives.objectKey })
+      .from(schema.historyArchives)
+      .where(like(schema.historyArchives.objectKey, `${prefix}%`));
+    const known = new Set(records.map((row) => row.key));
+    result.checked += seen.size;
+    for (const { key } of records) {
+      // A record can be newer than the listing, so look for its file once more before reporting.
+      if (!seen.has(key) && !(await bucket.head(key))) result.missing += 1;
+    }
+    const list = JSON.stringify([...seen].filter((key) => !known.has(key)));
+    await db
+      .delete(o)
+      .where(
+        sql`${like(o.objectKey, `${prefix}%`)} AND ${o.objectKey} NOT IN (SELECT value FROM json_each(${list}))`,
+      );
+    await db.run(
+      sql`INSERT OR IGNORE INTO history_archive_orphans (object_key, found_at)
+        SELECT value, ${now.toISOString()} FROM json_each(${list})`,
     );
-  await db.run(
-    sql`INSERT OR IGNORE INTO history_archive_orphans (object_key, found_at)
-      SELECT value, ${now.toISOString()} FROM json_each(${list})`,
-  );
+  }
   const due = await db
     .select({ key: o.objectKey })
     .from(o)
-    .where(
-      sql`${like(o.objectKey, `${prefix}%`)} AND ${o.foundAt} < ${new Date(now.getTime() - ORPHAN_DAYS * 864e5).toISOString()}`,
-    )
-    .limit(RESTORE_CHUNK * 10);
-  for (let i = 0; i < due.length; i += RESTORE_CHUNK) {
-    const keys = due.slice(i, i + RESTORE_CHUNK).map((row) => row.key);
+    .where(lt(o.foundAt, new Date(now.getTime() - ORPHAN_DAYS * 864e5).toISOString()))
+    .limit(DELETE_CHUNK * 100);
+  for (let i = 0; i < due.length; i += DELETE_CHUNK) {
+    const keys = due.slice(i, i + DELETE_CHUNK).map((row) => row.key);
     await bucket.delete(keys);
     await db.delete(o).where(inArray(o.objectKey, keys));
   }
-  return {
-    checked: seen.size,
-    missing: manifests.filter((row) => !seen.has(row.key)).length,
-    deleted: due.length,
-  };
+  result.deleted = due.length;
+  return result;
 }

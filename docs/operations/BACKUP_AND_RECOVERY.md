@@ -35,10 +35,22 @@ an object-versioning decision, accidental-deletion protection, an orphan/missing
 procedure reconciling R2 keys against their D1 metadata rows, and a restore procedure — none of
 which exist today because there is nothing to restore.
 
+**History archive, 2026-12-26.** The `HISTORY_ARCHIVE` bucket holds evidence that is no longer in D1,
+so it is part of the backup picture:
+
+- **Integrity:** every file has a SHA-256 and a row count in D1. Both are checked when it is
+  written, and the checksum again on every read.
+- **Accidental deletion:** application code deletes only files that no record names, 30 days after it
+  first sees them. That matches D1 Time Travel on Workers Paid.
+- **Missing files:** the daily retention job compares every record with the bucket and reports a
+  missing file as `retention.job_degraded`.
+- **Restore:** `history_archive_mode = restore` puts the rows back in D1. A D1 restore and the bucket
+  agree for 30 days. Steps are in `STORAGE_EXPANSION_RUNBOOK.md`.
+
 ## What is not backed up by the platform
 
-Nothing outside D1 needs backing up in this architecture: there is no separate file store for
-scan snapshots (they live in `scan_resources.snapshot_text`, inside D1) and no external
+Apart from the logos and the history archive above, nothing outside D1 needs backing up in this
+architecture: there is no other file store for scan snapshots (they live in `scan_resources.snapshot_text`, inside D1) and no external
 database. This is a deliberate simplicity benefit of the single-D1-database architecture
 (ADR-0001/0002), reaffirmed as still true by the 2026-07-26 Cloudflare architecture audit
 (`docs/deployment/CLOUDFLARE_ARCHITECTURE_AUDIT.md`).

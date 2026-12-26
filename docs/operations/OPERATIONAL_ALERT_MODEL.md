@@ -66,6 +66,14 @@ Runs once per day, from the same `scheduled()` invocation as the other daily job
 | `billing.paddle_api_key_permissions`     | critical           | Latest key check: the key lacks `customer_portal_session.write` or `subscription.write`                  |
 | `billing.paddle_api_key_expiring`        | warning → critical | Key `expires_at` within 14 days (critical within 3 days, or already expired)                             |
 | `billing.paddle_api_key_exposed`         | critical           | Paddle secret scanning set `exposed_at` on the key                                                       |
+| `deliveries.queue_age`                   | critical           | A webhook or email has been due for 3 hours or more                                                      |
+| `deliveries.stopped`                     | warning            | ≥5 deliveries stopped in the last 24 hours                                                               |
+| `storage.database_size`                  | warning → critical | The D1 database holds 4 GB (critical at 5 GB) of its fixed 10 GB                                         |
+
+The two `deliveries.*` alerts are handled in `GROWTH_RELEASE_RUNBOOK.md` and `storage.database_size`
+in `STORAGE_EXPANSION_RUNBOOK.md`. All three belong to the operator on `/admin/operations`, are
+raised once while the condition lasts, and clear by themselves on the next evaluation after it ends.
+A missing archived file raises `retention.job_degraded`.
 
 The four `billing.paddle_api_key_*` alerts come from the `paddle_api_key_check` job (RISK-060
 follow-up, 2026-12-08). Once a day, and only when `BILLING_ENABLED=true`, the Worker calls the

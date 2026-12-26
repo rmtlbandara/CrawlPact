@@ -41,6 +41,31 @@ permissions. It never holds the key. Rows older than 90 days are deleted by the 
 | Baseline verifications                            | The owner's plan history retention (30 d / 12 m / 24 m / 36 m)                                                     | ✅ `expired_baseline_verifications` category                                    |
 | Anonymous Scenario Lab input                      | Not stored                                                                                                         | Evaluated in memory; only a hashed-IP `rate_limit` security event is recorded   |
 
+### Growth release (SRS §42, migrations 0057 and 0058)
+
+| Data                                       | Class and purpose                                           | Retention                                                  | Enforcement                                                                       |
+| ------------------------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Readiness results                          | Public website signals                                      | Same as the scan they belong to                            | Cascade from the scan, then `orphaned_readiness_blobs`                            |
+| Goals, important pages, platform           | Customer input                                              | Until changed, or the site is removed                      | Cascade from the domain                                                           |
+| Prospect results                           | Public website signals, customer notes                      | 180 days                                                   | `expired_prospects`                                                               |
+| Contact details from a hosted check        | Personal data. Consent wording and time are stored with it  | 180 days, or when the visitor or the customer removes them | `expired_leads`, `/shared/withdraw/:token`                                        |
+| Comparisons                                | Public website signals                                      | 180 days                                                   | `expired_comparisons`                                                             |
+| Imported search performance                | Customer's own business data. At most 25 MB for one account | 490 days after the period ends                             | `expired_performance_imports`                                                     |
+| Client reports                             | Frozen copy of results                                      | Link 90 days. Row deleted 30 days after it ends            | `expired_report_deliveries`                                                       |
+| Client pages and questionnaire answers     | Customer and client input                                   | Link 180 days. Row deleted 30 days after it ends           | `expired_client_portals`                                                          |
+| Report recipient address                   | Personal data, confirmed by the recipient                   | Until the schedule is deleted                              | Cascade from the user and the domain                                              |
+| Webhook addresses                          | Secret. Encrypted                                           | Until deleted                                              | Cascade from the user                                                             |
+| Access tokens                              | Secret. Only a hash is stored                               | 30 days after they end                                     | `expired_api_tokens`                                                              |
+| Outbound messages                          | Site name, one-line summary, path                           | 30 days after sending. 90 days at most                     | `expired_outbox`                                                                  |
+| Usage counts                               | Metering                                                    | 400 days                                                   | `expired_feature_usage`                                                           |
+| Log files                                  | Never received. The browser reads them                      | Not stored                                                 | n/a                                                                               |
+| Archived scan evidence (private R2 bucket) | Public website signals, baseline results                    | The plan's history period, and up to 31 days more          | `expired_history_archives`, then the file 30 days later (`history_archive_sweep`) |
+
+An archive covers one calendar month, which is why its oldest day can outlive the plan period by up
+to 31 days. When an account is deleted its archive records go in the same purge, and the files are
+deleted 30 days after the next daily check. That is the same window in which D1 Time Travel can still
+restore the database.
+
 A domain's _current_ scan (`domains.last_scan_id`) is always kept regardless of age, even past
 the retention cutoff — deleting it would leave the domain's displayed score/report pointing at a
 row that no longer exists. Only older, superseded scans for that domain are purged.

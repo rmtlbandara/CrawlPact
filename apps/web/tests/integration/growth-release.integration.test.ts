@@ -761,6 +761,65 @@ describe("goals, issues and page risk", () => {
 });
 
 describe("scheduled work and retention", () => {
+  it("keeps one account's imports inside 25 MB", async () => {
+    const u = await user();
+    const d = await site(u.id, "large.example");
+    const t = schema.performanceImports;
+    for (let i = 0; i < 17; i += 1)
+      await db.insert(t).values({
+        id: `large_${i}`,
+        userId: u.id,
+        domainId: d.id,
+        source: "bing_ai",
+        periodStart: "2025-01-01",
+        periodEnd: "2025-01-31",
+        contentHash: `large_${i}`,
+        rowCount: 1,
+        rowsJson: JSON.stringify("x".repeat(1_470_580)),
+        createdAt: now(),
+      });
+    const save = () =>
+      performance.saveImport(db, {
+        userId: u.id,
+        domainId: d.id,
+        origin: d.canonicalOrigin,
+        source: "gsc_ai",
+        text: `page,clicks,impressions\n${d.canonicalOrigin}/a,5,100\n`,
+        periodStart: "2026-12-01",
+        periodEnd: "2026-12-07",
+      });
+    await expect(save()).rejects.toThrow("25 MB account limit");
+    expect(await performance.deleteImport(db, u.id, "large_0")).toBe(true);
+    expect((await save()).duplicate).toBe(false);
+  });
+
+  it("deletes a comparison after 180 days", async () => {
+    const u = await user();
+    const d = await site(u.id, "compared.example");
+    const blob = "c".repeat(64);
+    await db.run(
+      sql`INSERT INTO readiness_blobs(hash,json,byte_length,created_at) VALUES(${blob},'{}',2,${now()})`,
+    );
+    for (const [id, days] of [
+      ["cmp_old", 181],
+      ["cmp_new", 179],
+    ] as const)
+      await db.insert(schema.peerComparisons).values({
+        id,
+        userId: u.id,
+        domainId: d.id,
+        peerOrigin: "https://peer.example",
+        targetHash: blob,
+        peerHash: blob,
+        createdAt: new Date(Date.now() - days * 864e5).toISOString(),
+      });
+    const run = await runDataRetentionPurge(db);
+    expect(run.categories.expired_comparisons.affected).toBe(1);
+    expect((await db.select().from(schema.peerComparisons)).map((row) => row.id)).toContain(
+      "cmp_new",
+    );
+  });
+
   it("finishes a backlog larger than one sweep without moving anyone's cadence", async () => {
     const u = await user("agency");
     const due = "2026-12-20T03:00:00.000Z";
