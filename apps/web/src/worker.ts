@@ -1,6 +1,10 @@
 import { handle } from "@astrojs/cloudflare/handler";
 import { createDb } from "@crawlpact/database";
-import { runMonitoringSweep } from "./lib/monitoring";
+import { runMonitoringCatchUp, runMonitoringSweep } from "./lib/monitoring";
+import { emailDelivery } from "./lib/readiness/email";
+import type { EmailBinding } from "./lib/readiness/email";
+import { runDueSchedules } from "./lib/readiness/reports";
+import { deliverWebhook, dispatchOutbox, liveSend } from "./lib/readiness/webhooks";
 import { runDataRetentionPurge } from "./lib/data-retention";
 import { applyDueScheduledDowngrades } from "./lib/billing/scheduled-downgrades";
 import {
@@ -28,7 +32,7 @@ import { defaultEdgeCache, serveWithEdgeCache } from "./lib/edge-cache";
  * Astro's SSR handler and additionally exports `scheduled`, so the same
  * deployable Worker serves the public site, the same-origin API, and the
  * monitoring/retention/scheduled-plan-change cron trigger declared in
- * wrangler.jsonc.
+ * wrangler.jsonc, plus the hourly trigger described at runHourlyJobs.
  *
  * Monitoring (SRS §25, Step 15), data retention (SRS §34, Step 19), and
  * scheduled plan changes (Phase 6) are separate jobs recorded as separate
@@ -45,6 +49,11 @@ export default {
 
   async scheduled(controller, env, ctx) {
     const db = createDb(env.DB);
+
+    if (controller.cron !== DAILY_CRON) {
+      ctx.waitUntil(runHourlyJobs(env, controller.cron, db));
+      return;
+    }
 
     ctx.waitUntil(runRetentionJob(env, controller.cron, db));
 
@@ -122,6 +131,62 @@ export default {
     ctx.waitUntil(runGrowthCollectionJob(env, controller.cron));
   },
 } satisfies ExportedHandler<Env>;
+
+/** Everything written before the hourly trigger existed belongs to this one. wrangler.jsonc. */
+const DAILY_CRON = "0 3 * * *";
+
+/**
+ * Hourly work (ADR-0014): due client reports, sites the daily sweep left over, then outbound
+ * deliveries, so an event leaves in the run that created it. One row per hour records all three,
+ * and one failing part never stops the next.
+ */
+async function runHourlyJobs(
+  env: Env,
+  cron: string,
+  db: ReturnType<typeof createDb>,
+): Promise<void> {
+  const name = "hourly_jobs";
+  const startedAt = new Date().toISOString();
+  const runId = await startJobRun(env, name, cron, startedAt);
+  const notes: string[] = [];
+  let failed = false;
+  const part = async <T>(label: string, work: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await work();
+    } catch (error) {
+      failed = true;
+      console.error(`${name}: ${label} failed`, { error });
+      notes.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
+  };
+  const maintenance = await isMaintenanceMode(env.DB);
+  if (maintenance) notes.push("Skipped: maintenance mode is active.");
+  const reports = maintenance ? null : await part("reports", () => runDueSchedules(db));
+  const scans =
+    maintenance || env.AUDIT_ENGINE_ENABLED !== "true" || (await isSchedulerPaused(env.DB))
+      ? null
+      : await part("scans", () => runMonitoringCatchUp(db));
+  const send = liveSend(db);
+  const outbox = maintenance
+    ? null
+    : await part("outbox", () =>
+        dispatchOutbox(db, {
+          webhook: (d, row, interrupted) => deliverWebhook(d, row, send, interrupted),
+          email: emailDelivery(env.EMAIL, env.REPORT_EMAIL_FROM),
+        }),
+      );
+  if (reports) notes.push(`reports_due=${reports.due} reports_prepared=${reports.prepared}`);
+  if (outbox) notes.push(`sent=${outbox.sent} retried=${outbox.retried} stopped=${outbox.stopped}`);
+  await finishJobRun(env, runId, name, cron, startedAt, {
+    status: failed ? "completed_with_errors" : "completed",
+    domainsSelected: scans?.domainsSelected,
+    scansCreated: scans?.domainsSelected,
+    scansCompleted: scans?.scansCompleted,
+    scansFailed: scans?.scansFailed,
+    errorSummary: notes.join(" "),
+  });
+}
 
 // Phase 14: each job now writes a "running" row before doing any work, and
 // updates that same row on completion/failure, instead of a single post-hoc
@@ -601,6 +666,8 @@ type Env = {
   PADDLE_API_KEY: string;
   PADDLE_ENVIRONMENT: "sandbox" | "production";
   AGENCY_LOGOS: R2Bucket;
+  EMAIL?: EmailBinding;
+  REPORT_EMAIL_FROM?: string;
   PUBLIC_APP_ENV: string;
   GOOGLE_ANALYTICS_SERVICE_ACCOUNT_JSON?: string;
   GOOGLE_GA4_PROPERTY_ID?: string;

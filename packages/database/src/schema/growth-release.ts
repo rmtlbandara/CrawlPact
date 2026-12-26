@@ -15,7 +15,6 @@ export const readinessAssessments = sqliteTable("readiness_assessments", {
   scanId: text("scan_id")
     .primaryKey()
     .references(() => scans.id, { onDelete: "cascade" }),
-  domainId: text("domain_id").references(() => domains.id, { onDelete: "cascade" }),
   blobHash: text("blob_hash")
     .notNull()
     .references(() => readinessBlobs.hash),
@@ -197,8 +196,7 @@ export const clientPortals = sqliteTable("client_portals", {
   updatedAt: text("updated_at").notNull(),
 });
 
-export type ReportScheduleState =
-  "unverified" | "active" | "paused" | "unsubscribed" | "suppressed";
+export type ReportEmailState = "none" | "unverified" | "verified" | "unsubscribed" | "suppressed";
 
 export const reportSchedules = sqliteTable("report_schedules", {
   id: text("id").primaryKey(),
@@ -208,14 +206,15 @@ export const reportSchedules = sqliteTable("report_schedules", {
   domainId: text("domain_id")
     .notNull()
     .references(() => domains.id, { onDelete: "cascade" }),
-  email: text("email").notNull(),
+  email: text("email"),
+  emailState: text("email_state").notNull().default("none").$type<ReportEmailState>(),
   frequency: text("frequency").notNull().$type<"weekly" | "monthly">(),
   day: integer("day").notNull(),
   hour: integer("hour").notNull(),
   timeZone: text("time_zone").notNull(),
-  state: text("state").notNull().$type<ReportScheduleState>(),
+  state: text("state").notNull().default("active").$type<"active" | "paused">(),
   recipientHash: text("recipient_hash").notNull().unique(),
-  verifySentAt: text("verify_sent_at"),
+  recipientToken: text("recipient_token"),
   verifiedAt: text("verified_at"),
   nextRunAt: text("next_run_at"),
   createdAt: text("created_at").notNull(),

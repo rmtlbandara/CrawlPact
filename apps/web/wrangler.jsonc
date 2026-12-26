@@ -52,12 +52,17 @@
   // Holds only agency-branding logo uploads (docs/data/D1_R2_DATA_PLACEMENT_POLICY.md's
   // 2026-07-30 revisit entry) — nothing else is ever written here.
   "r2_buckets": [{ "binding": "AGENCY_LOGOS", "bucket_name": "crawlpact" }],
+  // Client report email (ADR-0014). The sending domain is a subdomain with its own DKIM, SPF and
+  // DMARC records, so support mail on the apex is not affected. Preview has no binding.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["reports@mail.crawlpact.com"] }],
   "triggers": {
     // Daily at 03:00 UTC. Drives both the monitoring sweep (lib/monitoring.ts
     // — re-scans domains whose monthly/weekly schedule is due) and the data
     // retention purge (lib/data-retention.ts) — see src/worker.ts's
     // `scheduled()` export.
-    "crons": ["0 3 * * *"],
+    // Hourly at minute 17: sites the daily sweep left over, scheduled client reports, and outbound
+    // webhook and email deliveries (worker.ts's runHourlyJobs, ADR-0014).
+    "crons": ["0 3 * * *", "17 * * * *"],
   },
   "vars": {
     "PUBLIC_APP_ENV": "production",
@@ -94,6 +99,7 @@
     "GOOGLE_GA4_PROPERTY_ID": "547512440",
     "GOOGLE_SEARCH_CONSOLE_SITE_URL": "sc-domain:crawlpact.com",
     "CRUX_ORIGIN": "https://crawlpact.com",
+    "REPORT_EMAIL_FROM": "reports@mail.crawlpact.com",
   },
   // Pre-Phase-4 observability step 2 (2026-09-11): enables Cloudflare Workers
   // Logs for Production, mirroring env.preview's already-deployed,

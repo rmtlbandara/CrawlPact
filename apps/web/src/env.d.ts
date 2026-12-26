@@ -47,6 +47,7 @@ type CloudflareRuntimeEnv = {
   GOOGLE_GA4_PROPERTY_ID?: string;
   GOOGLE_SEARCH_CONSOLE_SITE_URL?: string;
   CRUX_ORIGIN?: string;
+  REPORT_EMAIL_FROM?: string;
 };
 
 declare namespace Cloudflare {

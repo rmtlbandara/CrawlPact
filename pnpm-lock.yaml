@@ -120,6 +120,9 @@ importers:
       '@crawlpact/policy':
         specifier: workspace:*
         version: link:../../packages/policy
+      '@crawlpact/readiness':
+        specifier: workspace:*
+        version: link:../../packages/readiness
       '@crawlpact/registry':
         specifier: workspace:*
         version: link:../../packages/registry

@@ -5,11 +5,13 @@ import type { PolicyPreset } from "@crawlpact/policy";
 import { reconcileExpiredReviewerDomains } from "./billing/appsumo";
 import { recordScheduledScanOutcome } from "./domains";
 import { createNotificationOnce, upsertGroupedNotification } from "./notifications";
-import { buildPolicyChangeNotificationIntent } from "./notification-intents";
 import { verifyActiveBaselineAfterScan } from "./policy/baselines";
 import { getActiveRegistry } from "./registry-data";
 import { runAudit } from "./run-audit";
 import { persistScan } from "./persist-scan";
+import { recordReadiness } from "./readiness/service";
+import { sendPolicyChangeNotice } from "./policy-change-notice";
+import { getPlan } from "./plan";
 import { computeNextScanAt } from "./scan-scheduling";
 import { getBlockedTargetPatterns } from "./blocked-targets";
 import { getIntConfig } from "./runtime-config";
@@ -62,8 +64,10 @@ async function claimDueDomains(
   limit: number,
   now: Date,
   claimLockMinutes: number = CLAIM_LOCK_MINUTES,
+  dueBefore: Date = now,
 ): Promise<DomainRow[]> {
   const nowIso = now.toISOString();
+  const dueIso = dueBefore.toISOString();
   const candidates = await db
     .select()
     .from(schema.domains)
@@ -72,7 +76,7 @@ async function claimDueDomains(
         eq(schema.domains.monitoringState, "active"),
         sql`NOT EXISTS(SELECT 1 FROM appsumo_domain_policy p WHERE p.id=${schema.domains.id} AND (p.included=0 OR p.frequency='none' OR p.frequency<>${schema.domains.monitoringFrequency}))`,
         isNull(schema.domains.deletedAt),
-        or(isNull(schema.domains.nextScanAt), lte(schema.domains.nextScanAt, nowIso)),
+        or(isNull(schema.domains.nextScanAt), lte(schema.domains.nextScanAt, dueIso)),
       ),
     )
     .orderBy(asc(schema.domains.nextScanAt))
@@ -94,7 +98,7 @@ async function claimDueDomains(
       .where(
         and(
           eq(schema.domains.id, candidate.id),
-          or(isNull(schema.domains.nextScanAt), lte(schema.domains.nextScanAt, nowIso)),
+          or(isNull(schema.domains.nextScanAt), lte(schema.domains.nextScanAt, dueIso)),
         ),
       )
       .returning({ id: schema.domains.id });
@@ -264,13 +268,7 @@ async function safeNotifyPolicyChange(
   event: GeneratedTimelineEvent,
 ): Promise<void> {
   try {
-    const intent = buildPolicyChangeNotificationIntent(domain, event);
-    if (!intent) return;
-    await createNotificationOnce(db, {
-      userId: domain.ownerUserId,
-      domainId: domain.id,
-      ...intent,
-    });
+    await sendPolicyChangeNotice(db, domain, event);
   } catch (error) {
     console.error("Policy-change notification generation failed", {
       domainId: domain.id,
@@ -409,6 +407,45 @@ export type MonitoringSweepResult = {
 
 export type RunAuditFn = typeof runAudit;
 
+/** The daily sweep's start (03:00 UTC, wrangler.jsonc) that applies at `now`. */
+export function lastDailySweepBoundary(now: Date): Date {
+  const boundary = new Date(now);
+  boundary.setUTCHours(3, 0, 0, 0);
+  if (boundary > now) boundary.setUTCDate(boundary.getUTCDate() - 1);
+  return boundary;
+}
+
+/**
+ * Finishes what the daily sweep could not. The daily sweep takes a fixed batch, so a day with more
+ * due domains than that leaves a backlog. This claims only domains that were already due at that
+ * sweep, and schedules their next scan from it, so cadence does not drift and no domain is scanned
+ * earlier than before. It stops claiming after `timeBudgetMs`.
+ */
+export async function runMonitoringCatchUp(
+  db: Database,
+  options: {
+    now?: Date;
+    timeBudgetMs?: number;
+    concurrency?: number;
+    runAuditFn?: RunAuditFn;
+  } = {},
+): Promise<MonitoringSweepResult> {
+  const startedAt = Date.now();
+  const dueBefore = lastDailySweepBoundary(options.now ?? new Date());
+  const total: MonitoringSweepResult = { domainsSelected: 0, scansCompleted: 0, scansFailed: 0 };
+  while (Date.now() - startedAt < (options.timeBudgetMs ?? 8 * 60_000)) {
+    const batch = await runMonitoringSweep(db, options.runAuditFn, {
+      dueBefore,
+      concurrency: options.concurrency ?? 5,
+    });
+    total.domainsSelected += batch.domainsSelected;
+    total.scansCompleted += batch.scansCompleted;
+    total.scansFailed += batch.scansFailed;
+    if (batch.domainsSelected === 0) break;
+  }
+  return total;
+}
+
 /**
  * `runAuditFn` defaults to the real scanner but is injectable so tests can
  * exercise every bit of orchestration here (claiming, locking, drift
@@ -419,8 +456,11 @@ export type RunAuditFn = typeof runAudit;
 export async function runMonitoringSweep(
   db: Database,
   runAuditFn: RunAuditFn = runAudit,
+  options: { dueBefore?: Date; concurrency?: number } = {},
 ): Promise<MonitoringSweepResult> {
   const now = new Date();
+  // Cadence is anchored to the sweep a domain was due for, not to when a catch-up reached it.
+  const anchor = options.dueBefore ?? now;
   const registry = await getActiveRegistry(db);
   if (!registry) return { domainsSelected: 0, scansCompleted: 0, scansFailed: 0 };
 
@@ -446,11 +486,12 @@ export async function runMonitoringSweep(
   } catch (error) {
     console.error("AppSumo reviewer expiry reconciliation failed", { error });
   }
-  const dueDomains = await claimDueDomains(db, batchSize, now, claimLockMinutes);
+  const dueDomains = await claimDueDomains(db, batchSize, now, claimLockMinutes, options.dueBefore);
+  const samplePages = await getIntConfig(db, "scheduled_page_sample_limit", 10);
   let scansCompleted = 0;
   let scansFailed = 0;
 
-  for (const domain of dueDomains) {
+  const scanOne = async (domain: DomainRow) => {
     const scanId = crypto.randomUUID();
     try {
       const auditResult = await runAuditFn(
@@ -478,8 +519,32 @@ export async function runMonitoringSweep(
       const succeeded =
         auditResult.status === "completed" || auditResult.status === "completed_with_warnings";
       if (succeeded) {
-        await handleScanSuccess(db, domain, scanId, auditResult, registry.registryVersionId, now);
+        await handleScanSuccess(
+          db,
+          domain,
+          scanId,
+          auditResult,
+          registry.registryVersionId,
+          anchor,
+        );
         scansCompleted++;
+        // Injected scanners (tests) have no network, so only the real one gets a page sample.
+        if (runAuditFn === runAudit) {
+          const [owner] = await db
+            .select({ planId: schema.users.planId })
+            .from(schema.users)
+            .where(eq(schema.users.id, domain.ownerUserId))
+            .limit(1);
+          const plan = await getPlan(db, owner?.planId ?? "free", domain.ownerUserId);
+          await recordReadiness(db, {
+            scanId,
+            domainId: domain.id,
+            audit: auditResult,
+            registry,
+            pageLimit: Math.min(plan.importantUrlsPerDomain, samplePages),
+            totalTimeoutMs: 15_000,
+          });
+        }
       } else {
         // A completed audit run that legitimately couldn't reach/parse the
         // target (target_unavailable/incomplete) — target-side, per
@@ -521,7 +586,14 @@ export async function runMonitoringSweep(
       await handleScanFailure(db, domain, scanId, now, "platform", failureThreshold);
       scansFailed++;
     }
-  }
+  };
+
+  const queue = [...dueDomains];
+  await Promise.all(
+    Array.from({ length: Math.max(1, options.concurrency ?? 1) }, async () => {
+      for (let domain = queue.shift(); domain; domain = queue.shift()) await scanOne(domain);
+    }),
+  );
 
   return { domainsSelected: dueDomains.length, scansCompleted, scansFailed };
 }

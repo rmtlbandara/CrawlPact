@@ -23,6 +23,7 @@ import { getActiveRegistry } from "../registry-data";
 import { getPlan } from "../plan";
 import { trackEvent } from "../analytics";
 import { createNotificationOnce } from "../notifications";
+import { enqueueEvent } from "../readiness/webhooks";
 import type { ManualScanOutcome } from "../manual-scan";
 import { loadRetainedRobots } from "./scenarios";
 
@@ -429,6 +430,16 @@ export async function verifyActiveBaselineAfterScan(
       modelVersion: "baseline-verify/1",
     });
     if (created) {
+      const [site] = await db
+        .select({ name: schema.domains.displayName })
+        .from(schema.domains)
+        .where(eq(schema.domains.id, params.domainId))
+        .limit(1);
+      await enqueueEvent(db, params.userId, "policy_change", `baseline:${verification.id}`, {
+        site: site?.name ?? "Your site",
+        summary: `${BASELINE_OUTCOME_LABELS[outcome]}. The live policy no longer matches your approved baseline.`,
+        path: `/app/domains/${params.domainId}/policy/?tab=baseline`,
+      });
       await db
         .update(schema.baselineVerifications)
         .set({ notifiedAt: now })

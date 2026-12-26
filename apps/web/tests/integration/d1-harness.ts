@@ -73,12 +73,16 @@ export async function createD1TestHarness(): Promise<D1TestHarness> {
         domain_groups_enabled, csv_export_enabled, print_ready_report_tier,
         private_atom_feed_enabled, batch_import_limit, agency_branding_enabled,
         scenario_evaluations_per_month, scenario_paths_per_run, saved_scenarios_limit,
-        baseline_revisions_retained
+        baseline_revisions_retained,
+        important_urls_per_domain, peer_comparisons_per_month, prospect_audits_per_month,
+        report_destinations_limit, hosted_pages_limit, widgets_limit, log_analysis_level,
+        client_portal_level, guard_level, performance_imports_enabled, executive_pdf_enabled,
+        portfolio_dashboard_enabled
       ) VALUES
-        ('free', 'Free', 0, 1, 'none', 30, 2, 0, 0, 'basic', 0, 0, 0, 15, 3, 1, 0),
-        ('solo', 'Solo', 7900, 5, 'monthly', 365, 5, 0, 0, 'full', 1, 0, 0, 75, 10, 15, 3),
-        ('pro', 'Pro', 17900, 25, 'weekly', 730, 10, 1, 1, 'full', 1, 10, 0, 300, 25, 100, 5),
-        ('agency', 'Agency', 39900, 100, 'weekly', 1095, 20, 1, 1, 'full', 1, 100, 1, 1200, 50, 500, 10)`,
+        ('free', 'Free', 0, 1, 'none', 30, 2, 0, 0, 'basic', 0, 0, 0, 15, 3, 1, 0, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0),
+        ('solo', 'Solo', 7900, 5, 'monthly', 365, 5, 0, 0, 'full', 1, 0, 0, 75, 10, 15, 3, 5, 10, 20, 3, 1, 0, 2, 1, 1, 1, 1, 1),
+        ('pro', 'Pro', 17900, 25, 'weekly', 730, 10, 1, 1, 'full', 1, 10, 0, 300, 25, 100, 5, 10, 30, 50, 10, 3, 1, 3, 2, 2, 1, 1, 1),
+        ('agency', 'Agency', 39900, 100, 'weekly', 1095, 20, 1, 1, 'full', 1, 100, 1, 1200, 50, 500, 10, 20, 75, 150, 20, 10, 5, 4, 3, 3, 1, 1, 1)`,
     )
     .run();
 

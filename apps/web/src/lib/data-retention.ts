@@ -651,9 +651,31 @@ function purgeOrphanedEvaluationBlobs(
   );
 }
 
+/** Migration 0057: readiness assessments shared by scans, prospects and comparisons. Every
+ * reference is a foreign key, so a blob still in use cannot be deleted. */
+function purgeOrphanedReadinessBlobs(
+  db: Database,
+  dryRun: boolean,
+  chunkSize: number,
+  maxChunks: number,
+): Promise<CategoryResult> {
+  const hash = schema.readinessBlobs.hash;
+  return purgeOrphanedBlobs(
+    db,
+    schema.readinessBlobs,
+    sql`NOT EXISTS (SELECT 1 FROM readiness_assessments a WHERE a.blob_hash = ${hash})
+      AND NOT EXISTS (SELECT 1 FROM prospects p WHERE p.blob_hash = ${hash})
+      AND NOT EXISTS (SELECT 1 FROM peer_comparisons c WHERE c.target_hash = ${hash})
+      AND NOT EXISTS (SELECT 1 FROM peer_comparisons c WHERE c.peer_hash = ${hash})`,
+    dryRun,
+    chunkSize,
+    maxChunks,
+  );
+}
+
 async function purgeOrphanedBlobs(
   db: Database,
-  table: typeof schema.snapshotBlobs | typeof schema.evaluationBlobs,
+  table: typeof schema.snapshotBlobs | typeof schema.evaluationBlobs | typeof schema.readinessBlobs,
   unreferenced: SQL,
   dryRun: boolean,
   chunkSize: number,
@@ -794,6 +816,42 @@ async function purgeExpiredBaselineVerifications(
   return total;
 }
 
+/** Growth release (migration 0057) tables with a fixed lifetime. Client reports, portals and API
+ * tokens stop resolving at once when they expire or are revoked; 30 days later the row goes too. */
+function growthRules(now: Date) {
+  const s = schema;
+  const month = daysAgo(30, now);
+  const nowIso = now.toISOString();
+  return {
+    expired_leads: [s.leads, lt(s.leads.expiresAt, nowIso)],
+    expired_prospects: [s.prospects, lt(s.prospects.expiresAt, nowIso)],
+    expired_performance_imports: [
+      s.performanceImports,
+      lt(s.performanceImports.periodEnd, daysAgo(490, now).slice(0, 10)),
+    ],
+    expired_client_portals: [
+      s.clientPortals,
+      or(lt(s.clientPortals.expiresAt, month), lt(s.clientPortals.revokedAt, month)),
+    ],
+    expired_report_deliveries: [
+      s.reportDeliveries,
+      or(lt(s.reportDeliveries.expiresAt, month), lt(s.reportDeliveries.revokedAt, month)),
+    ],
+    expired_api_tokens: [
+      s.apiTokens,
+      or(lt(s.apiTokens.expiresAt, month), lt(s.apiTokens.revokedAt, month)),
+    ],
+    expired_outbox: [
+      s.outbox,
+      or(
+        and(inArray(s.outbox.state, ["sent", "cancelled"]), lt(s.outbox.createdAt, month)),
+        lt(s.outbox.createdAt, daysAgo(90, now)),
+      ),
+    ],
+    expired_feature_usage: [s.featureUsage, lt(s.featureUsage.createdAt, daysAgo(400, now))],
+  } satisfies Record<string, [SQLiteTable & { id: unknown }, SQL | undefined]>;
+}
+
 const CATEGORIES = [
   "expired_audit_continuations",
   "expired_oauth_intents",
@@ -812,6 +870,16 @@ const CATEGORIES = [
   "expired_group_review_shares",
   "expired_scenario_usage",
   "expired_baseline_verifications",
+  "expired_leads",
+  "expired_prospects",
+  "expired_performance_imports",
+  "expired_client_portals",
+  "expired_report_deliveries",
+  "expired_api_tokens",
+  "expired_outbox",
+  "expired_feature_usage",
+  // After everything that can hold a reference to a blob.
+  "orphaned_readiness_blobs",
 ] as const;
 type Category = (typeof CATEGORIES)[number];
 
@@ -863,6 +931,9 @@ export async function runDataRetentionPurge(
   // never useful once its scan is gone anyway, but purging it first keeps
   // the anonymous-scan purge below from ever needing the migration
   // 0023 CASCADE as anything but a safety net, not the primary mechanism.
+  const rules = growthRules(now);
+  const purge = (rule: keyof typeof rules) => () =>
+    chunkedDelete(db, rules[rule][0], rules[rule][1], dryRun, chunkSize, maxChunks);
   const runners: Record<Category, () => Promise<CategoryResult>> = {
     expired_audit_continuations: () =>
       purgeExpiredAuditContinuations(db, now, dryRun, chunkSize, maxChunks),
@@ -888,6 +959,15 @@ export async function runDataRetentionPurge(
     expired_scenario_usage: () => purgeExpiredScenarioUsage(db, now, dryRun, chunkSize, maxChunks),
     expired_baseline_verifications: () =>
       purgeExpiredBaselineVerifications(db, now, dryRun, chunkSize, maxChunks),
+    expired_leads: purge("expired_leads"),
+    expired_prospects: purge("expired_prospects"),
+    expired_performance_imports: purge("expired_performance_imports"),
+    expired_client_portals: purge("expired_client_portals"),
+    expired_report_deliveries: purge("expired_report_deliveries"),
+    expired_api_tokens: purge("expired_api_tokens"),
+    expired_outbox: purge("expired_outbox"),
+    expired_feature_usage: purge("expired_feature_usage"),
+    orphaned_readiness_blobs: () => purgeOrphanedReadinessBlobs(db, dryRun, chunkSize, maxChunks),
   };
 
   const categories = {} as Record<Category, CategoryResult>;

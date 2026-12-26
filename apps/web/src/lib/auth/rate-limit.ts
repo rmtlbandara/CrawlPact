@@ -45,6 +45,9 @@ export const NAMED_RATE_LIMIT_SCOPES = [
   "agency_logo_upload",
   "scenario_lab_anonymous",
   "policy_data_export",
+  "public_check",
+  "public_form",
+  "api_token",
 ] as const;
 
 /** Anonymous Scenario Lab runs (UTC-day window) — see pages/api/scenario-lab/evaluate.ts. */

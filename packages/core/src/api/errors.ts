@@ -59,6 +59,11 @@ export const ERROR_CODES = [
   "IDEMPOTENCY_CONFLICT",
   "BASELINE_APPROVAL_INVALID",
   "BASELINE_CONFLICT",
+
+  // Growth release (ADR-0014).
+  "FEATURE_QUOTA_EXCEEDED",
+  "PLAN_FEATURE_REQUIRED",
+  "EVIDENCE_UNAVAILABLE",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -118,6 +123,10 @@ export const ERROR_HTTP_STATUS: Record<ErrorCode, number> = {
   IDEMPOTENCY_CONFLICT: 409,
   BASELINE_APPROVAL_INVALID: 400,
   BASELINE_CONFLICT: 409,
+
+  FEATURE_QUOTA_EXCEEDED: 429,
+  PLAN_FEATURE_REQUIRED: 403,
+  EVIDENCE_UNAVAILABLE: 422,
 };
 
 export class ApiError extends Error {

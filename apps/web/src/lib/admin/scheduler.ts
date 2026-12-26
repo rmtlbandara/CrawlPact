@@ -6,7 +6,7 @@ import { getBoolConfig } from "../runtime-config";
 const STUCK_JOB_THRESHOLD_MS = 15 * 60 * 1000;
 const LONG_EXECUTION_THRESHOLD_MS = 5 * 60 * 1000;
 const HIGH_FAILURE_RATE_THRESHOLD = 0.3;
-/** Every job tracked here is declared on the same cron in wrangler.jsonc
+/** Every job tracked here except `hourly_jobs` runs on the daily cron in wrangler.jsonc
  * (currently "0 3 * * *" — once daily) — "missed" means no run at all in
  * more than 2x that interval. Found 2026-09-24 (Phase 4 audit): this had
  * been hardcoded to 1 hour (a stale assumption from when the cron ran more
@@ -17,6 +17,7 @@ const HIGH_FAILURE_RATE_THRESHOLD = 0.3;
  * self-resolving each time the next day's run landed only to refire the day
  * after. Update this if the cron's own interval ever changes. */
 const EXPECTED_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const HOURLY_JOB = "hourly_jobs";
 
 export async function listScheduledJobRuns(db: Database, limit = 100) {
   return db
@@ -47,9 +48,10 @@ export async function detectSchedulerAnomalies(db: Database): Promise<SchedulerA
 
   for (const [jobName, jobRuns] of byJob) {
     const mostRecent = jobRuns[0];
+    const intervalMs = jobName === HOURLY_JOB ? 60 * 60 * 1000 : EXPECTED_INTERVAL_MS;
     if (mostRecent) {
       const ageMs = now - new Date(mostRecent.startedAt).getTime();
-      if (ageMs > EXPECTED_INTERVAL_MS * 2) {
+      if (ageMs > intervalMs * 2) {
         anomalies.push({
           type: "missed",
           jobName,

@@ -1,8 +1,7 @@
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
-import { createNotificationOnce } from "./notifications";
-import { buildPolicyChangeNotificationIntent } from "./notification-intents";
+import { sendPolicyChangeNotice } from "./policy-change-notice";
 
 /**
  * Phase 10 notification reconciliation (§16, §58-59). Recovers a
@@ -90,14 +89,7 @@ export async function reconcileMissingPolicyChangeNotifications(
     // by the same logic to a since-removed subject).
     if (!domain || domain.deletedAt) continue;
 
-    const intent = buildPolicyChangeNotificationIntent(domain, event);
-    if (!intent) continue;
-
-    const { created: wasCreated } = await createNotificationOnce(db, {
-      userId: domain.ownerUserId,
-      domainId: domain.id,
-      ...intent,
-    });
+    const { created: wasCreated } = await sendPolicyChangeNotice(db, domain, event);
     if (wasCreated) created++;
   }
 

@@ -18,6 +18,7 @@
     "@crawlpact/core": "workspace:*",
     "@crawlpact/database": "workspace:*",
     "@crawlpact/policy": "workspace:*",
+    "@crawlpact/readiness": "workspace:*",
     "@crawlpact/registry": "workspace:*",
     "@crawlpact/robots": "workspace:*",
     "@crawlpact/scanner": "workspace:*",

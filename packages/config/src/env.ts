@@ -147,6 +147,8 @@ export const envSchema = z
     GOOGLE_GA4_PROPERTY_ID: z.string().optional(),
     GOOGLE_SEARCH_CONSOLE_SITE_URL: z.string().optional(),
     CRUX_ORIGIN: z.string().optional(),
+    // Client report email (ADR-0014). Absent means the email leg is unavailable; reports still work.
+    REPORT_EMAIL_FROM: z.email().optional(),
   })
   .superRefine((value, ctx) => {
     if (

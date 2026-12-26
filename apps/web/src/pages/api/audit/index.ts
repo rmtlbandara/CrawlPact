@@ -5,6 +5,7 @@ import { getEnv } from "../../../lib/env";
 import { getActiveRegistry } from "../../../lib/registry-data";
 import { runAudit } from "../../../lib/run-audit";
 import { persistScan } from "../../../lib/persist-scan";
+import { recordReadiness } from "../../../lib/readiness/service";
 import { trackEvent } from "../../../lib/analytics";
 import { getBlockedTargetPatterns } from "../../../lib/blocked-targets";
 import { getBoolConfig, getIntConfig } from "../../../lib/runtime-config";
@@ -193,6 +194,15 @@ export const POST: APIRoute = async ({ request }) => {
       },
       auditResult,
     );
+    // A short page sample, so an anonymous audit stays quick.
+    await recordReadiness(db, {
+      scanId,
+      domainId: null,
+      audit: auditResult,
+      registry,
+      pageLimit: 5,
+      totalTimeoutMs: 10_000,
+    });
 
     const succeeded =
       auditResult.status === "completed" || auditResult.status === "completed_with_warnings";

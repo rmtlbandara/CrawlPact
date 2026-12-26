@@ -51,14 +51,12 @@ CREATE TABLE readiness_blobs (
 
 CREATE TABLE readiness_assessments (
   scan_id TEXT PRIMARY KEY NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
-  domain_id TEXT REFERENCES domains(id) ON DELETE CASCADE,
   blob_hash TEXT NOT NULL REFERENCES readiness_blobs(hash),
   model_version TEXT NOT NULL,
   score INTEGER CHECK (score BETWEEN 0 AND 100),
   coverage_percent INTEGER NOT NULL CHECK (coverage_percent BETWEEN 0 AND 100),
   observed_at TEXT NOT NULL
 );
-CREATE INDEX idx_readiness_domain ON readiness_assessments(domain_id, observed_at);
 CREATE INDEX idx_readiness_blob ON readiness_assessments(blob_hash);
 
 -- What the owner says about a site. Never inferred, and never changes the policy score.
@@ -211,23 +209,26 @@ CREATE TABLE client_portals (
 );
 CREATE INDEX idx_client_portals_user ON client_portals(user_id);
 
+-- A schedule always prepares the report and an in-app notice. Email is an extra leg that needs a
+-- recipient who confirmed the address. The recipient's own token is stored encrypted, because each
+-- report email carries the link that stops them.
 CREATE TABLE report_schedules (
   id TEXT PRIMARY KEY NOT NULL,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   domain_id TEXT NOT NULL REFERENCES domains(id) ON DELETE CASCADE,
-  email TEXT NOT NULL,
+  email TEXT,
+  email_state TEXT NOT NULL DEFAULT 'none' CHECK (email_state IN ('none','unverified','verified','unsubscribed','suppressed')),
   frequency TEXT NOT NULL CHECK (frequency IN ('weekly','monthly')),
   day INTEGER NOT NULL CHECK (day BETWEEN 0 AND 28),
   hour INTEGER NOT NULL CHECK (hour BETWEEN 0 AND 23),
   time_zone TEXT NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('unverified','active','paused','unsubscribed','suppressed')),
+  state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active','paused')),
   recipient_hash TEXT NOT NULL UNIQUE,
-  verify_sent_at TEXT,
+  recipient_token TEXT,
   verified_at TEXT,
   next_run_at TEXT,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  UNIQUE (domain_id, email)
+  updated_at TEXT NOT NULL
 );
 CREATE INDEX idx_report_schedules_due ON report_schedules(state, next_run_at);
 CREATE INDEX idx_report_schedules_user ON report_schedules(user_id);
@@ -303,8 +304,8 @@ CREATE INDEX idx_outbox_user ON outbox(user_id, created_at);
 
 -- Operator pause controls. Scheduled email stays off until a sending domain is verified.
 INSERT OR IGNORE INTO runtime_configuration (key, value, value_type, description, min_value, max_value, updated_at) VALUES
-  ('feature_readiness_enabled', 'true', 'boolean', 'AI search readiness assessment after a scan. false = scans run without the page sample; saved results stay readable.', NULL, NULL, '2026-12-26T00:00:00.000Z'),
-  ('feature_prospects_enabled', 'true', 'boolean', 'Prospect audits, peer comparisons, hosted pages and widgets. false = new work is refused; saved results stay readable.', NULL, NULL, '2026-12-26T00:00:00.000Z'),
+  ('feature_readiness_enabled', 'true', 'boolean', 'AI search readiness assessment after a scan. false = scans run without the page sample and saved results stay readable.', NULL, NULL, '2026-12-26T00:00:00.000Z'),
+  ('feature_prospects_enabled', 'true', 'boolean', 'Prospect audits, peer comparisons, hosted pages and widgets. false = new work is refused and saved results stay readable.', NULL, NULL, '2026-12-26T00:00:00.000Z'),
   ('feature_webhooks_enabled', 'true', 'boolean', 'Outbound webhook delivery. false = events stay queued.', NULL, NULL, '2026-12-26T00:00:00.000Z'),
   ('feature_report_email_enabled', 'false', 'boolean', 'Report email delivery. Turn on only after the sending domain is verified and a controlled delivery has arrived.', NULL, NULL, '2026-12-26T00:00:00.000Z'),
   ('scheduled_page_sample_limit', '10', 'integer', 'Most important pages checked per site in a scheduled scan.', 0, 20, '2026-12-26T00:00:00.000Z');
