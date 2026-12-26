@@ -1136,6 +1136,10 @@ summary through the research correction process, or record that an immutable pub
   has not been run inside Claude Code or Codex.
 - Webhook messages for Slack, Discord and Teams follow the providers' published formats. Delivery to
   a real workspace needs one that the company owns.
+- The paid plans passed on Preview only. In production they need a temporary grant from a Super Admin
+  with a passkey. Until then, public text must not say that they were tested in production.
+- The change guard passed ten local cases with the live download. It has not run in a hosted pull
+  request, and not from a fork.
 - An email whose outcome is unknown is never sent twice, so a recipient can miss one report. The
   report is still in the app.
 - A widget has a fixed height. A site that makes the frame smaller gets a scroll bar inside it.
