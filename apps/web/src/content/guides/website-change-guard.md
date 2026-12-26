@@ -39,11 +39,11 @@ The guard only reports by default, so it never stops a build. Add `--enforce` wh
 
 <div class="table-scroll" role="region" aria-label="Exit codes" tabindex="0">
 
-| Code | Meaning                                             | When                              |
-| ---- | --------------------------------------------------- | --------------------------------- |
-| 0    | Pass, or a warning                                  | Also every report without enforce |
-| 1    | Critical: search crawlers can lose access           | With `--enforce`                  |
-| 2    | Wrong command, file, token or site                  | Always                            |
+| Code | Meaning                                                             | When                              |
+| ---- | ------------------------------------------------------------------- | --------------------------------- |
+| 0    | Pass, or a warning                                                  | Also every report without enforce |
+| 1    | Critical: search crawlers can lose access                           | With `--enforce`                  |
+| 2    | Wrong command, file, token or site                                  | Always                            |
 | 3    | No evidence, for example the site or both saved pages gave an error | With `--enforce`                  |
 
 </div>
