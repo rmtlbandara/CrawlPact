@@ -16,7 +16,8 @@ the "Production deployment" entries below for the established pattern).
 
 ### Added
 
-- `/demo/`: a 90-second video with captions and a transcript, and nine labelled screens.
+- `/demo/`: a 90-second video with captions and a transcript, and nine labelled screens. The Worker
+  answers byte ranges for our MP4 files, which Safari needs to play them.
 - Guides for a website that is missing from ChatGPT search, for agencies that sell AI search checks,
   and for Next.js and Astro.
 
