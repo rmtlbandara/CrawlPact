@@ -38,12 +38,16 @@ async function check(page: Page, paths: string[]) {
 test("public growth pages", async ({ page }) => {
   test.setTimeout(180_000);
   await check(page, [
+    "/",
     "/check/",
     "/sample-dashboard/",
     "/tools/robots-txt-editor/",
     "/tools/ai-training-preference-checker/",
     "/tools/ai-search-readiness-checker/",
     "/guides/website-change-guard/",
+    "/scoring/",
+    "/privacy/",
+    "/for/agencies/",
   ]);
 });
 

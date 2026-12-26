@@ -5,20 +5,20 @@
  * section instead of two adjacent ones repeating the same point. Every capability listed is live
  * (domain groups, batch import, monitoring, agency-branded shares — see
  * docs/brand/CLAIMS_AND_MESSAGING_GUIDE.md and components/app/DomainsManager.tsx /
- * ShareReportDialog.tsx). No client portal, team-role, or ownership-verification functionality is
- * implied, since none exists. Audience cards come from the `verticals` collection, so they can
+ * ShareReportDialog.tsx). No team-role or ownership-verification functionality is implied, since
+ * none exists. Audience cards come from the `verticals` collection, so they can
  * never list a page that is not published.
  */
 import { getCollection } from "astro:content";
 import { ArrowRight } from "lucide-react";
 
 const WORKFLOW_STEPS = [
-  "Audit client domains",
-  "Establish policy baselines",
-  "Identify conflicts and unspecified rules",
-  "Apply client-approved recommendations",
-  "Monitor website and registry changes",
-  "Share or export evidence",
+  "Check a prospect's site",
+  "Share a private result",
+  "Agree the first fixes",
+  "Watch the client's site",
+  "Compare with a competitor",
+  "Send a regular report",
 ];
 
 const VERTICAL_ORDER = ["agencies", "publishers", "saas-and-documentation", "web-developers"];
@@ -33,11 +33,11 @@ const verticals = VERTICAL_ORDER.map((id) => allVerticals.find((v) => v.id === i
     <div>
       <p class="cp-eyebrow text-brand-300">For agencies and multi-site teams</p>
       <h2 id="agency-heading" class="mt-3 text-h2 text-balance xl:text-h2-lg">
-        Govern crawler policy across every client website.
+        Win the client, fix the problem, prove the result.
       </h2>
       <p class="mt-4 text-body-lg text-neutral-300">
-        Save every client domain in one place, apply objective-based recommendations, and monitor
-        for website or registry changes — without exposing internal tooling to clients.
+        Check a prospect without using a saved-domain slot. Turn the result into a report they can
+        read, then watch the site after they say yes.
       </p>
       <ol class="mt-8 grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {
@@ -60,10 +60,10 @@ const verticals = VERTICAL_ORDER.map((id) => allVerticals.find((v) => v.id === i
           </dd>
         </div>
         <div>
-          <dt class="text-card-heading text-white">Client-ready sharing</dt>
+          <dt class="text-card-heading text-white">Reports and client pages</dt>
           <dd class="mt-1 text-supporting text-neutral-300">
-            Share a report with your agency name and logo. Methodology and limitations always stay
-            visible; branding never replaces them.
+            Share a private report or client page with your agency name and logo. How we check, and
+            what a check cannot show, always stay visible.
           </dd>
         </div>
       </dl>

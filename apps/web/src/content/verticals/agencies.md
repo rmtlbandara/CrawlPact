@@ -18,18 +18,18 @@ risks:
   - title: "The registry moves too"
     body: "A newly documented crawler token, or a corrected purpose classification, can change what a client's unchanged policy now means."
 workflow:
+  - title: "Check a prospect first"
+    body: "See a prospect's first problem without using a saved-domain slot. Send a private result, or put a free check on your own website."
   - title: "Audit each client domain"
-    body: "A full, source-cited evaluation of what the site tells search, training, retrieval and agent crawlers — run the same way on every plan."
-  - title: "Establish a baseline"
-    body: "The audited state becomes the reference point for future change detection."
+    body: "A full, source-cited evaluation of what the site tells search, training, retrieval and agent crawlers — run the same way on every plan. The first result is the reference for later changes."
   - title: "Find conflicts and gaps"
     body: "Where a robots.txt rule, meta directive and header disagree, or where a crawler's access isn't addressed at all."
   - title: "Apply client-approved changes"
     body: "CrawlPact surfaces findings and evidence. What to change is always the client's and agency's decision — never an automated action."
   - title: "Monitor the portfolio"
     body: "Scheduled rechecks detect a change to the website's own configuration and a change to CrawlPact's verified crawler registry."
-  - title: "Share or export evidence"
-    body: "A private, revocable report link — agency-branded on the Agency plan — or a CSV export for a client deliverable."
+  - title: "Send the result"
+    body: "A private report link you can end at any time, with your brand on the Agency plan. You can also set a weekly or monthly report, or give a client one private page for all of their sites."
 boundary:
   does:
     - "Reads the public robots.txt, meta and header signals each client site publishes"
@@ -37,7 +37,7 @@ boundary:
     - "Rechecks saved domains on a schedule and flags what changed — on the site or in the registry"
   doesNot:
     - "Change a client's website — applying a recommendation is always a manual step"
-    - "Provide a client-facing portal, per-seat team roles or an automated cross-domain comparison dashboard"
+    - "Give each member of your team a separate login or role"
     - "Verify domain ownership — an agency account is a single login managing its own saved domains"
     - "Monitor daily or in real time — the fastest automatic cadence on any plan is weekly"
   note: "Agency branding never replaces or hides CrawlPact's methodology and limitations disclosure on a shared report — a report's credibility depends on it being there."
@@ -56,7 +56,7 @@ relatedGuideSlugs:
     "robots-txt-rule-not-blocking-a-crawler",
   ]
 publishedDate: "2026-08-04"
-updatedDate: "2026-10-04"
+updatedDate: "2026-12-26"
 ---
 
 ## Why this is different for an agency

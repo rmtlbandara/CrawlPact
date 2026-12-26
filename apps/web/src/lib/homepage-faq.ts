@@ -59,6 +59,12 @@ export const HOMEPAGE_FAQ: FaqItem[] = [
       "Registry changes are published as versioned releases. Saved domains can be re-evaluated against a new release, and reports distinguish registry-driven changes from changes to your own website.",
   },
   {
+    value: "readiness-score",
+    title: "What does the AI search readiness score show?",
+    content:
+      "It shows whether technical settings stop AI search crawlers from finding, reading or showing your pages. It does not show that a crawler visited, that a page is indexed, or that an AI answer will quote you. We show no score when we have too little evidence.",
+  },
+  {
     value: "unspecified",
     title: 'What does "no explicit rule" mean?',
     content:
@@ -80,6 +86,6 @@ export const HOMEPAGE_FAQ: FaqItem[] = [
     value: "monitoring",
     title: "How do paid monitoring and notifications work?",
     content:
-      "Paid plans schedule recurring scans (monthly or weekly, by plan) and surface changes through an in-app notification centre and a private Atom feed — CrawlPact does not send email or SMS.",
+      "Paid plans schedule recurring scans (monthly or weekly, by plan) and surface changes through an in-app notification centre and a private Atom feed. The Agency plan can also send changes to Slack, Discord, Microsoft Teams or your own webhook. A scheduled report can go by email, but only to a person who confirmed the address.",
   },
 ];
