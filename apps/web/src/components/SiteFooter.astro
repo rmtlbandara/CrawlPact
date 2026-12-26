@@ -81,7 +81,7 @@ const columns = [
       <div class="grid grid-cols-2 gap-8 lg:col-span-2 lg:grid-cols-4 2xl:contents">
         {
           columns.map((column) => (
-            <div>
+            <div class="wrap-break-word">
               <h2 class="text-metadata font-semibold tracking-wide text-white uppercase">
                 {column.title}
               </h2>
@@ -90,7 +90,7 @@ const columns = [
                   <li>
                     <a
                       href={link.href}
-                      class="inline-block py-1 text-supporting text-neutral-300 hover:text-white hover:underline hover:underline-offset-2"
+                      class="inline-block max-w-full py-1 text-supporting text-neutral-300 hover:text-white hover:underline hover:underline-offset-2"
                     >
                       {link.label}
                     </a>
