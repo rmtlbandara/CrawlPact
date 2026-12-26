@@ -83,8 +83,8 @@ const monitoringDisplayState = !domain
 
         {/* Section 1 — Domain header and primary actions */}
         <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 class="break-words text-h1 text-neutral-950">{domain.displayName}</h1>
+          <div class="min-w-0 wrap-anywhere">
+            <h1 class="text-h1 text-neutral-950">{domain.displayName}</h1>
             <p class="text-body text-neutral-600">{domain.canonicalOrigin}</p>
             <p class="mt-1 text-supporting text-neutral-500">
               Last successful scan:{" "}

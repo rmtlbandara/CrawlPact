@@ -4,7 +4,7 @@ import { addVirtualAuthenticator } from "../e2e/helpers/webauthn";
 import { registerNewAccount } from "../e2e/helpers/auth";
 import { setPlan } from "../e2e/helpers/admin-db";
 import { ensureRealPage } from "../e2e/helpers/navigation";
-import { retryUntilSettled } from "../e2e/helpers/hydration";
+import { retryUntilSettled, waitForIslandHydrated } from "../e2e/helpers/hydration";
 
 /**
  * Phase 9 (Agency Workspace and Portfolio Workflows) accessibility smoke
@@ -87,6 +87,8 @@ test.describe("agency workspace", () => {
     await setPlan(page, "pro");
     await page.goto("/app/groups");
     await ensureRealPage(page);
+    // Text typed before the form is ready never reaches its state, and "Create group" stays disabled.
+    await waitForIslandHydrated(page.getByLabel("Group name"));
     await page.getByLabel("Group name").fill("A11y Group");
     await retryUntilSettled(async () => {
       await Promise.all([

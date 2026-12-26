@@ -494,6 +494,11 @@ describe("reports, schedules and portals", () => {
     const u = await user("solo");
     const d = await site(u.id);
     await saveScan(d.id, assessment(d.canonicalOrigin));
+    const at = new Date().toISOString();
+    await db.run(sql`INSERT INTO readiness_issues(domain_id,check_id,episode,state,first_seen_at,last_seen_at,resolved_at)
+      VALUES (${d.id},'homepage_indexable',7,'resolved',${at},${at},${at}),
+        (${d.id},'homepage_indexable',8,'open',${at},${at},NULL),
+        (${d.id},'sitemap_usable',7,'resolved',${at},${at},${at})`);
     const made = await readJson<{ id: string; link: string }>(
       await reportsRoute.POST(
         ctx(
@@ -510,6 +515,8 @@ describe("reports, schedules and portals", () => {
     const token = made.data.link.split("/").at(-2)!;
     const found = (await reports.reportByToken(db, token))!;
     expect(found.snapshot).toMatchObject({ site: d.displayName, brand: null, message: "Hello" });
+    // The homepage problem came back, so only the sitemap counts as fixed.
+    expect(found.snapshot.resolved.map((i) => i.label)).toEqual(["The sitemap works"]);
     const respond = (body: object) =>
       respondRoute.POST(ctx(jsonRequest("http://x/api/public/respond", "POST", body)));
     expect((await respond({ kind: "acknowledge", token, name: "Ann Client" })).status).toBe(200);
@@ -872,10 +879,18 @@ describe("weekly digest, important pages and operator view", () => {
     const other = await user();
     const mine = await site(owner.id);
     const theirs = await site(other.id);
-    const issue = (domainId: string, check: string, state: string, resolved: string | null) =>
+    const issue = (
+      domainId: string,
+      check: string,
+      state: string,
+      resolved: string | null,
+      episode = sql.raw("1"),
+    ) =>
       db.run(sql`INSERT INTO readiness_issues(domain_id,check_id,episode,state,first_seen_at,last_seen_at,resolved_at)
-        VALUES(${domainId},${check},1,${state},${state === "open" ? at : "2026-11-01T00:00:00.000Z"},${at},${resolved})`);
-    await issue(mine.id, "homepage_indexable", "open", null);
+        VALUES(${domainId},${check},${episode},${state},${state === "open" ? at : "2026-11-01T00:00:00.000Z"},${at},${resolved})`);
+    // Fixed, then broken again: this is a problem now, never something we call fixed.
+    await issue(mine.id, "homepage_indexable", "resolved", at);
+    await issue(mine.id, "homepage_indexable", "open", null, sql.raw("2"));
     await issue(mine.id, "sitemap_usable", "resolved", at);
     await issue(theirs.id, "sitemap_usable", "resolved", "2026-11-05T00:00:00.000Z");
 

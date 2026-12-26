@@ -19,7 +19,10 @@ export function Tabs({ tabs, defaultValue, value, onValueChange }: TabsProps) {
       value={value}
       onValueChange={onValueChange}
     >
-      <RadixTabs.List className="flex gap-1 border-b border-neutral-200" aria-label="Sections">
+      <RadixTabs.List
+        className="flex gap-1 overflow-x-auto border-b border-neutral-200"
+        aria-label="Sections"
+      >
         {tabs.map((tab) => (
           <RadixTabs.Trigger
             key={tab.value}

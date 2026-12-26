@@ -36,7 +36,9 @@ export function Select({ options, placeholder, id, ariaLabel, ...props }: Select
           "disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500",
         )}
       >
-        <RadixSelect.Value placeholder={placeholder} />
+        <span className="min-w-0 truncate">
+          <RadixSelect.Value placeholder={placeholder} />
+        </span>
         <RadixSelect.Icon>
           <ChevronDown className="size-4 text-neutral-500" />
         </RadixSelect.Icon>

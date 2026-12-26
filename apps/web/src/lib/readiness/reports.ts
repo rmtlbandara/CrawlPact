@@ -130,6 +130,8 @@ export async function buildReport(
       : [],
     resolved: issues
       .filter((i) => i.resolvedAt && Date.now() - Date.parse(i.resolvedAt) < 92 * DAY)
+      // A problem that came back is in the list above, not in the list of fixes.
+      .filter((i) => !issues.some((o) => o.checkId === i.checkId && o.episode > i.episode))
       .map((i) => ({ label: label(i.checkId as CheckId), resolvedAt: i.resolvedAt! })),
     performance: summarizeImports(imports).map((p) => ({
       source: PERFORMANCE_SOURCES[p.source].label,
