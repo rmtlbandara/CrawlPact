@@ -12,7 +12,7 @@ import type {
 import { getRegistryVersionSnapshotMap } from "../registry-snapshot";
 import { resolveEvaluationRows } from "../registry-data";
 import { bytesToBase64Url } from "../base64url";
-import { selectScanResources } from "../scan-resources";
+import { scanResourcesOf } from "../scan-resources";
 
 /** The retained snapshot cap in persist-scan.ts — a snapshot this long may be truncated. */
 export const RETAINED_SNAPSHOT_CHARS = 100_000;
@@ -27,15 +27,14 @@ export type RetainedRobots =
  * policy; anything that is an error, an HTML body, or possibly truncated by
  * the retention cap is not usable — it is never evaluated as a policy.
  */
-export async function loadRetainedRobots(db: Database, scanId: string): Promise<RetainedRobots> {
-  const [row] = await selectScanResources(db)
-    .where(
-      and(
-        eq(schema.scanResources.scanId, scanId),
-        eq(schema.scanResources.resourceType, "robots_txt"),
-      ),
-    )
-    .limit(1);
+export async function loadRetainedRobots(
+  db: Database,
+  scanId: string,
+  history?: R2Bucket,
+): Promise<RetainedRobots> {
+  const row = (await scanResourcesOf(db, scanId, history)).find(
+    (resource) => resource.resourceType === "robots_txt",
+  );
   if (!row)
     return {
       usable: false,

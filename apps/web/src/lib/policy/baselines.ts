@@ -62,13 +62,15 @@ export type ApproveBaselineInput = {
   confirmation: string;
   /** Optimistic concurrency: the active baseline id the user saw (null = none). */
   expectedActiveBaselineId: string | null;
+  /** Where archived scan evidence is, for a reference scan picked from old history. */
+  history?: R2Bucket;
 };
 
 async function referenceText(
   db: Database,
   input: ApproveBaselineInput,
 ): Promise<{ text: string; scanId: string | null }> {
-  const { reference, userId, domain } = input;
+  const { reference, userId, domain, history } = input;
   if (reference.kind === "fix_pack") {
     const [pack] = await db
       .select()
@@ -119,7 +121,7 @@ async function referenceText(
     .limit(1);
   if (!scan || scan.domainId !== domain.id)
     throw new ApiError("NOT_FOUND", "That scan does not exist.");
-  const retained = await loadRetainedRobots(db, scan.id);
+  const retained = await loadRetainedRobots(db, scan.id, history);
   if (!retained.usable) {
     throw new ApiError(
       "BASELINE_APPROVAL_INVALID",

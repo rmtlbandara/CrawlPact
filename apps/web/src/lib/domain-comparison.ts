@@ -5,7 +5,7 @@ import { computePolicySummary } from "./policy-summary";
 import { getScanReport } from "./get-scan-report";
 import { COMPARABLE_RESOURCE_TYPES, type ComparableResourceType } from "./change-attribution";
 import { classifyFindingLifecycle } from "./finding-lifecycle";
-import { selectScanResources } from "./scan-resources";
+import { scanResourcesOf } from "./scan-resources";
 
 /**
  * Safe before/after comparison between two scans on the same domain (Phase
@@ -43,6 +43,7 @@ export async function compareScans(
   domainId: string,
   previousScanId: string,
   currentScanId: string,
+  history?: R2Bucket,
 ): Promise<ScanComparisonResult> {
   if (previousScanId === currentScanId) {
     return { compatible: false, reason: "The same scan cannot be compared to itself." };
@@ -74,8 +75,8 @@ export async function compareScans(
   }
 
   const [previousResources, currentResources] = await Promise.all([
-    selectScanResources(db).where(eq(schema.scanResources.scanId, previousScanId)),
-    selectScanResources(db).where(eq(schema.scanResources.scanId, currentScanId)),
+    scanResourcesOf(db, previousScanId, history),
+    scanResourcesOf(db, currentScanId, history),
   ]);
 
   const resources: ResourceComparison[] = COMPARABLE_RESOURCE_TYPES.map((resourceType) => {
@@ -143,8 +144,8 @@ export async function compareScans(
   });
 
   const [previousReport, currentReport] = await Promise.all([
-    getScanReport(db, previousScanId),
-    getScanReport(db, currentScanId),
+    getScanReport(db, previousScanId, history),
+    getScanReport(db, currentScanId, history),
   ]);
 
   return {

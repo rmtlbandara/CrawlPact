@@ -15,6 +15,7 @@ import {
 } from "./lib/billing/paddle-key-health";
 import { reconcileMissingPolicyChangeNotifications } from "./lib/notification-reconciliation";
 import { evaluateOperationalAlerts } from "./lib/admin/operational-alerts";
+import { runHistoryArchive } from "./lib/history-archive";
 import { collectGrowthSnapshots } from "./lib/growth/collect";
 import { resolveCanonicalRedirectTarget } from "./lib/route-registry";
 import { classifyRequestOrigin, hasDistinctAppOrigin, toPublicUrl } from "./lib/origin";
@@ -138,7 +139,8 @@ const DAILY_CRON = "0 3 * * *";
 
 /**
  * Hourly work (ADR-0014): due client reports, sites the daily sweep left over, then outbound
- * deliveries, so an event leaves in the run that created it. One row per hour records all three,
+ * deliveries, so an event leaves in the run that created it, then the history archive step when it
+ * is switched on. One row per hour records them all,
  * and one failing part never stops the next.
  */
 async function runHourlyJobs(
@@ -178,6 +180,15 @@ async function runHourlyJobs(
           email: emailDelivery(env.EMAIL, env.REPORT_EMAIL_FROM),
         }),
       );
+  const history = maintenance
+    ? null
+    : await part("history", () => runHistoryArchive(db, env.HISTORY_ARCHIVE));
+  if (history) {
+    notes.push(
+      `history_${history.mode}=${history.batches} rows=${history.rows} failed=${history.failed}`,
+    );
+    if (history.failed) failed = true;
+  }
   if (reports) notes.push(`reports_due=${reports.due} reports_prepared=${reports.prepared}`);
   if (digests?.sent) notes.push(`weekly_digests=${digests.sent}`);
   if (outbox) notes.push(`sent=${outbox.sent} retried=${outbox.retried} stopped=${outbox.stopped}`);
@@ -373,6 +384,7 @@ async function runRetentionJob(
   try {
     const result = await runDataRetentionPurge(db, new Date(), {
       agencyLogosBucket: env.AGENCY_LOGOS,
+      historyBucket: env.HISTORY_ARCHIVE,
     });
     // Phase 11 (Stage 11D): a per-category failure no longer aborts the
     // whole job (see data-retention.ts's failure-isolation doc comment) —
@@ -669,6 +681,7 @@ type Env = {
   PADDLE_API_KEY: string;
   PADDLE_ENVIRONMENT: "sandbox" | "production";
   AGENCY_LOGOS: R2Bucket;
+  HISTORY_ARCHIVE?: R2Bucket;
   EMAIL?: EmailBinding;
   REPORT_EMAIL_FROM?: string;
   PUBLIC_APP_ENV: string;

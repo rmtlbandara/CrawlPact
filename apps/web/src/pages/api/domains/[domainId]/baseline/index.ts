@@ -58,6 +58,7 @@ export const POST: APIRoute = async ({ request, params }) => {
       });
     }
     const approved = await approveBaseline(db, {
+      history: getEnv().HISTORY_ARCHIVE,
       userId: user.id,
       planId: user.planId,
       domain: { id: domain.id, ownerUserId: domain.ownerUserId },

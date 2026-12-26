@@ -11,6 +11,8 @@
 type CloudflareRuntimeEnv = {
   DB: D1Database;
   AGENCY_LOGOS: R2Bucket;
+  /** Private bucket for archived scan evidence (migration 0058). */
+  HISTORY_ARCHIVE?: R2Bucket;
   PUBLIC_APP_ENV: "local" | "preview" | "production";
   PUBLIC_SITE_URL: string;
   // Reserved for Phase 2 of the app-subdomain migration (ADR-0010) — not

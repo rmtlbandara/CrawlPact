@@ -31,7 +31,13 @@ export const GET: APIRoute = async ({ request, params }) => {
     const domain = await getOwnedDomain(db, user.id, domainId);
     if (!domain) throw new ApiError("NOT_FOUND", "This domain does not exist.");
 
-    const result = await compareScans(db, domainId, previousScanId, currentScanId);
+    const result = await compareScans(
+      db,
+      domainId,
+      previousScanId,
+      currentScanId,
+      getEnv().HISTORY_ARCHIVE,
+    );
     await trackEvent(db, "domain_comparison_opened", { userId: user.id });
 
     return jsonResponse(ok(result, requestId), 200);

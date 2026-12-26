@@ -26,13 +26,15 @@ const focus = VALID_FOCUS_VALUES.includes(requestedFocus as ReportFocus)
   : undefined;
 
 const db = createDb(getEnv().DB);
-const { report, diffLines, proposedRobotsText } = auditId
-  ? await loadReportViewData(db, auditId)
-  : { report: null, diffLines: null, proposedRobotsText: null };
+const { report, diffLines, proposedRobotsText, unavailable } = await loadReportViewData(
+  db,
+  auditId ?? "",
+  getEnv().HISTORY_ARCHIVE,
+);
 
 // CP-15 (2026-10-15): an unknown audit id is a real 404, not a 200 page that says "not available".
 // The friendly message below is unchanged; noindex stays on either way.
-if (!report) Astro.response.status = 404;
+if (!report) Astro.response.status = unavailable ? 503 : 404;
 
 // Crawlable since 2026-09-29 (still noindex) — never count a search-engine fetch as a view.
 if (report && !isCrawlerUserAgent(Astro.request.headers.get("user-agent"))) {
@@ -127,7 +129,10 @@ const conversionCta = reportIsSaveable
         <ErrorState
           client:load
           title="This report is not available"
-          description={`Audit "${auditId}" does not exist, or has not completed. Run a new audit to generate a report.`}
+          description={
+            unavailable ??
+            `Audit "${auditId}" does not exist, or has not completed. Run a new audit to generate a report.`
+          }
         />
       )
     }
