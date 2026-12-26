@@ -21,7 +21,13 @@ name: Production Lighthouse
 #   - Lab data only — never a substitute for field Core Web Vitals.
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      form_factor:
+        description: "Mobile is the gate. Desktop is for comparison"
+        type: choice
+        options: [mobile, desktop]
+        default: mobile
 
 permissions:
   contents: read
@@ -61,12 +67,13 @@ jobs:
         env:
           CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
           LIGHTHOUSE_ARTIFACT_DIR: ${{ runner.temp }}/lighthouse
+          LIGHTHOUSE_FORM_FACTOR: ${{ inputs.form_factor }}
 
       - name: Upload Lighthouse results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: production-lighthouse-${{ github.sha }}-${{ github.run_id }}
+          name: production-lighthouse-${{ inputs.form_factor }}-${{ github.sha }}-${{ github.run_id }}
           path: ${{ runner.temp }}/lighthouse/lighthouse-results.json
           retention-days: 90
           if-no-files-found: ignore
@@ -78,5 +85,5 @@ jobs:
             echo "### Production Lighthouse"
             echo "- Target: \`$TARGET_ORIGIN\` (fixed)"
             echo "- Repository commit (script and page list): \`${{ github.sha }}\`"
-            echo "- Artifact: production-lighthouse-${{ github.sha }}-${{ github.run_id }}"
+            echo "- Artifact: production-lighthouse-${{ inputs.form_factor }}-${{ github.sha }}-${{ github.run_id }}"
           } >> "$GITHUB_STEP_SUMMARY"
