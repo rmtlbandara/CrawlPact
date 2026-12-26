@@ -42,6 +42,11 @@ export const PUBLIC_NAV: PublicNavEntry[] = [
             description: "Free public-policy audit — no account or installation",
           },
           {
+            label: "Demo",
+            href: "/demo/",
+            description: "A 90-second video and real screens with example data",
+          },
+          {
             label: "Sample report",
             href: "/sample-report/",
             description: "Every section of a report, on a synthetic domain",
@@ -92,7 +97,7 @@ export const PUBLIC_NAV: PublicNavEntry[] = [
           {
             label: "Platform guides",
             href: "/platforms/",
-            description: "Cloudflare, Vercel, Netlify, WordPress, Shopify",
+            description: "WordPress, Shopify, Cloudflare, Next.js, Astro and more",
           },
           {
             label: "Insights",

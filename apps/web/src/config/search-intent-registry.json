@@ -84,6 +84,22 @@
     {
       "intent": "AI crawler policy by team",
       "owner": "/for/"
+    },
+    {
+      "intent": "Next.js AI crawler policy setup",
+      "owner": "/platforms/nextjs/"
+    },
+    {
+      "intent": "Astro AI crawler policy setup",
+      "owner": "/platforms/astro/"
+    },
+    {
+      "intent": "website missing from ChatGPT search",
+      "owner": "/guides/website-missing-from-chatgpt-search/"
+    },
+    {
+      "intent": "how agencies sell AI search monitoring",
+      "owner": "/guides/selling-ai-search-checks-to-clients/"
     }
   ]
 }

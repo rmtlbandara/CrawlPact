@@ -43,6 +43,7 @@ export const GET: APIRoute = async () => {
     link("Pricing", "/pricing/", "Free, Solo, Pro and Agency plans"),
     link("Sample report", "/sample-report/", "the full report structure on a synthetic domain"),
     link("Methodology", "/methodology/", "what is retrieved and how each signal is evaluated"),
+    link("Demo", "/demo/", "a 90-second video with a transcript and nine labelled screens"),
     link(
       "Sample account",
       "/sample-dashboard/",

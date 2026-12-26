@@ -40,6 +40,9 @@ to it.
   documentation states "Because these actions are initiated by a user, robots.txt rules may not
   apply" to this token, so a `Disallow` for it is a declared preference, not a dependable control.
 
+If your site is still missing after you allow the search crawler, follow
+[Why your website does not show in ChatGPT search](/guides/website-missing-from-chatgpt-search/).
+
 ## Does a GPTBot rule cover all of OpenAI?
 
 A single `User-agent: GPTBot` group is sometimes assumed to cover "all of OpenAI." It doesn't —

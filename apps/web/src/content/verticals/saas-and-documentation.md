@@ -46,7 +46,7 @@ faqs:
     answer: "Yes — monitoring rechecks the live, deployed response, so a platform-side change is detected the same way a self-authored one is."
   - question: "What plan fits a small documentation team with a couple of related domains?"
     answer: "Pro typically fits. The plan section above shows its current saved-domain allowance, monitoring cadence and domain groups, read live from the plan catalog."
-relatedPlatformSlugs: ["vercel", "netlify", "cloudflare"]
+relatedPlatformSlugs: ["nextjs", "astro", "vercel", "netlify", "cloudflare"]
 relatedGuideSlugs:
   [
     "how-to-publish-an-llms-txt-file",

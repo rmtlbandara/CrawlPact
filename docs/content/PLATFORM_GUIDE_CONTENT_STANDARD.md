@@ -7,7 +7,7 @@ where automatable.
 ## Required frontmatter (`apps/web/src/content.config.ts`)
 
 `title`, `description`, `platformName`, `platformCategory` (`managed_cdn` | `hosted_application` |
-`deployment_platform` | `web_server`), `summary`, `officialSources` (≥1, each `{title, url}`),
+`deployment_platform` | `framework` | `web_server`), `summary`, `officialSources` (≥1, each `{title, url}`),
 `platformDocsVerifiedDate`, `publishedDate`, optional `updatedDate`/`relatedGuideSlugs`/
 `relatedCrawlerSlugs`/`relatedPlatformSlugs`.
 

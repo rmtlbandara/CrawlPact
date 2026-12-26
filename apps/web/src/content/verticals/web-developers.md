@@ -47,7 +47,7 @@ faqs:
     answer: "No — CrawlPact checks the live, deployed response, which complements (not replaces) checking a file locally before it ships. The value is specifically in catching what changes after deployment, at the platform or CDN layer, which local testing can't see."
   - question: "Does CrawlPact provide WAF-style enforcement or blocking?"
     answer: "No. CrawlPact audits and reports on publicly declared policy signals; it does not enforce access control at the network or application layer."
-relatedPlatformSlugs: ["cloudflare", "wordpress", "shopify", "vercel", "netlify"]
+relatedPlatformSlugs: ["nextjs", "astro", "cloudflare", "wordpress", "shopify", "vercel", "netlify"]
 relatedGuideSlugs:
   [
     "robots-txt-rule-not-blocking-a-crawler",

@@ -146,6 +146,7 @@ const platforms = defineCollection({
       "managed_cdn",
       "hosted_application",
       "deployment_platform",
+      "framework",
       "web_server",
     ]),
     summary: z.string(),

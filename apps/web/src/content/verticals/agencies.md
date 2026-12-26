@@ -51,6 +51,7 @@ faqs:
 relatedPlatformSlugs: ["cloudflare", "wordpress", "shopify", "vercel", "netlify"]
 relatedGuideSlugs:
   [
+    "selling-ai-search-checks-to-clients",
     "blocking-ai-training-while-staying-visible-in-ai-search",
     "how-to-block-only-ai-training-crawlers",
     "robots-txt-rule-not-blocking-a-crawler",

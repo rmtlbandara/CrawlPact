@@ -72,3 +72,38 @@ cadence — 2026-11-02, 90 days from the date accessed below, for every entry.
 | NF-3 | Custom headers are set via a `_headers` file in the publish directory, or `[[headers]]` tables in `netlify.toml`; header field names are case-insensitive, and lines starting with `#` are comments.                                 | Custom headers  | Netlify Docs | https://docs.netlify.com/manage/routing/headers/ | Official docs | 2026-08-04 | "Basic Syntax"           | Verified | `/platforms/netlify` |
 | NF-4 | Custom headers from `_headers`/`netlify.toml` apply only to files Netlify serves from its own backing store — they do not apply to proxied content, Functions, or Edge Functions, which must set their own headers at the origin.    | Custom headers  | Netlify Docs | https://docs.netlify.com/manage/routing/headers/ | Official docs | 2026-08-04 | "Important Limitations"  | Verified | `/platforms/netlify` |
 | NF-5 | Headers declared in the standard `_headers`/`netlify.toml` mechanism are global and cannot be scoped to a specific branch or deploy context without a workaround (a custom build step producing a context-specific file).            | Custom headers  | Netlify Docs | https://docs.netlify.com/manage/routing/headers/ | Official docs | 2026-08-04 | "Important Limitations"  | Verified | `/platforms/netlify` |
+
+## Next.js
+
+Next review: 2027-03-26. The caching and rules claims are VC-5 and VC-6, read again on 2026-12-26.
+
+| ID   | Claim                                                                                                                                                                               | Source title     | Publisher        | URL                                                                      | Type          | Accessed   | Section                      | Status   | Page                |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------------- | ------------------------------------------------------------------------ | ------------- | ---------- | ---------------------------- | -------- | ------------------- |
+| NX-1 | Use the special metadata files in the `app` folder for robots.txt, not `public`.                                                                                                    | public folder    | Next.js (Vercel) | https://nextjs.org/docs/app/api-reference/file-conventions/public-folder | Official docs | 2026-12-26 | Robots, Favicons, and others | Verified | `/platforms/nextjs` |
+| NX-2 | `headers()` is checked before pages and `/public` files; if two entries set the same key for a path, the last one wins.                                                             | headers          | Next.js (Vercel) | https://nextjs.org/docs/app/api-reference/config/next-config-js/headers  | Official docs | 2026-12-26 | Header Overriding Behavior   | Verified | `/platforms/nextjs` |
+| NX-3 | With streaming metadata, tags can be appended to the body; bots that cannot run JavaScript are detected by user agent and get them in the head; `htmlLimitedBots` changes the list. | generateMetadata | Next.js (Vercel) | https://nextjs.org/docs/app/api-reference/functions/generate-metadata    | Official docs | 2026-12-26 | Streaming metadata           | Verified | `/platforms/nextjs` |
+
+## Astro
+
+Next review: 2027-03-26.
+
+| ID   | Claim                                                                                                                       | Source title      | Publisher | URL                                                            | Type          | Accessed   | Section          | Status   | Page               |
+| ---- | --------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------- | -------------------------------------------------------------- | ------------- | ---------- | ---------------- | -------- | ------------------ |
+| AS-1 | Files in `public/` are copied to the build without processing; robots.txt is a named example.                               | Project structure | Astro     | https://docs.astro.build/en/basics/project-structure/          | Official docs | 2026-12-26 | public/          | Verified | `/platforms/astro` |
+| AS-2 | The sitemap integration needs `site`, writes `sitemap-index.xml`, and cannot create entries for dynamic routes in SSR mode. | @astrojs/sitemap  | Astro     | https://docs.astro.build/en/guides/integrations-guide/sitemap/ | Official docs | 2026-12-26 | Overview / Usage | Verified | `/platforms/astro` |
+| AS-3 | `customPages` adds addresses that Astro did not create.                                                                     | @astrojs/sitemap  | Astro     | https://docs.astro.build/en/guides/integrations-guide/sitemap/ | Official docs | 2026-12-26 | customPages      | Verified | `/platforms/astro` |
+| AS-4 | In a static site endpoints run at build time; with on-demand rendering they run on request.                                 | Endpoints         | Astro     | https://docs.astro.build/en/guides/endpoints/                  | Official docs | 2026-12-26 | Overview         | Verified | `/platforms/astro` |
+
+## Recheck of 2026-12-26
+
+Every source above was fetched and read again. Next review for all seven guides: 2027-03-26. Claims not
+listed here still match their source.
+
+| Claims             | What changed at the source                                                                                                                                          | What we changed                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| CF-1 to CF-4, CF-9 | The page is now called "robots.txt setting" (modified 2026-11-02). Rules appear only with Bot Preference Sync on and a restricting Search, Agent or Training policy | `/platforms/cloudflare` rewritten                       |
+| CF-5               | The Search Console note is no longer on the page                                                                                                                    | Claim removed                                           |
+| SH-3               | The default file now lists `/account`, `/orders` and sorted collections, and no longer has `/search` or `/policies/`                                                | Default rules corrected, note about old templates added |
+| VC-1, VC-2         | Moved to `https://vercel.com/docs/deployments/environments`. The header is on previews and on production deployments opened through their unique URL                | Wording and source corrected                            |
+| NF-1, NF-2         | The page now names Deploy Previews and older branch deploys only, and recommends private projects or password protection                                            | Wording corrected                                       |
+| WP-2               | The page says "Till Version 5.2"                                                                                                                                    | Wording corrected                                       |
