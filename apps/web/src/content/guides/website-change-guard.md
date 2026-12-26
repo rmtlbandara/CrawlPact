@@ -37,12 +37,16 @@ node crawlpact-1.0.0.mjs robots old-robots.txt new-robots.txt --intended trainin
 
 The guard only reports by default, so it never stops a build. Add `--enforce` when you are ready.
 
+<div class="table-scroll" role="region" aria-label="Exit codes" tabindex="0">
+
 | Code | Meaning                                             | When                              |
 | ---- | --------------------------------------------------- | --------------------------------- |
 | 0    | Pass, or a warning                                  | Also every report without enforce |
 | 1    | Critical: search crawlers can lose access           | With `--enforce`                  |
 | 2    | Wrong command, file, token or site                  | Always                            |
 | 3    | No evidence, for example the website did not answer | With `--enforce`                  |
+
+</div>
 
 Add `--allow-unavailable` to keep building when there is no evidence. Add `--json` for a result that
 another program can read.

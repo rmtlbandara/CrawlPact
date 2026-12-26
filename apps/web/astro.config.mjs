@@ -59,6 +59,8 @@ export default defineConfig({
     // unchanged.
     ...(isDevCommand ? { configPath: "./wrangler.dev.jsonc" } : {}),
   }),
+  // The default theme's comments fail WCAG AA contrast (3.0:1). These have 6:1.
+  markdown: { shikiConfig: { theme: "github-dark-default" } },
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],
