@@ -315,9 +315,14 @@ describe("history archive", () => {
       expectations_json,reference_kind,registry_version_id,ruleset_version_id,approved_at,created_at)
       SELECT ${baseline},${domainId},${owner},1,'active','balanced','[]','{}','observed_scan',r.id,s.id,
         ${day(-900)},${day(-900)} FROM registry_versions r, ruleset_versions s LIMIT 1`);
-    for (let i = 0; i < 300; i += 1)
-      await db.run(sql`INSERT INTO baseline_verifications(id,baseline_id,domain_id,scan_id,trigger,outcome,details_json,created_at)
-        VALUES(${`v_${owner}_${i}`},${baseline},${domainId},${i === 0 ? scans[0] : null},'scheduled','match','{}',${day(-3 * (300 - i))})`);
+    const rows = Array.from({ length: 300 }, (_, i) => ({
+      id: `v_${owner}_${i}`,
+      scan: i === 0 ? scans[0] : null,
+      at: day(-3 * (300 - i)),
+    }));
+    await db.run(sql`INSERT INTO baseline_verifications(id,baseline_id,domain_id,scan_id,trigger,outcome,details_json,created_at)
+      SELECT json_extract(value,'$.id'),${baseline},${domainId},json_extract(value,'$.scan'),'scheduled','match','{}',json_extract(value,'$.at')
+      FROM json_each(${JSON.stringify(rows)})`);
     const before = await db.all(sql`SELECT * FROM baseline_verifications ORDER BY id`);
     const moved = await drain();
     expect(moved).toBeGreaterThan(50);

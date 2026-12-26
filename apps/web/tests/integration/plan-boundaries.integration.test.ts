@@ -116,10 +116,14 @@ async function account(planId: string, tier?: number) {
   const { token } = await createSession(db, id);
   return { id, cookie: `crawlpact_session=${token}` };
 }
+/** The numbers `from` to `to` as rows, so a setup needs one statement and not one for each row. */
+const numbers = (from: number, to: number) =>
+  sql.raw(
+    `(WITH RECURSIVE k(i) AS (SELECT ${from} WHERE ${from}<=${to} UNION ALL SELECT i+1 FROM k WHERE i<${to}) SELECT i FROM k) AS k`,
+  );
 async function sites(owner: string, count: number) {
-  for (let i = 0; i < count; i += 1)
-    await db.run(sql`INSERT INTO domains(id,owner_user_id,canonical_origin,original_input,display_name,preset,monitoring_state,monitoring_frequency,created_at,updated_at)
-      VALUES(${`${owner}_d${i}`},${owner},${`https://s${i}.${owner.replace("_", "-")}.example`},'x','x','maximum_ai_visibility','active','monthly',${now()},${now()})`);
+  await db.run(sql`INSERT INTO domains(id,owner_user_id,canonical_origin,original_input,display_name,preset,monitoring_state,monitoring_frequency,created_at,updated_at)
+    SELECT ${owner}||'_d'||i,${owner},'https://s'||i||'.'||${owner.replace("_", "-")}||'.example','x','x','maximum_ai_visibility','active','monthly',${now()},${now()} FROM ${numbers(0, count - 1)}`);
 }
 const code = async (response: Response) => {
   const body = await readJson(response);
@@ -154,13 +158,13 @@ describe.each(PLANS)("%s", (_name, planId, tier, limit) => {
     const domainId = `${u.id}_d0`;
     const scan = async () =>
       code(await scanRoute(ctx(jsonRequest("http://x/s", "POST", {}, u.cookie), { domainId })));
-    const used = async (i: number) =>
+    const used = async (from: number, to: number) =>
       db.run(sql`INSERT INTO scans(id,target_input,canonical_origin,preset,registry_version_id,ruleset_version_id,status,domain_id,triggered_by,started_at,completed_at)
-        SELECT ${`${domainId}_s${i}`},'x',canonical_origin,preset,'reg_test',(SELECT id FROM ruleset_versions LIMIT 1),'completed',id,'manual',${now()},${now()} FROM domains WHERE id=${domainId}`);
-    for (let i = 1; i < limit.rescans; i += 1) await used(i);
+        SELECT ${domainId}||'_s'||i,'x',canonical_origin,preset,'reg_test',(SELECT id FROM ruleset_versions LIMIT 1),'completed',id,'manual',${now()},${now()} FROM domains, ${numbers(from, to)} WHERE domains.id=${domainId}`);
+    await used(1, limit.rescans - 1);
     // The engine is off, so reaching it proves the allowance let the request through.
     expect(await scan()).toBe("AUDIT_ENGINE_DISABLED");
-    await used(limit.rescans);
+    await used(limit.rescans, limit.rescans);
     expect(await scan()).toBe("AUDIT_QUOTA_EXCEEDED");
     const month = new Date();
     const lastMonth = new Date(
@@ -196,9 +200,8 @@ describe.each(PLANS)("%s", (_name, planId, tier, limit) => {
     expect(await run(limit.paths + 1, "over")).not.toBe("OK");
 
     // One below the save limit, the last save, and one refused save that costs nothing.
-    for (let i = 1; i < limit.saves; i += 1)
-      await db.run(sql`INSERT INTO policy_scenarios(id,user_id,name,preset,source_kind,candidate_text,candidate_hash,paths_json,registry_version_id,ruleset_version_id,input_hash,summary_json,created_at,updated_at)
-        SELECT ${`${u.id}_c${i}`},${u.id},'x','maximum_ai_visibility','pasted','x','x','[]','reg_test',(SELECT id FROM ruleset_versions LIMIT 1),'x','{}',${now()},${now()}`);
+    await db.run(sql`INSERT INTO policy_scenarios(id,user_id,name,preset,source_kind,candidate_text,candidate_hash,paths_json,registry_version_id,ruleset_version_id,input_hash,summary_json,created_at,updated_at)
+        SELECT ${u.id}||'_c'||i,${u.id},'x','maximum_ai_visibility','pasted','x','x','[]','reg_test',(SELECT id FROM ruleset_versions LIMIT 1),'x','{}',${now()},${now()} FROM ${numbers(1, limit.saves - 1)}`);
     expect(await run(1, "save-last", "Last")).toBe("OK");
     const before = await db
       .select()

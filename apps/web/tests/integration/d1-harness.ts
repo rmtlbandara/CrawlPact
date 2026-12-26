@@ -55,17 +55,13 @@ export async function createD1TestHarness(): Promise<D1TestHarness> {
     .filter((name) => name.endsWith(".sql"))
     .sort();
 
-  for (const file of migrationFiles) {
-    const sql = readFileSync(`${MIGRATIONS_DIR}/${file}`, "utf-8");
-    const statements = splitStatements(sql).map((statement) => db.prepare(statement));
-    try {
-      // Each forward-only migration is one D1 transaction, as it is in the
-      // deploy workflow. A single IPC round trip also bounds local socket use.
-      if (statements.length) await db.batch(statements);
-    } catch (error) {
-      throw new Error(`Migration ${file} failed: ${(error as Error).message}`, { cause: error });
-    }
-  }
+  // One round trip for the whole empty-database install. Each call opens a local socket, and one
+  // call for each migration in each test file used up the ports of a Mac in the full suite.
+  // `pnpm db:migrate` and the deploy workflow still apply one migration at a time.
+  const statements = migrationFiles.flatMap((file) =>
+    splitStatements(readFileSync(`${MIGRATIONS_DIR}/${file}`, "utf-8")),
+  );
+  await db.batch(statements.map((sql) => db.prepare(sql)));
 
   // Mirrors packages/database/seed/seed.sql's plan rows exactly (SRS §8) so
   // tests can exercise every plan tier's entitlements, not just "free".
