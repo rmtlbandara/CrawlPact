@@ -378,3 +378,49 @@ Free storage.
 **Further reductions not yet made.** Sharing `baseline_verifications` details and compacting
 `scan_resources` rows would remove roughly half the remaining per-scan bytes. Neither changes the
 plan decision above.
+
+---
+
+## 7. Storage after the growth release (2026-12-26)
+
+Migrations 0057 and 0058 add stored assessments, prospects, comparisons, reports and imports, and a history archive in private object storage. This section replaces the capacity table in §6. Method: `node scripts/measure-scan-storage.mjs --months 3,12,24,36 --json`, which applies every real migration to a scratch database, writes synthetic records at each plan's allowance, applies retention, and then applies the archive's rules to a copy. **Every figure is a planning projection from synthetic data. None is a customer measurement or an invoice.**
+
+"Typical" use is half the saved sites, a fifth of the manual rescans and baselines on half the sites. "Full" use is every allowance, every month. Sites change at the typical rate unless the table says otherwise.
+
+**One account, in MB.** The second figure in each pair is with the archive on.
+
+| Plan      | Typical, month 12 | Typical, month 36 | Full, month 12 | Full, month 36 | In object storage, full, month 36 |
+| --------- | ----------------: | ----------------: | -------------: | -------------: | --------------------------------: |
+| Starter   |         0.6 / 0.6 |         0.8 / 0.8 |      1.4 / 1.3 |      1.8 / 1.7 |                               0.1 |
+| Portfolio |         2.0 / 2.0 |         2.6 / 2.6 |      7.6 / 6.6 |     10.0 / 9.0 |                               1.5 |
+| Pro       |         5.6 / 4.5 |        11.3 / 8.2 |    24.2 / 19.4 |    43.6 / 28.6 |                              10.4 |
+| Agency    |        13.0 / 9.9 |       34.4 / 20.7 |    68.3 / 49.7 |   170.7 / 79.1 |                              44.6 |
+
+**Database size in GB for a whole cohort, with the archive on**, including 0.1 GB of platform data. The target mix is 30% Starter, 25% Portfolio, 25% Pro and 20% Agency. Agency-heavy is 5/10/25/60%.
+
+| Cohort and use                     | Month | 100 buyers |  500 | 1,000 | 1,750 | 2,500 |
+| ---------------------------------- | ----: | ---------: | ---: | ----: | ----: | ----: |
+| Target mix, typical                |     3 |        0.2 |  0.8 |   1.5 |   2.5 |   3.5 |
+| Target mix, typical                |    12 |        0.5 |  2.0 |   3.9 |   6.7 |   9.6 |
+| Target mix, typical                |    24 |        0.7 |  3.0 |   5.9 |  10.3 |  14.7 |
+| Target mix, typical                |    36 |        0.8 |  3.6 |   7.2 |  12.5 |  17.8 |
+| Target mix, typical, often changed |    12 |        1.0 |  4.4 |   8.6 |  15.0 |  21.4 |
+| Target mix, full                   |     3 |        0.7 |  3.3 |   6.5 |  11.3 |  16.1 |
+| Target mix, full                   |    36 |        2.7 | 13.0 |  25.8 |  45.1 |  64.4 |
+| Agency-heavy, typical              |    12 |        0.8 |  3.7 |   7.4 |  12.8 |  18.3 |
+| Agency-heavy, typical              |    36 |        1.6 |  7.5 |  14.9 |  26.0 |  37.0 |
+| Agency-heavy, full                 |    36 |        5.7 | 27.9 |  55.7 |  97.4 | 139.0 |
+
+**What this proves.** One database with the archive holds 1,000 target-mix buyers at typical use for the full 36 months, under the 8 GB planning limit. Without the archive the same cohort would need 10.7 GB. It also holds 1,750 such buyers for the first year.
+
+**What it does not prove.** One 10 GB database does not hold 1,750 target-mix buyers for 36 months. It passes 8 GB between months 12 and 24. It passes 8 GB in the first year for 2,500 buyers, for most Agency-heavy cohorts above 1,000, and for 500 or more buyers who use every allowance. The archive buys time. It is not a complete answer for those cohorts. The next step and its trigger are in the [storage expansion runbook](./STORAGE_EXPANSION_RUNBOOK.md#if-the-archive-is-not-enough), and the open part is RISK-069.
+
+**Why the archive cannot do more.** It frees nothing before about month 5, because the newest 120 days and the newest 30 scans of each site stay in the database. A fast launch with full use therefore reaches the 5 GB alert before there is anything to move.
+
+**Spikes.** Three times the scans for one month adds about two extra months of growth, which is about 1 GB for 1,000 target-mix buyers at typical use in the first quarter. The hourly archive step moves 40 site-months by default and at most 200, so 4,800 a day at the higher setting. A 1,750-buyer target mix has about 7,500 active sites, and each closes one month per month, so the archive keeps up at the default setting.
+
+**Rows written.** One scan writes 46 to 70 rows. A fully used Agency licence averages about 840 rows a day. Workers Paid includes 50 million written rows a month, which is about 1,950 such licences.
+
+**Cost.** D1 storage is $0.75 per GB-month after the first 5 GB, and R2 is $0.015 per GB-month after the first 10 GB. For 1,750 target-mix buyers at typical use in month 36, that is about $5.60 a month for 12.5 GB and nothing for 6.8 GB of archive. Storage cost does not limit growth. The 10 GB limit of one database does.
+
+**CPU.** Local timings are not evidence of Worker CPU. Measured CPU for each route is recorded with the release evidence.

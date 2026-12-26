@@ -1143,6 +1143,19 @@ summary through the research correction process, or record that an immutable pub
   the R2 and email bindings, so the release evidence records those by hand.
 - **Owner**: Product · **Review date**: 2027-01-31 · **Status**: open.
 
+### RISK-069 — One database does not hold the largest target cohort for 36 months (found 2026-12-26)
+
+- **Category**: Capacity · **Severity**: P2
+- **What it is**: with the history archive on, 1,750 buyers in the target plan mix pass the 8 GB
+  planning limit between months 12 and 24, and heavier cohorts pass it sooner
+  (`docs/operations/SCAN_CAPACITY_BUDGET.md` section 7). One D1 database is limited to 10 GB. When
+  it is full, writes fail for every customer.
+- **Mitigation**: size alerts at 4 GB and 5 GB, the tested archive, and compressed assessments and
+  imports. Together they hold 1,000 target-mix buyers at typical use for 36 months.
+- **Still needed for larger cohorts**: archive more tables, then split accounts across databases.
+  Neither is built. The runbook says when to start.
+- **Owner**: Engineering · **Review date**: 2027-01-31, and when the 4 GB alert opens · **Status**: open.
+
 ## How to update this document
 
 Add a new risk here the moment it's found, using the next sequential `RISK-NNN` ID. Move a risk to

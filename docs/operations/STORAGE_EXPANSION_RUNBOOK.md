@@ -67,4 +67,11 @@ Set `history_archive_mode` to `restore`. Each hourly run brings back the newest 
 
 ## If the archive is not enough
 
-The forecast shows which cohort sizes still pass 8 GB with the archive on. At that point move a second immutable table (`evaluation_blobs` or `readiness_blobs`) with the same mechanism. Splitting accounts across databases is the last option, because sign-in, billing and AppSumo grants need one place to look an account up.
+One database with the archive holds about 1,000 buyers in the target plan mix for 36 months at typical use, and 1,750 for the first year. Larger or heavier cohorts need another step ([forecast](./SCAN_CAPACITY_BUDGET.md)). Decide when the 5 GB alert opens, not at 8 GB:
+
+1. Run the forecast script with the real number of accounts for each plan.
+2. If the forecast stays under 8 GB for the next 12 months, the archive is enough. Set a date to check again.
+3. If it does not, move the next immutable tables with the same mechanism. `readiness_blobs`, `evaluation_blobs` and `baseline_verifications` are about half of what stays in D1 for a typical Agency account.
+4. If the forecast still passes 8 GB, split accounts across databases. Sign-in, billing and AppSumo grants stay in the first database, because they need one place to look an account up. Each account gets one evidence database, recorded on the account. This is not built. Allow time to build and rehearse it before the forecast date.
+
+RISK-069 tracks steps 3 and 4.
