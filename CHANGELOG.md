@@ -25,6 +25,11 @@ the "Production deployment" entries below for the established pattern).
 - The Cloudflare, Shopify, Vercel, Netlify and WordPress guides match what those companies document
   today. Their sources had changed since August.
 
+### Security
+
+- All open dependency alerts are fixed (`domutils`, `semver`). Astro, Radix, WebAuthn, Wrangler and the
+  test tools are up to date, and the integration tests run on Miniflare 5.
+
 ### Fixed
 
 - A problem that was fixed and came back is no longer also listed as fixed in client reports, the

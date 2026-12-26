@@ -80,10 +80,10 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@eslint/js": "9.39.5",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
-    "@typescript-eslint/eslint-plugin": "8.75.0",
-    "@typescript-eslint/parser": "8.75.0",
+    "@typescript-eslint/eslint-plugin": "8.76.0",
+    "@typescript-eslint/parser": "8.76.0",
     "@vitest/coverage-v8": "4.1.12",
     "eslint": "9.39.5",
     "eslint-config-prettier": "10.2.0",
@@ -91,12 +91,12 @@
     "eslint-plugin-jsx-a11y": "6.10.2",
     "globals": "17.15.0",
     "jsonc-parser": "^3.3.1",
-    "lighthouse": "13.8.0",
-    "prettier": "3.10.2",
+    "lighthouse": "13.9.0",
+    "prettier": "3.10.3",
     "prettier-plugin-astro": "0.14.1",
     "typescript": "6.0.3",
     "vitest": "4.1.12",
-    "wrangler": "4.173.1",
+    "wrangler": "4.176.0",
     "yaml": "2.9.1"
   },
   "pnpm": {
@@ -115,7 +115,9 @@
       "ws@>=7.0.0 <7.5.15": "7.5.15",
       "ws@>=8.0.0 <8.23.2": "8.23.2",
       "undici@>=7.0.0 <7.30.5": "7.30.5",
-      "css-what@>=2.0.0 <8.1.0": "8.1.0"
+      "css-what@>=2.0.0 <8.1.0": "8.1.0",
+      "domutils@>=3.0.0 <4.1.0": "4.1.0",
+      "semver@>=7.0.0 <7.8.6": "7.8.6"
     },
     "patchedDependencies": {
       "drizzle-orm@0.45.2": "patches/drizzle-orm@0.45.2.patch"

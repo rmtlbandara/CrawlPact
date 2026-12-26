@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Miniflare } from "miniflare";
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 
 /**
@@ -41,12 +41,14 @@ export type D1TestHarness = {
 };
 
 export async function createD1TestHarness(): Promise<D1TestHarness> {
-  const mf = new Miniflare({
-    modules: true,
-    script: "export default { async fetch() { return new Response('ok'); } };",
-    d1Databases: { DB: ":memory:" },
-    r2Buckets: { HISTORY: "history" },
-  });
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      script: "export default { async fetch() { return new Response('ok'); } };",
+      d1Databases: { DB: ":memory:" },
+      r2Buckets: { HISTORY: "history" },
+    }),
+  );
 
   const db = await mf.getD1Database("DB");
   const history = (await mf.getR2Bucket("HISTORY")) as unknown as R2Bucket;
