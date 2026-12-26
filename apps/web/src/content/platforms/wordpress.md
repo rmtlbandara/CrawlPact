@@ -15,8 +15,9 @@ officialSources:
       url: "https://developer.wordpress.org/reference/functions/do_robots/",
     },
   ]
-platformDocsVerifiedDate: "2026-08-04"
+platformDocsVerifiedDate: "2026-12-26"
 publishedDate: "2026-08-04"
+updatedDate: "2026-12-26"
 relatedGuideSlugs: ["robots-txt-syntax-basics", "robots-txt-vs-meta-robots-vs-x-robots-tag"]
 relatedCrawlerSlugs: []
 relatedPlatformSlugs: ["cloudflare", "shopify"]
@@ -45,7 +46,7 @@ directive to appear if multiple are capable of modifying `robots.txt`/meta tags 
   hook into to add further rules).
 - **The "Discourage search engines from indexing this site" setting** (Settings → Reading) —
   since WordPress 5.3, checking this generates a page-level `<meta name="robots"
-content="noindex,nofollow" />` tag. In versions before 5.2, the same setting instead changed the
+content="noindex,nofollow" />` tag. Up to version 5.2, the same setting instead changed the
   virtual `robots.txt` output to `User-agent: * / Disallow: /` — but only when WordPress is
   installed in the site root and no physical `robots.txt` file already exists.
 - **SEO plugins** (e.g. those managing sitemaps/meta tags) — a common source of additional meta

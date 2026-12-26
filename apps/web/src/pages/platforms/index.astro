@@ -15,12 +15,14 @@ const CATEGORY_ORDER = [
   "managed_cdn",
   "hosted_application",
   "deployment_platform",
+  "framework",
   "web_server",
 ] as const;
 const CATEGORY_LABEL: Record<(typeof CATEGORY_ORDER)[number], string> = {
   managed_cdn: "Managed CDN",
   hosted_application: "Hosted application platforms",
   deployment_platform: "Deployment platforms",
+  framework: "Web frameworks",
   web_server: "Web servers",
 };
 const groups = CATEGORY_ORDER.map((category) => ({
@@ -32,14 +34,14 @@ const groups = CATEGORY_ORDER.map((category) => ({
 
 <MarketingLayout
   title="AI crawler policy by platform | CrawlPact"
-  description="Verified, source-cited implementation guides for how AI crawler policy signals work on Cloudflare, WordPress, Shopify, Vercel, Netlify, and other platforms."
+  description="Verified, source-cited implementation guides for how AI crawler policy signals work on WordPress, Shopify, Cloudflare, Vercel, Netlify, Next.js and Astro."
   ogImage="/og/platforms.png"
   breadcrumbs={[{ name: "Platforms", url: "/platforms/" }]}
 >
   <PageIntro
     eyebrow="Resources"
     title="Platform guides"
-    lede="How robots.txt, meta directives and response headers actually behave on specific hosting platforms and CDNs — every guide cites official sources and shows when they were last verified."
+    lede="How robots.txt, meta directives and response headers actually behave on specific platforms, CDNs and frameworks — every guide cites official sources and shows when they were last verified."
   />
   <div class="mx-auto max-w-site px-4 py-12 sm:px-6">
     {

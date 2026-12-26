@@ -15,8 +15,9 @@ officialSources:
       url: "https://shopify.dev/docs/storefronts/themes/seo/robots-txt",
     },
   ]
-platformDocsVerifiedDate: "2026-08-04"
+platformDocsVerifiedDate: "2026-12-26"
 publishedDate: "2026-08-04"
+updatedDate: "2026-12-26"
 relatedGuideSlugs: ["robots-txt-syntax-basics", "robots-txt-rule-not-blocking-a-crawler"]
 relatedCrawlerSlugs: []
 relatedPlatformSlugs: ["wordpress", "cloudflare"]
@@ -38,8 +39,9 @@ beyond what the published rules request.
 ## Where crawler policy may originate on Shopify
 
 - **Shopify's default `robots.txt`** — served automatically with no merchant action required,
-  already disallowing paths like `/admin`, `/cart`, `/checkout`, filtered collection URLs
-  (`/collections/*+*`), `/search`, and `/policies/`.
+  already disallowing paths like `/admin`, `/cart/`, `/checkout`, `/account`, `/orders`, and filtered
+  or sorted collection URLs (`/collections/*+*` and `/collections/*sort_by*`). Shopify says the
+  current default no longer blocks `/search` or `/policies/`.
 - **A custom `robots.txt.liquid` file** — added by a merchant or developer to the active theme's
   `templates` folder via the code editor. This is the only way to customise Shopify's `robots.txt`;
   there is no dashboard setting for it.
@@ -53,6 +55,9 @@ independent of theme code.
 
 ## Common conflicts or failure modes
 
+- **An older template that keeps old rules.** Shopify says a store with its own
+  `robots.txt.liquid` can still publish rules that the default file no longer has, such as
+  `Disallow: /search` and `Disallow: /policies/`. To use the current default, delete the template.
 - **Replacing the entire template with static text instead of extending the default groups.**
   Shopify's own developer documentation recommends looping through `robots.default_groups` and
   conditionally modifying them, specifically because Shopify updates its own default rules over

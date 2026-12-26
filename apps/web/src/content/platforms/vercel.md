@@ -3,12 +3,12 @@ title: "AI crawler policy on Vercel"
 description: "How Vercel's preview noindex header, static or generated robots.txt and custom headers change what your site tells AI crawlers, per official docs."
 platformName: "Vercel"
 platformCategory: "deployment_platform"
-summary: "Vercel automatically adds an X-Robots-Tag: noindex header to preview and outdated production deployments, with a documented custom-domain exception — separate from whatever robots.txt your framework serves for production."
+summary: "Vercel automatically adds an X-Robots-Tag: noindex header to preview deployments and to production deployments opened through their own deployment address, with a documented custom-domain exception — separate from whatever robots.txt your framework serves for production."
 officialSources:
   [
     {
       title: "Are Vercel Preview Deployments indexed by search engines?",
-      url: "https://vercel.com/kb/guide/are-vercel-preview-deployment-indexed-by-search-engines",
+      url: "https://vercel.com/docs/deployments/environments#are-vercel-preview-deployments-indexed-by-search-engines",
     },
     { title: "System Headers", url: "https://vercel.com/docs/headers" },
     {
@@ -16,12 +16,17 @@ officialSources:
       url: "https://nextjs.org/docs/app/api-reference/file-conventions/metadata/robots",
     },
   ]
-platformDocsVerifiedDate: "2026-09-08"
+platformDocsVerifiedDate: "2026-12-26"
 publishedDate: "2026-08-04"
+updatedDate: "2026-12-26"
 relatedGuideSlugs:
-  ["robots-txt-vs-meta-robots-vs-x-robots-tag", "policy-health-score-dropped-between-scans"]
+  [
+    "website-change-guard",
+    "robots-txt-vs-meta-robots-vs-x-robots-tag",
+    "policy-health-score-dropped-between-scans",
+  ]
 relatedCrawlerSlugs: []
-relatedPlatformSlugs: ["netlify", "cloudflare"]
+relatedPlatformSlugs: ["nextjs", "netlify", "cloudflare"]
 ---
 
 ## What CrawlPact can verify
@@ -34,7 +39,7 @@ you save that instead.
 
 CrawlPact cannot see your Vercel project dashboard, environment variables, or `vercel.json`
 configuration directly — only the resulting public response for a given URL. It also cannot
-determine whether a given deployment is a "Preview," "Production," or "outdated Production"
+determine whether a given deployment is a "Preview" or "Production"
 deployment from Vercel's own internal classification — only what headers that URL actually
 returns when fetched. Vercel Firewall rules, including the AI Bots Managed Ruleset, are a separate
 enforcement layer CrawlPact cannot see;
@@ -46,7 +51,7 @@ enforcement layer CrawlPact cannot see;
   Metadata Routes convention) returning rules, an optional sitemap URL, and an optional host —
   the generated route is cached by default unless it uses a request-time API.
 - **Vercel's automatic `X-Robots-Tag: noindex` header** — applied to every Preview Deployment and
-  to outdated Production Deployments after a newer deployment is promoted, with no configuration
+  to production deployments that you open through their unique deployment URL, with no configuration
   required.
 - **A custom domain assigned to a non-production branch** — Vercel's documented exception: the
   automatic `noindex` header is _not_ applied in this specific case, since Vercel treats a

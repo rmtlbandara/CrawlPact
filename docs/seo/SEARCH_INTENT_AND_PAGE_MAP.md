@@ -70,3 +70,15 @@ of the problem. It never owns functional-check (Tools), how-to/standards (Guides
 (Limitations) intents. Per-page ownership, exclusions and the pre-publication overlap audit:
 `docs/seo/COMPARE_SEARCH_INTENT_AND_SOURCE_REGISTER.md`; machine-checked against
 `apps/web/src/config/search-intent-registry.json`.
+
+## Growth release content (2026-12-26)
+
+The four planned topics were checked against the live pages first. Existing pages keep their intents.
+
+| Topic                                                        | Already covered by                                                                                                                                         | Added                                                                     |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| ChatGPT search, GPTBot and OAI-SearchBot                     | `/guides/gptbot-vs-oai-searchbot-vs-chatgpt-user/`, `/guides/blocking-ai-training-while-staying-visible-in-ai-search/`                                     | `/guides/website-missing-from-chatgpt-search/` for a site that is missing |
+| Google AI reports, eligibility, Google-Extended              | `/insights/google-generative-ai-performance-reports/`, `/insights/google-preferred-sources-ai-mode-ai-overviews/`, `/guides/google-extended-vs-googlebot/` | Nothing                                                                   |
+| Agency onboarding, sample audit, pricing a service, evidence | `/for/agencies/`, `/sample-report/`                                                                                                                        | `/guides/selling-ai-search-checks-to-clients/`                            |
+| WordPress, Shopify, Cloudflare, Astro, Next.js, deployments  | `/platforms/wordpress/`, `/platforms/shopify/`, `/platforms/cloudflare/`, `/guides/website-change-guard/`                                                  | `/platforms/nextjs/`, `/platforms/astro/`                                 |
+| Product demonstration                                        | `/sample-report/`, `/sample-dashboard/`                                                                                                                    | `/demo/` with a video, transcript and nine screens                        |

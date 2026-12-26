@@ -1,0 +1,231 @@
+---
+export const prerender = true;
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+import PageIntro from "../components/PageIntro.astro";
+import AuditCta from "../components/editorial/AuditCta.astro";
+import { AnalyticsBeacon } from "../components/AnalyticsBeacon";
+
+const path = "/demo/";
+const description =
+  "A 90-second video and nine real screens: find what blocks AI search crawlers, test a fix, compare another website and send a client report.";
+
+// Heights are the real heights of the 1280 px files in public/demo.
+const steps = [
+  {
+    id: "readiness",
+    height: 730,
+    title: "See what to fix first",
+    text: "The check gives a score out of 100 and puts the most important problem at the top. This shop blocks two AI search crawlers.",
+    alt: "Readiness result: 88 out of 100, six areas with a percentage, and the first problem: robots.txt blocks OAI-SearchBot and PerplexityBot.",
+  },
+  {
+    id: "risk",
+    height: 691,
+    title: "See which pages are affected",
+    text: "Add your own export from Search Console, Bing or Google Analytics. CrawlPact shows the pages that people reach from AI search and that a rule now blocks.",
+    alt: "Pages at risk: three pages with their AI referral sessions, the blocked crawlers and the robots.txt line number.",
+  },
+  {
+    id: "compare",
+    height: 844,
+    title: "Compare another website",
+    text: "Both websites get the same checks on the same day. You see the difference in each area and what to improve first.",
+    alt: "Comparison table: demo-shop has 88 points and demo-rival has 100, with five areas side by side.",
+  },
+  {
+    id: "repair",
+    height: 1253,
+    title: "Test the fix",
+    text: "Change the file in the editor and see who can read which page before and after. This is a simulation. Your website changes only when you publish the file.",
+    alt: "Robots.txt editor: the new file, two test paths and a table that shows OAI-SearchBot and PerplexityBot change from blocked to allowed.",
+  },
+  {
+    id: "logs",
+    height: 1117,
+    title: "See which crawlers really visit",
+    text: "Open a server log. Your browser reads it and nothing is uploaded. We compare each address with the lists that crawler operators publish.",
+    alt: "Crawler traffic: Googlebot and GPTBot verified by address, other requests that only claim a crawler name, with a count for each.",
+  },
+  {
+    id: "report",
+    height: 993,
+    title: "Send a client report",
+    text: "The report has your agency name and your own message. The link is private and you can stop it at any time.",
+    alt: "Report from Example Agency for demo-shop.crawlpact.com: 85 out of 100, results for each area and a line chart of the score.",
+  },
+  {
+    id: "hosted",
+    height: 869,
+    title: "Put a check on your own website",
+    text: "Visitors check their website under your name. They see the full result first and can then choose to leave their contact details.",
+    alt: "Hosted check page of Example Agency with one field for the website address and a button: Check my website.",
+  },
+  {
+    id: "schedule",
+    height: 369,
+    title: "Prepare reports on a schedule",
+    text: "Choose weekly or monthly. CrawlPact makes each report from the latest saved check.",
+    alt: "Regular reports: two schedules for demo-shop.crawlpact.com with the date of the next report.",
+  },
+  {
+    id: "timeline",
+    height: 843,
+    title: "Know when something changes",
+    text: "CrawlPact checks saved websites again and keeps the history. Here a new rule blocked search crawlers, and a later check found it repaired.",
+    alt: "Timeline with four entries: first saved result, a change to review, a change that needs high attention, and a later change after the repair.",
+  },
+];
+
+const transcript = [
+  [
+    "0:00",
+    "One rule can hide you from AI search. This shop wanted to keep its photos out of AI training. Its robots.txt also blocks two search crawlers.",
+  ],
+  [
+    "0:10",
+    "Check any public website. Enter the address. CrawlPact reads public pages and shows what to fix first. No account needed.",
+  ],
+  [
+    "0:25",
+    "See the proof. Each finding names the file, the rule and the line. With your own analytics export, you also see which pages are affected.",
+  ],
+  [
+    "0:40",
+    "Try the fix first. Allow the search crawlers and keep the training block. This is a simulation. Your website changes only when you publish the file.",
+  ],
+  [
+    "0:55",
+    "Compare with another site. Both sites get the same checks. The result shows the gap and what to improve first.",
+  ],
+  [
+    "1:10",
+    "Send the client a clear report. Agencies share a private link with their own name. Regular reports are prepared for you.",
+  ],
+  [
+    "1:25",
+    "Lifetime plans on AppSumo: Starter $49 for 1 website, Portfolio $99 for 5, Pro $179 for 10, Agency $299 for 20. One payment. Limits differ by plan. 60 days to ask AppSumo for a refund.",
+  ],
+];
+---
+
+<MarketingLayout
+  title="CrawlPact Demo: 90-Second Video and Real Screens"
+  headline="See CrawlPact in 90 seconds"
+  description={description}
+  canonicalPath={path}
+  ogImage="/og/demo.png"
+  breadcrumbs={[{ name: "Demo", url: path }]}
+  extraJsonLd={[
+    {
+      "@type": "VideoObject",
+      name: "CrawlPact in 90 seconds",
+      description,
+      thumbnailUrl: "https://crawlpact.com/demo/poster.webp",
+      uploadDate: "2026-12-26T00:00:00Z",
+      duration: "PT1M30S",
+      contentUrl: "https://crawlpact.com/demo/crawlpact-demo.mp4",
+    },
+  ]}
+>
+  <PageIntro
+    eyebrow="Demo · example data"
+    title="See CrawlPact in 90 seconds"
+    lede="Follow one shop from a blocked crawler to a client report. The screens are real. The websites, visits and names are examples we made."
+  />
+  <div class="mx-auto max-w-site px-4 py-12 sm:px-6">
+    <figure class="mx-auto max-w-4xl">
+      {/* The file loads only after someone presses play. */}
+      <video
+        class="aspect-video w-full rounded-panel border border-neutral-200 bg-neutral-950"
+        controls
+        playsinline
+        muted
+        preload="none"
+        poster="/demo/poster.webp"
+        width="1280"
+        height="720"
+        aria-label="CrawlPact demo, 90 seconds, no sound"
+      >
+        <source src="/demo/crawlpact-demo.mp4" type="video/mp4" />
+        <track kind="captions" src="/demo/captions.vtt" srclang="en" label="English" />
+        <a href="/demo/crawlpact-demo.mp4">Open the video</a>
+      </video>
+      <figcaption class="mt-3 text-supporting text-neutral-600">
+        No sound. All words are on the screen.
+      </figcaption>
+    </figure>
+    <details class="mx-auto mt-4 max-w-4xl rounded-card border border-neutral-200 bg-white p-4">
+      <summary class="cursor-pointer text-body font-medium text-neutral-950">Read the text</summary>
+      <dl class="mt-3 grid gap-3 text-body text-neutral-700">
+        {
+          transcript.map(([time, text]) => (
+            <div class="grid grid-cols-[3rem_1fr] gap-3">
+              <dt class="font-mono text-supporting text-neutral-600">{time}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </details>
+
+    <h2 class="mt-16 text-h2 text-neutral-950">Step by step</h2>
+    <ol class="mt-8 grid gap-14 lg:gap-24">
+      {
+        steps.map((step) => (
+          <li class="grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-12">
+            <div class="lg:sticky lg:top-28">
+              <h3 class="text-h3 text-neutral-950">{step.title}</h3>
+              <p class="mt-2 text-body text-neutral-700">{step.text}</p>
+            </div>
+            <a
+              href={`/demo/${step.id}-1280.webp`}
+              class="demo-shot block overflow-hidden rounded-card border border-neutral-200 bg-white"
+            >
+              <img
+                src={`/demo/${step.id}-1280.webp`}
+                srcset={`/demo/${step.id}-720.webp 720w, /demo/${step.id}-1280.webp 1280w`}
+                sizes="(min-width: 1280px) 52rem, (min-width: 1024px) 60vw, 100vw"
+                width="1280"
+                height={step.height}
+                alt={`${step.alt} Example data.`}
+                loading="lazy"
+                decoding="async"
+                class="h-auto w-full"
+              />
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="mt-10 text-supporting text-neutral-600">
+      Plans have different limits. <a
+        href="/pricing/"
+        class="font-medium text-brand-700 underline underline-offset-2"
+        >See what each plan includes</a
+      >.
+    </p>
+
+    <AuditCta title="Check your own website"
+      >Free, with no account. We read public pages only.</AuditCta
+    >
+  </div>
+  <AnalyticsBeacon client:load eventName="tool_page_viewed" properties={{ tool: "demo" }} />
+</MarketingLayout>
+
+<style>
+  /* Each screen settles as it scrolls in. Without support, or with reduced motion, it stands still. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .demo-shot {
+        animation: settle linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 60%;
+      }
+    }
+  }
+  @keyframes settle {
+    from {
+      transform: translateY(2.5rem) scale(0.97);
+    }
+  }
+</style>

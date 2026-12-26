@@ -85,7 +85,8 @@ function Issue({
           <dl className="grid gap-3 sm:grid-cols-2">
             {[
               ["Expected effect", guide.expectedEffect],
-              ["Side effects", guide.sideEffects],
+              // This text also ships in the published change guard file, which never changes.
+              ["Side effects", guide.sideEffects.replaceAll("`", "")],
               ["How to undo it", guide.rollback],
               ["How to check it", guide.verify],
             ].map(([term, text]) => (

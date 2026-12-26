@@ -14,6 +14,17 @@ the "Production deployment" entries below for the established pattern).
 
 ## Unreleased
 
+### Added
+
+- `/demo/`: a 90-second video with captions and a transcript, and nine labelled screens.
+- Guides for a website that is missing from ChatGPT search, for agencies that sell AI search checks,
+  and for Next.js and Astro.
+
+### Changed
+
+- The Cloudflare, Shopify, Vercel, Netlify and WordPress guides match what those companies document
+  today. Their sources had changed since August.
+
 ### Fixed
 
 - A problem that was fixed and came back is no longer also listed as fixed in client reports, the
