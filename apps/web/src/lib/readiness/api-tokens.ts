@@ -19,6 +19,9 @@ import { hashToken, newToken } from "../secret-token";
 export const TOKEN_SCOPES = ["read", "scan"] as const;
 export type TokenScope = (typeof TOKEN_SCOPES)[number];
 const MAX_TOKENS = 10;
+/** Starting a live scan from a build is the "CI" guard level. Reading results is on every plan. */
+export const CI_GUARD_LEVEL = 2;
+export const CI_PLAN_MESSAGE = "Starting scans with a token needs the Pro plan or above.";
 
 export const tokenSchema = z.object({
   name: z.string().trim().min(2).max(60),
@@ -75,6 +78,8 @@ export async function revokeApiToken(db: Database, userId: string, id: string): 
 export type TokenContext = {
   db: Database;
   userId: string;
+  /** The account's own plan. `plan` below also counts lifetime licenses. */
+  planId: string;
   plan: Plan;
   request: Request;
   params: APIContext["params"];
@@ -139,7 +144,10 @@ export function tokenRoute(
       });
       const plan = await getPlan(db, who.planId, who.userId);
       return jsonResponse(
-        ok(await run({ db, userId: who.userId, plan, request, params }), requestId),
+        ok(
+          await run({ db, userId: who.userId, planId: who.planId, plan, request, params }),
+          requestId,
+        ),
         200,
       );
     } catch (error) {

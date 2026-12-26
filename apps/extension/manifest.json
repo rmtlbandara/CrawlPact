@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "CrawlPact site check",
+  "version": "1.0.0",
+  "description": "Opens CrawlPact with the address of the site in your current tab. It sends no path, no page content and no history.",
+  "permissions": ["activeTab"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Check this site with CrawlPact" },
+  "icons": { "16": "icon-16.png", "48": "icon-48.png", "128": "icon-128.png" }
+}

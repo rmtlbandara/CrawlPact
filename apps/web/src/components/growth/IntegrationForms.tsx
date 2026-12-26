@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button, Checkbox, FormField, Input, Select } from "@crawlpact/ui";
 import { ErrorNote, OneTimeValue, useRequest } from "./shared";
 
-export function TokenForm() {
+export function TokenForm({ canScan }: { canScan: boolean }) {
   const [name, setName] = useState("");
   const [scan, setScan] = useState(false);
   const [days, setDays] = useState("90");
@@ -44,7 +44,12 @@ export function TokenForm() {
       <div className="sm:col-span-2">
         <Checkbox
           id="token-scan"
-          label="Also let it start scans. Each one uses a manual rescan."
+          label={
+            canScan
+              ? "Also let it start scans. Each one uses a manual rescan."
+              : "Start scans from a build (Pro plan and above)"
+          }
+          disabled={!canScan}
           checked={scan}
           onCheckedChange={(on) => setScan(on === true)}
         />

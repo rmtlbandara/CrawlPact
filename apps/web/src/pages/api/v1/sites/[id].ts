@@ -1,8 +1,9 @@
 import { ApiError } from "@crawlpact/core";
-import { openIssues } from "@crawlpact/readiness";
+import { issueChanges, openIssues } from "@crawlpact/readiness";
 import { getOwnedDomain } from "../../../../lib/domains";
+import { requirePlan } from "../../../../lib/api-route";
 import { runManualRescan } from "../../../../lib/manual-scan";
-import { tokenRoute } from "../../../../lib/readiness/api-tokens";
+import { CI_GUARD_LEVEL, CI_PLAN_MESSAGE, tokenRoute } from "../../../../lib/readiness/api-tokens";
 import type { TokenContext } from "../../../../lib/readiness/api-tokens";
 import { verifyActiveBaselineAfterScan } from "../../../../lib/policy/baselines";
 import { latestReadiness, readinessForScan } from "../../../../lib/readiness/service";
@@ -21,10 +22,11 @@ const present = (stored: StoredReadiness | null) =>
     observedAt: stored.observedAt,
     modelVersion: stored.assessment.modelVersion,
     score: stored.assessment.score,
-    issues: openIssues(stored.assessment).map(({ id, label, outcome, summary }) => ({
+    issues: openIssues(stored.assessment).map(({ id, label, outcome, blocker, summary }) => ({
       id,
       label,
       outcome,
+      blocker,
       summary,
     })),
     limitations: stored.assessment.limitations,
@@ -42,21 +44,33 @@ export const GET = tokenRoute("read", async (ctx) => {
   };
 });
 
-/** POST /api/v1/sites/:id: scans now, within the plan's normal manual scan allowance. */
+/** POST /api/v1/sites/:id: scans now, within the plan's normal manual scan allowance, and says what
+ * changed since the scan before it. */
 export const POST = tokenRoute("scan", async (ctx) => {
+  requirePlan(ctx.plan.guardLevel >= CI_GUARD_LEVEL, CI_PLAN_MESSAGE);
   const domain = await site(ctx);
-  const result = await runManualRescan(ctx.db, ctx.userId, ctx.plan.id, domain);
+  const before = await latestReadiness(ctx.db, domain.id);
+  const result = await runManualRescan(ctx.db, ctx.userId, ctx.planId, domain);
   // A token scan compares with the approved baseline, exactly like a scan from the app.
   await verifyActiveBaselineAfterScan(ctx.db, {
     domainId: domain.id,
     userId: ctx.userId,
-    planId: ctx.plan.id,
+    planId: ctx.planId,
     trigger: "manual",
     outcome: result,
   }).catch((error) => console.error("Baseline comparison after token scan failed", { error }));
+  const after = await readinessForScan(ctx.db, result.scanId);
   return {
     scanId: result.scanId,
     status: result.status,
-    readiness: present(await readinessForScan(ctx.db, result.scanId)),
+    readiness: present(after),
+    // Null when there is nothing to compare. A build tool must not read that as "no change".
+    changes:
+      before && after
+        ? issueChanges(before.assessment, after.assessment).map((c) => ({
+            ...c,
+            blocker: after.assessment.checks.find((x) => x.id === c.id)?.blocker ?? false,
+          }))
+        : null,
   };
 });

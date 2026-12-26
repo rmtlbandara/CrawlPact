@@ -670,6 +670,19 @@ describe("access tokens", () => {
     expect(((await call(made.data.token, theirs.id)) as Response).status).toBe(404);
     expect(((await call(made.data.token, mine.id, "POST")) as Response).status).toBe(403);
     expect(((await call("cpk_wrong")) as Response).status).toBe(401);
+    // Starting scans from a build needs the CI level, whatever the token form allows.
+    const solo = await user("solo");
+    const refused = await tokensRoute.POST(
+      ctx(
+        jsonRequest(
+          "http://x/api/growth/tokens",
+          "POST",
+          { name: "CI", scopes: ["read", "scan"], days: 30 },
+          solo.cookie,
+        ),
+      ),
+    );
+    expect(refused.status).toBe(403);
     // A browser session is not accepted here.
     const cookieOnly = await sitesRoute.GET(ctx(getRequest("http://x/api/v1/sites", a.cookie)));
     expect(cookieOnly.status).toBe(401);

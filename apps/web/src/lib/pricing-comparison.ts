@@ -251,7 +251,7 @@ export const COMPARISON_SECTIONS: ComparisonSection[] = [
         description: "Check a change before it goes live.",
         cell: (plan) =>
           levelCell(
-            ["Command line", "GitHub and GitLab", "GitHub, GitLab and webhooks"],
+            ["Command line", "Live checks in CI", "Live checks in CI and webhooks"],
             plan.growth.guardLevel,
           ),
       },
