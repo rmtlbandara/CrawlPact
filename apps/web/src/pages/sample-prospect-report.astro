@@ -1,0 +1,76 @@
+---
+/** The page a prospect opens (`/shared/prospect/<token>/`), with invented data and the same report
+ * component. It is static: no account, prospect, allowance or lead form behind it. */
+export const prerender = true;
+import MarketingLayout from "../layouts/MarketingLayout.astro";
+import ReportContextBand from "../components/ReportContextBand.astro";
+import { ReadinessReport } from "../components/growth/ReadinessReport";
+import { AnalyticsBeacon } from "../components/AnalyticsBeacon";
+import { SAMPLE } from "../lib/sample-dashboard";
+---
+
+<MarketingLayout
+  title="Example Prospect Report for Agencies | CrawlPact"
+  description="See the private page a prospect opens: your agency name, their score, what to fix first and your button. Invented data, made by the real report."
+  canonicalPath="/sample-prospect-report/"
+>
+  <AnalyticsBeacon
+    client:load
+    eventName="tool_page_viewed"
+    properties={{ tool: "sample-prospect-report" }}
+  />
+  <ReportContextBand
+    eyebrow="Example · invented data"
+    title="This is what a prospect sees. Example Agency and Garden Studio are not real businesses."
+    tone="warning"
+  >
+    <a
+      slot="actions"
+      href="/pricing/#agency"
+      class="rounded-control bg-brand-600 px-4 py-2.5 text-body font-medium text-white hover:bg-brand-700"
+    >
+      Compare plans
+    </a>
+  </ReportContextBand>
+  <div class="mx-auto max-w-[1040px] px-4 py-10 sm:px-6">
+    <p class="text-supporting font-medium text-neutral-700">Prepared by Example Agency</p>
+    <h1 class="mt-1 text-h1 wrap-anywhere text-neutral-950">{SAMPLE.site}</h1>
+    <div class="mt-6">
+      <ReadinessReport
+        client:load
+        assessment={SAMPLE.assessment}
+        observedAt={SAMPLE.observedAt}
+        platform="wordpress"
+      />
+    </div>
+    <p class="mt-8 rounded-card border border-neutral-200 bg-white p-6 text-body text-neutral-700">
+      In a real report, your own button is here. You choose its text and its link.
+    </p>
+
+    <section
+      class="mt-10 rounded-card border border-neutral-200 bg-white p-6"
+      aria-labelledby="counts"
+    >
+      <h2 id="counts" class="text-h2 text-neutral-950">What this uses from your plan</h2>
+      <ul class="mt-4 list-disc space-y-2 pl-5 text-body text-neutral-700">
+        <li>
+          One check like this uses <strong>one prospect audit</strong>. It does not use a
+          saved-domain place or a manual rescan.
+        </li>
+        <li>
+          When the prospect becomes a client, save the website. It gets history and automatic
+          checks, and uses <strong>one saved domain</strong>.
+        </li>
+        <li>The link is private. It works for 30 days and you can stop it earlier.</li>
+        <li>Your agency name and logo are part of the Agency plan.</li>
+      </ul>
+      <p class="mt-5 text-body">
+        <a
+          href="/pricing/"
+          class="font-medium text-brand-700 underline underline-offset-2 hover:text-brand-800"
+          >See the prospect audits and saved domains in each plan</a
+        >
+      </p>
+    </section>
+  </div>
+</MarketingLayout>

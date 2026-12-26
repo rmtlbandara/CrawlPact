@@ -8,13 +8,14 @@ export async function withVideoRange(request: Request, response: Response): Prom
     return response;
   const headers = new Headers(response.headers);
   headers.set("Accept-Ranges", "bytes");
-  const match = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") ?? "");
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(request.headers.get("Range") ?? "");
   const ifRange = request.headers.get("If-Range");
   if (
     request.method !== "GET" ||
     !match ||
     (!match[1] && !match[2]) ||
-    (ifRange && ifRange !== headers.get("ETag"))
+    // RFC 9110 §13.1.5: a weak ETag never matches here.
+    (ifRange && (ifRange.startsWith("W/") || ifRange !== headers.get("ETag")))
   )
     return new Response(response.body, { status: 200, headers });
 

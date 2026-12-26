@@ -41,6 +41,7 @@ test("public growth pages", async ({ page }) => {
     "/",
     "/check/",
     "/sample-dashboard/",
+    "/sample-prospect-report/",
     "/demo/",
     "/platforms/nextjs/",
     "/platforms/astro/",

@@ -21,13 +21,13 @@ CrawlPact reads public pages and shows what to fix first.
 00:00:22.712 --> 00:00:25.000
 No account needed.
 
-00:00:25.000 --> 00:00:26.556
+00:00:25.000 --> 00:00:26.429
 See the proof.
 
-00:00:26.556 --> 00:00:32.222
-Each finding names the file, the rule and the line.
+00:00:26.429 --> 00:00:32.857
+For a blocked crawler, you see the file, the rule and the line.
 
-00:00:32.222 --> 00:00:40.000
+00:00:32.857 --> 00:00:40.000
 With your own analytics export, you also see which pages are affected.
 
 00:00:40.000 --> 00:00:41.862

@@ -18,6 +18,8 @@ the "Production deployment" entries below for the established pattern).
 
 - `/demo/`: a 90-second video with captions and a transcript, and nine labelled screens. The Worker
   answers byte ranges for our MP4 files, which Safari needs to play them.
+- `/sample-prospect-report/`: the page an agency's prospect opens, with invented data, and what one
+  check uses from a plan. `/for/agencies/` links to it.
 - Guides for a website that is missing from ChatGPT search, for agencies that sell AI search checks,
   and for Next.js and Astro.
 
@@ -39,6 +41,10 @@ the "Production deployment" entries below for the established pattern).
   twice.
 - Large text no longer pushes content off the screen on the overview, site, performance and agency
   pages.
+- The demo, the About page and a guide no longer say that every finding has a rule and a line. Only
+  findings that come from a robots.txt rule do.
+- `/demo/` and the sample pages count in Google Analytics, only after consent like other public
+  pages. Automated test browsers no longer send page-speed data as visitors.
 
 ### Earlier
 

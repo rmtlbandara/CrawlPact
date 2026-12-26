@@ -50,6 +50,11 @@ export const GET: APIRoute = async () => {
       "readiness, performance and a comparison with example data",
     ),
     link(
+      "Example prospect report",
+      "/sample-prospect-report/",
+      "the page an agency's prospect opens, with example data",
+    ),
+    link(
       "Scoring",
       "/scoring/",
       "how the readiness score and the Policy Health Score are weighted; not compliance scores",

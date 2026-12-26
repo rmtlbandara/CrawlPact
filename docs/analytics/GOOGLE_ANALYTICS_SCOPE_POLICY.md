@@ -35,6 +35,10 @@ truth, not two independently-maintained copies.
 /scanner
 /sample-report
 /audit                (the form only — see denylist below)
+/monitoring
+/demo                 (added 2026-12-26 — public, example data)
+/sample-dashboard     (added 2026-12-26 — public, example data)
+/sample-prospect-report (added 2026-12-26 — public, example data)
 /for/*
 /platforms/*
 /crawlers/*

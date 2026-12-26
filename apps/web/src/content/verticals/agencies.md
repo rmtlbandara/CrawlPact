@@ -46,6 +46,8 @@ faqs:
     answer: "No. CrawlPact reads publicly accessible policy signals and reports on them; applying any recommended change is always a separate, manual step the agency or client takes."
   - question: "Can I white-label the entire product for clients?"
     answer: "Agency-plan shared reports carry your agency's name and logo. CrawlPact's own methodology and limitations disclosure stays visible on every shared report — it is not removable, since a report's credibility depends on that disclosure being present."
+  - question: "What is the difference between a saved domain and a prospect audit?"
+    answer: "A saved domain is a client website that you keep. It has history, and paid plans check it automatically. You can also rescan it yourself, and each saved domain has its own monthly number of manual rescans. A prospect audit is one check of a website that you do not keep. It does not use a saved-domain place or a rescan. The Pro and Agency numbers are in the plan table on this page."
   - question: "How many client domains can I monitor?"
     answer: "The plan section above shows the current saved-domain allowance and monitoring cadence for the Agency and Pro plans, read live from the plan catalog."
 relatedPlatformSlugs: ["cloudflare", "wordpress", "shopify", "vercel", "netlify"]
