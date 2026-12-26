@@ -1113,6 +1113,49 @@ summary through the research correction process, or record that an immutable pub
 - **Owner**: Engineering · **Review date**: 2027-01-15 · **Status**: fix in review; the residual is
   open until the owner decides on the session.
 
+### RISK-067 — One secret protects sessions, webhook addresses and recipient links (found 2026-12-26)
+
+- **Category**: Security / operations · **Severity**: P3
+- **What it is**: webhook addresses, webhook signing secrets and report-recipient links use keys
+  derived from `SESSION_SIGNING_SECRET`, each with its own purpose string
+  (`apps/web/src/lib/secret-token.ts`). Rotating that secret signs everyone out, as before. It now
+  also makes saved webhook addresses unreadable and changes every webhook secret and recipient link.
+- **Mitigation**: before a planned rotation, set `feature_webhooks_enabled` to `false` and ask
+  customers with webhooks to save the address again.
+- **Possible fix**: a second secret with a key version. Not done, because it adds a secret to every
+  environment for an event that has not been needed.
+- **Owner**: Engineering · **Review date**: 2027-03-31 · **Status**: accepted.
+
+### RISK-068 — Growth release: what is not proven (found 2026-12-26)
+
+- **Category**: Product · **Severity**: P3
+- Direct Search Console and Bing connections are not offered. Bing's AI performance export was not
+  seen from a live account, so its columns are matched by name and the customer confirms the mapping.
+- The assistant server (`crawlpact mcp`) is tested at protocol level, including hostile page text and
+  an ended token (`packages/guard/src/guard.test.ts`, `apps/web/tests/e2e/growth-tools.spec.ts`). It
+  has not been run inside Claude Code or Codex.
+- Webhook messages for Slack, Discord and Teams follow the providers' published formats. Delivery to
+  a real workspace needs one that the company owns.
+- An email whose outcome is unknown is never sent twice, so a recipient can miss one report. The
+  report is still in the app.
+- A widget has a fixed height. A site that makes the frame smaller gets a scroll bar inside it.
+- `scripts/verify-bindings.ts` checks vars, secrets, D1 and KV after a deployment. It does not check
+  the R2 and email bindings, so the release evidence records those by hand.
+- **Owner**: Product · **Review date**: 2027-01-31 · **Status**: open.
+
+### RISK-069 — One database does not hold the largest target cohort for 36 months (found 2026-12-26)
+
+- **Category**: Capacity · **Severity**: P2
+- **What it is**: with the history archive on, 1,750 buyers in the target plan mix pass the 8 GB
+  planning limit between months 12 and 24, and heavier cohorts pass it sooner
+  (`docs/operations/SCAN_CAPACITY_BUDGET.md` section 7). One D1 database is limited to 10 GB. When
+  it is full, writes fail for every customer.
+- **Mitigation**: size alerts at 4 GB and 5 GB, the tested archive, and compressed assessments and
+  imports. Together they hold 1,000 target-mix buyers at typical use for 36 months.
+- **Still needed for larger cohorts**: archive more tables, then split accounts across databases.
+  Neither is built. The runbook says when to start.
+- **Owner**: Engineering · **Review date**: 2027-01-31, and when the 4 GB alert opens · **Status**: open.
+
 ## How to update this document
 
 Add a new risk here the moment it's found, using the next sequential `RISK-NNN` ID. Move a risk to

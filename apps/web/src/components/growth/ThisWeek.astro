@@ -1,0 +1,114 @@
+---
+/** The weekly digest and the important-page watchlist. Both read saved checks only. */
+import { StatusChip } from "@crawlpact/ui";
+import type { AccountDigest, WatchedPage } from "../../lib/readiness/digest";
+import { DIGEST_DAYS } from "../../lib/readiness/digest";
+import { toPublicUrl } from "../../lib/origin";
+
+export type Props = { digest: AccountDigest; pages: WatchedPage[] };
+const { digest, pages } = Astro.props;
+const problems = pages.filter((p) => p.state === "problem");
+const unknown = pages.filter((p) => p.state === "unknown").length;
+const lists = [
+  { title: "New problems", items: digest.opened },
+  { title: "Fixed", items: digest.resolved },
+];
+const MAX = 5;
+const path = (url: string) => new URL(url).pathname;
+---
+
+<div class="mt-8 grid gap-6 2xl:grid-cols-2">
+  <section
+    aria-labelledby="week"
+    class="min-w-0 rounded-card border border-neutral-200 bg-white p-5"
+  >
+    <h2 id="week" class="text-h3 text-neutral-950">The last {DIGEST_DAYS} days</h2>
+    <p class="mt-1 text-supporting text-neutral-600">
+      {digest.sitesChecked} site{digest.sitesChecked === 1 ? "" : "s"} checked for AI search readiness.
+    </p>
+    {
+      lists.map(({ title, items }) => (
+        <div class="mt-4">
+          <h3 class="text-body font-medium text-neutral-950">
+            {title}: {items.length}
+          </h3>
+          {items.length > 0 && (
+            <ul class="mt-1 space-y-1">
+              {items.slice(0, MAX).map((i) => (
+                <li class="text-body text-neutral-800">
+                  <a
+                    href={`/app/domains/${i.domainId}/readiness/`}
+                    class="text-brand-700 underline underline-offset-2"
+                  >
+                    {i.site}
+                  </a>
+                  {title === "New problems" ? `: failed “${i.label}”` : `: ${i.label}`}
+                </li>
+              ))}
+              {items.length > MAX && (
+                <li class="text-supporting text-neutral-600">and {items.length - MAX} more</li>
+              )}
+            </ul>
+          )}
+        </div>
+      ))
+    }
+    {
+      digest.registry && (
+        <p class="mt-4 text-body text-neutral-800">
+          Crawler list updated on {digest.registry.publishedAt.slice(0, 10)}.{" "}
+          <a
+            href={toPublicUrl("/observatory/registry/")}
+            class="text-brand-700 underline underline-offset-2"
+          >
+            See what changed
+          </a>
+        </p>
+      )
+    }
+  </section>
+
+  <section
+    aria-labelledby="important-pages"
+    class="min-w-0 rounded-card border border-neutral-200 bg-white p-5"
+  >
+    <h2 id="important-pages" class="text-h3 text-neutral-950">Important pages</h2>
+    {
+      pages.length === 0 ? (
+        <p class="mt-1 text-body text-neutral-700">
+          Name the pages that matter most. Open a site, choose Readiness and add them under “Your
+          goals for this site”.
+        </p>
+      ) : (
+        <>
+          <p class="mt-1 text-supporting text-neutral-600">
+            {pages.length - problems.length - unknown} of {pages.length} can be read by search
+            crawlers.{unknown > 0 ? ` ${unknown} not checked yet.` : ""}
+          </p>
+          <ul class="mt-3 divide-y divide-neutral-200">
+            {problems.slice(0, MAX).map((p) => (
+              <li class="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                <span class="min-w-0">
+                  <a
+                    href={`/app/domains/${p.domainId}/readiness/`}
+                    class="break-all text-body text-brand-700 underline underline-offset-2"
+                  >
+                    {p.site}
+                    {path(p.url)}
+                  </a>
+                  <span class="block text-supporting text-neutral-700">{p.detail}</span>
+                </span>
+                <StatusChip tone="error" label="Fix" />
+              </li>
+            ))}
+            {problems.length > MAX && (
+              <li class="py-2 text-supporting text-neutral-600">
+                and {problems.length - MAX} more
+              </li>
+            )}
+          </ul>
+        </>
+      )
+    }
+  </section>
+</div>

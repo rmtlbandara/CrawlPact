@@ -14,9 +14,10 @@ const columns = [
     links: [
       { label: "Domain audit", href: "/audit/" },
       { label: "Sample report", href: "/sample-report/" },
+      { label: "Sample account", href: "/sample-dashboard/" },
       { label: "Pricing", href: "/pricing/" },
       { label: "Free tools", href: "/tools/" },
-      { label: "Policy Health Score", href: "/scoring/" },
+      { label: "How we score", href: "/scoring/" },
       { label: "Changelog", href: "/changelog/" },
     ],
   },
@@ -70,8 +71,8 @@ const columns = [
           <span class="text-h3 font-semibold tracking-tight">{BRAND.productName}</span>
         </a>
         <p class="mt-3 max-w-sm text-supporting text-neutral-300">
-          {BRAND.publicCategory}. Audit and monitor your website's declared AI crawler policy —
-          vendor neutral, evidence based, no AI model required.
+          {BRAND.publicCategory}. Find what stops AI search from reading your website, and watch for
+          changes. Vendor neutral, evidence based, no AI model required.
         </p>
         <p class="mt-4 max-w-sm border-l-2 border-brand-500 pl-3 text-metadata text-neutral-300">
           {BRAND.approvedBoundaryStatement}
@@ -80,7 +81,7 @@ const columns = [
       <div class="grid grid-cols-2 gap-8 lg:col-span-2 lg:grid-cols-4 2xl:contents">
         {
           columns.map((column) => (
-            <div>
+            <div class="wrap-break-word">
               <h2 class="text-metadata font-semibold tracking-wide text-white uppercase">
                 {column.title}
               </h2>
@@ -89,7 +90,7 @@ const columns = [
                   <li>
                     <a
                       href={link.href}
-                      class="inline-block py-1 text-supporting text-neutral-300 hover:text-white hover:underline hover:underline-offset-2"
+                      class="inline-block max-w-full py-1 text-supporting text-neutral-300 hover:text-white hover:underline hover:underline-offset-2"
                     >
                       {link.label}
                     </a>

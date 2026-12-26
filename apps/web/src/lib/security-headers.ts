@@ -49,3 +49,13 @@ export const X_FRAME_OPTIONS_VALUE = "DENY";
 export const REFERRER_POLICY_VALUE = "strict-origin-when-cross-origin";
 export const PERMISSIONS_POLICY_VALUE = "camera=(), microphone=(), geolocation=(), payment=(self)";
 export const HSTS_VALUE = "max-age=63072000; includeSubDomains; preload";
+
+/** The policy for an embedded widget: the same rules, except that the listed origins may frame it.
+ * An entry that is not a plain https origin is dropped, so it can never add a directive. */
+export function embedCsp(origins: readonly string[]): string {
+  const safe = origins.filter((o) => /^https:\/\/[a-z0-9.-]+(:\d{1,5})?$/i.test(o));
+  return CSP_HEADER_VALUE.replace(
+    "frame-ancestors 'none'",
+    `frame-ancestors ${safe.length ? safe.join(" ") : "'none'"}`,
+  );
+}

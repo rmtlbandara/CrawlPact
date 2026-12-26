@@ -13,3 +13,4 @@ export * from "./pilots";
 export * from "./growth";
 export * from "./policy-workflows";
 export * from "./appsumo";
+export * from "./growth-release";

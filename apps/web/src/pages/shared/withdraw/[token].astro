@@ -1,0 +1,32 @@
+---
+export const prerender = false;
+import MarketingLayout from "../../../layouts/MarketingLayout.astro";
+import { AnswerButton } from "../../../components/growth/PublicForms";
+import { privatePage } from "../../../lib/readiness/private-page";
+
+privatePage(Astro.response.headers);
+---
+
+<MarketingLayout
+  title="Delete my details | CrawlPact"
+  description="Delete the contact details you sent."
+  noindex={true}
+  bare={true}
+  privateUrl={true}
+>
+  <div class="mx-auto max-w-xl px-4 py-12 sm:px-6">
+    <h1 class="text-h1 text-neutral-950">Delete my contact details</h1>
+    <p class="mb-6 mt-3 text-body text-neutral-800">
+      This deletes the name and email address you sent with your website check. It takes effect at
+      once.
+    </p>
+    <AnswerButton
+      client:load
+      label="Delete my details"
+      done="Your details are deleted."
+      method="DELETE"
+      url="/api/public/lead"
+      body={{ token: Astro.params.token! }}
+    />
+  </div>
+</MarketingLayout>

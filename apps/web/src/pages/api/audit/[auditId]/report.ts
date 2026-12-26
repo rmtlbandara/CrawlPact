@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { ApiError, fail, ok } from "@crawlpact/core";
 import { createDb } from "@crawlpact/database";
 import { getEnv } from "../../../../lib/env";
+import { jsonErrorResponse, jsonResponse } from "../../../../lib/json-response";
 import { getScanReport } from "../../../../lib/get-scan-report";
 
 export const prerender = false;
@@ -19,7 +20,12 @@ export const GET: APIRoute = async ({ params }) => {
   }
 
   const db = createDb(getEnv().DB);
-  const report = await getScanReport(db, auditId);
+  let report;
+  try {
+    report = await getScanReport(db, auditId, getEnv().HISTORY_ARCHIVE);
+  } catch (error) {
+    return jsonErrorResponse(error, requestId);
+  }
 
   if (!report) {
     return jsonResponse(
@@ -30,10 +36,3 @@ export const GET: APIRoute = async ({ params }) => {
 
   return jsonResponse(ok(report, requestId), 200);
 };
-
-function jsonResponse(payload: unknown, status: number): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}

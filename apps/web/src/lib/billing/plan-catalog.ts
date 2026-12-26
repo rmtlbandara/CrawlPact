@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
-import { getPlan } from "../plan";
+import { getPlan, growthAllowances } from "../plan";
+import type { GrowthAllowances } from "../plan";
 
 /**
  * The single source of truth for plan marketing copy, entitlements, and Paddle pricing (Phase 6)
@@ -81,6 +82,8 @@ export type PlanCatalogEntry = {
   scenarioPathsPerRun: number;
   savedScenariosLimit: number;
   baselineRevisionsRetained: number;
+  /** Readiness and client-work allowances (ADR-0014), straight from the same row. */
+  growth: GrowthAllowances;
   /** null for Free — Free has no Paddle price at all, by design. */
   pricing: { month: PlanPriceOption; year: PlanPriceOption } | null;
 };
@@ -149,6 +152,7 @@ export async function getPlanCatalogEntry(
     scenarioPathsPerRun: plan.scenarioPathsPerRun,
     savedScenariosLimit: plan.savedScenariosLimit,
     baselineRevisionsRetained: plan.baselineRevisionsRetained,
+    growth: growthAllowances(plan),
     pricing,
   };
 }

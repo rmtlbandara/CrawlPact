@@ -1,0 +1,148 @@
+---
+/**
+ * The product in four steps, drawn from the public sample account: invented data, assessed by the
+ * real engine. It ships no JavaScript. The scroll movement is CSS only and is off for people who ask
+ * for less motion and in browsers without scroll timelines, where the section is a plain list.
+ */
+import { StatusChip } from "@crawlpact/ui";
+import { FIX_GUIDES, openIssues } from "@crawlpact/readiness";
+import { SAMPLE, SAMPLE_COMPARISON } from "../../lib/sample-dashboard";
+
+const { score, dimensions } = SAMPLE.assessment;
+const issue = openIssues(SAMPLE.assessment)[0]!;
+const risk = SAMPLE.risks[0]!;
+const number = new Intl.NumberFormat("en-US");
+const steps = [
+  ["Find it", "Get one clear score, and the part of your site that lowers it."],
+  ["Fix it", "Start with the most important problem. See what to change and how to undo it."],
+  ["See what is at stake", "Import your search data to see which busy pages a rule now blocks."],
+  ["Show it", "Compare with a competitor and send your client a private report."],
+] as const;
+---
+
+<section
+  aria-labelledby="walkthrough-heading"
+  class="overflow-x-clip border-y border-neutral-200 bg-white"
+>
+  <div class="mx-auto max-w-site px-4 py-20 sm:px-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div class="max-w-2xl">
+        <p class="cp-eyebrow">See it work · invented data</p>
+        <h2 id="walkthrough-heading" class="mt-3 text-h2 text-neutral-950 xl:text-h2-lg">
+          From a hidden problem to a clear report
+        </h2>
+      </div>
+      <a
+        href="/sample-dashboard/"
+        class="text-body font-medium text-brand-700 underline underline-offset-2 hover:text-brand-800"
+      >
+        Open the sample account
+      </a>
+    </div>
+    <ol class="mt-12 flex flex-col gap-14 xl:gap-20">
+      {
+        steps.map(([title, text], i) => (
+          <li class="grid items-center gap-6 xl:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] xl:gap-16">
+            <div>
+              <h3 class="text-h3 text-neutral-950">
+                {i + 1}. {title}
+              </h3>
+              <p class="mt-2 text-body-lg text-neutral-700">{text}</p>
+            </div>
+            <div class="walk-card rounded-panel border border-neutral-200 bg-paper p-5 shadow-elevated sm:p-6">
+              {i === 0 && (
+                <div class="grid gap-5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                  <p>
+                    <span class="block text-supporting text-neutral-600">{SAMPLE.site}</span>
+                    <span class="mt-1 block text-display text-neutral-950">
+                      {score.state === "scored" ? score.value : "-"}
+                    </span>
+                    <span class="text-supporting text-neutral-600">out of 100</span>
+                  </p>
+                  <ul class="space-y-2.5">
+                    {dimensions.map((d) => (
+                      <li class="flex justify-between gap-4 text-supporting">
+                        <span class="text-neutral-700">{d.label}</span>
+                        <span class="font-medium text-neutral-950">
+                          {d.evaluated === 0
+                            ? "Does not apply"
+                            : `${Math.round((d.earned / d.evaluated) * 100)}%`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {i === 1 && (
+                <>
+                  <p class="flex flex-wrap items-center gap-2 text-card-heading text-neutral-950">
+                    {issue.summary}
+                    <StatusChip tone="error" label="Fix first" />
+                  </p>
+                  <p class="mt-3 text-body text-neutral-700">
+                    {FIX_GUIDES[issue.id].correction[0]}
+                  </p>
+                  <pre
+                    class="mt-3 overflow-x-auto rounded-control bg-white p-3 font-mono text-supporting text-neutral-900"
+                    set:text={"User-agent: Googlebot\nDisallow: /pricing"}
+                  />
+                </>
+              )}
+              {i === 2 && (
+                <>
+                  <p class="font-mono text-body font-medium text-neutral-950">
+                    {new URL(risk.page).pathname}
+                  </p>
+                  <p class="mt-2 text-display text-neutral-950">
+                    {number.format(risk.metrics.impressions ?? 0)}
+                  </p>
+                  <p class="text-supporting text-neutral-600">
+                    times shown in Google AI search, 20 November to 17 December 2026
+                  </p>
+                  <p class="mt-3">
+                    <StatusChip tone="error" label="Blocked now" />
+                  </p>
+                </>
+              )}
+              {i === 3 && (
+                <ul class="space-y-3">
+                  <li class="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] gap-3 border-b border-neutral-200 pb-3 text-supporting text-neutral-600">
+                    <span />
+                    <span class="text-right">Your site</span>
+                    <span class="text-right">Competitor</span>
+                  </li>
+                  {SAMPLE_COMPARISON.dimensions
+                    .filter((d) => d.target !== null && d.peer !== null)
+                    .map((d) => (
+                      <li class="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] gap-3 text-supporting">
+                        <span class="text-neutral-700">{d.label}</span>
+                        <span class="text-right font-medium text-neutral-950">{d.target}%</span>
+                        <span class="text-right text-neutral-600">{d.peer}%</span>
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>
+
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .walk-card {
+        animation: walk linear both;
+        animation-timeline: view();
+        animation-range: entry 0% cover 35%;
+      }
+      @keyframes walk {
+        from {
+          transform: translateY(3.5rem) scale(0.96);
+        }
+      }
+    }
+  }
+</style>

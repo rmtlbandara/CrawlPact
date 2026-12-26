@@ -1,0 +1,168 @@
+---
+export const prerender = false;
+import { ErrorState } from "@crawlpact/ui";
+import { createDb } from "@crawlpact/database";
+import { openIssues } from "@crawlpact/readiness";
+import AppLayout from "../../../../layouts/AppLayout.astro";
+import SiteContext from "../../../../components/growth/SiteContext.astro";
+import { ActionButton } from "../../../../components/growth/ActionButton";
+import { GoalsForm } from "../../../../components/growth/GoalsForm";
+import { ReadinessReport } from "../../../../components/growth/ReadinessReport";
+import { Trend } from "../../../../components/growth/Trend";
+import { PrintButton } from "../../../../components/policy/PrintButton";
+import { getEnv } from "../../../../lib/env";
+import { getPageSession } from "../../../../lib/auth/page-session";
+import { getOwnedDomain } from "../../../../lib/domains";
+import { getPlan } from "../../../../lib/plan";
+import { trackEvent } from "../../../../lib/analytics";
+import {
+  getDomainProfile,
+  latestReadiness,
+  listIssues,
+  readinessHistory,
+} from "../../../../lib/readiness/service";
+
+const db = createDb(getEnv().DB);
+const session = await getPageSession(db, Astro.request);
+if (!session) return Astro.redirect("/sign-in");
+const { user } = session;
+const domain = await getOwnedDomain(db, user.id, Astro.params.domainId!);
+if (!domain) Astro.response.status = 404;
+const view = domain
+  ? await Promise.all([
+      latestReadiness(db, domain.id),
+      readinessHistory(db, domain.id),
+      listIssues(db, domain.id),
+      getDomainProfile(db, domain.id),
+      getPlan(db, user.planId, user.id),
+    ])
+  : null;
+if (view?.[0]) await trackEvent(db, "readiness_viewed", { userId: user.id });
+const [latest, history, issues, profile, plan] = view ?? [];
+const model = latest?.assessment.modelVersion;
+// Scores from another scoring version are never drawn on the same line.
+const points = (history ?? [])
+  .filter((h) => h.modelVersion === model)
+  .reverse()
+  .map((h) => ({ label: h.observedAt.slice(0, 10), value: h.score }));
+const resolved = (issues ?? []).filter((i) => i.state === "resolved");
+const inconclusive = (issues ?? []).filter((i) => i.state === "inconclusive");
+const label = (id: string) => latest?.assessment.checks.find((c) => c.id === id)?.label ?? id;
+const needsGoals =
+  profile?.intent.search === "undeclared" && profile.intent.training === "undeclared";
+const top = latest ? openIssues(latest.assessment)[0] : undefined;
+---
+
+<AppLayout title={domain ? domain.displayName : "Site"} displayName={user.displayName}>
+  {
+    !domain || !plan || !profile ? (
+      <ErrorState title="Site not found" description="This site is not saved to your account." />
+    ) : (
+      <>
+        <SiteContext
+          domain={domain}
+          current="readiness"
+          observedAt={latest?.observedAt ?? null}
+          source="Public pages, no access to your server"
+          next={
+            top
+              ? { label: "See the first fix", href: "#readiness-fixes" }
+              : needsGoals
+                ? { label: "Set your goals", href: "#goals" }
+                : null
+          }
+        />
+        <div class="mt-6 flex flex-col gap-8">
+          {latest ? (
+            <>
+              <ReadinessReport
+                client:load
+                assessment={latest.assessment}
+                observedAt={latest.observedAt}
+                platform={profile.platform}
+              />
+              {points.length > 1 && (
+                <section class="rounded-card border border-neutral-200 bg-white p-5">
+                  <h2 class="text-h3 text-neutral-950">Score over time</h2>
+                  <div class="mt-3">
+                    <Trend title="Readiness score" unit="points" points={points} max={100} />
+                  </div>
+                </section>
+              )}
+            </>
+          ) : (
+            <section class="rounded-card border border-neutral-200 bg-white p-6">
+              <h2 class="text-h3 text-neutral-950">No readiness result yet</h2>
+              <p class="mb-4 mt-1 text-body text-neutral-700">
+                {`We read public pages only. Your plan includes ${plan.manualRescansPerDomainPerMonth} manual checks a month for each site.`}
+              </p>
+              <ActionButton
+                client:load
+                label="Check now"
+                url={`/api/domains/${domain.id}/scan`}
+                variant="primary"
+              />
+            </section>
+          )}
+
+          {inconclusive.length + resolved.length > 0 && (
+            <section class="rounded-card border border-neutral-200 bg-white p-5">
+              <h2 class="text-h3 text-neutral-950">Earlier issues</h2>
+              <ul class="mt-3 divide-y divide-neutral-200">
+                {[...inconclusive, ...resolved].map((i) => (
+                  <li class="py-3 text-body text-neutral-800">
+                    <span class="font-medium text-neutral-950">{label(i.checkId)}</span>
+                    <span class="block text-supporting text-neutral-600">
+                      {i.state === "resolved"
+                        ? `Fixed on ${i.resolvedAt?.slice(0, 10)}. First seen ${i.firstSeenAt.slice(0, 10)}.`
+                        : `Still open. The last scan could not check it again. First seen ${i.firstSeenAt.slice(0, 10)}.`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section
+            id="goals"
+            class="rounded-card border border-neutral-200 bg-white p-5 print:hidden"
+          >
+            <h2 class="text-h3 text-neutral-950">Your goals for this site</h2>
+            <p class="mb-4 mt-1 text-body text-neutral-700">
+              We check your site against what you want. A training opt-out never lowers your search
+              result.
+            </p>
+            <GoalsForm
+              client:load
+              domainId={domain.id}
+              profile={profile}
+              pageLimit={plan.importantUrlsPerDomain}
+            />
+          </section>
+
+          <div class="flex flex-wrap items-center gap-3 print:hidden">
+            <PrintButton client:load />
+            <a
+              href={`/app/reports/?site=${domain.id}`}
+              class="text-body font-medium text-brand-700 underline underline-offset-2"
+            >
+              Make a client report
+            </a>
+            <a
+              href={`/app/compare/?site=${domain.id}`}
+              class="text-body font-medium text-brand-700 underline underline-offset-2"
+            >
+              Compare with another site
+            </a>
+            <a
+              href="/scoring/"
+              class="text-body font-medium text-brand-700 underline underline-offset-2"
+            >
+              How we score
+            </a>
+          </div>
+        </div>
+      </>
+    )
+  }
+</AppLayout>

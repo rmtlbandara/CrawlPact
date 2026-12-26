@@ -2,6 +2,14 @@
 export const prerender = true;
 import MarketingLayout from "../layouts/MarketingLayout.astro";
 import TrustPageShell from "../components/TrustPageShell.astro";
+import {
+  CHECKS,
+  DIMENSIONS,
+  MIN_COVERAGE_PERCENT,
+  READINESS_MODEL_VERSION,
+} from "@crawlpact/readiness";
+
+const checks = Object.values(CHECKS);
 
 const weights = [
   { category: "Resource availability and validity", weight: "15%" },
@@ -23,17 +31,80 @@ const labels = [
 ---
 
 <MarketingLayout
-  title="Policy Health Score Methodology | CrawlPact"
-  description="How CrawlPact's Policy Health Score is weighted and labelled, and why it is not a compliance, legal, or security score."
+  title="How We Score AI Search Readiness and Policy | CrawlPact"
+  description="How the AI search readiness score and the Policy Health Score are weighted, when we show no score, and what neither score can tell you."
 >
-  <TrustPageShell eyebrow="Evidence and method" title="Policy Health Score" pageSet="evidence">
+  <TrustPageShell eyebrow="Evidence and method" title="How we score" pageSet="evidence">
+    <p class="mt-4 text-body-lg text-neutral-700">
+      CrawlPact has two scores. <a
+        href="#readiness"
+        class="text-brand-700 underline underline-offset-2">AI search readiness</a
+      > shows whether technical settings stop search crawlers. The <a
+        href="#policy"
+        class="text-brand-700 underline underline-offset-2">Policy Health Score</a
+      > shows how well your published rules match your goal. One never changes the other.
+    </p>
+
+    <h2 id="readiness" class="mt-8 text-h2 text-neutral-950">AI search readiness</h2>
+    <p class="mt-3 text-body text-neutral-700">
+      We check robots.txt, the homepage and a small set of important pages. Each check has a fixed
+      weight, so more pages never add weight. Current version: {READINESS_MODEL_VERSION}.
+    </p>
+    {
+      DIMENSIONS.map((d) => (
+        <>
+          <h3 class="mt-6 text-h4 text-neutral-950">
+            {d.label}: {d.weight}%
+          </h3>
+          <ul class="mt-2 divide-y divide-neutral-100 text-body text-neutral-800">
+            {checks
+              .filter((c) => c.dimension === d.id)
+              .map((c) => (
+                <li class="flex justify-between gap-4 py-1.5">
+                  <span>{c.label}</span>
+                  <span class="shrink-0 text-neutral-600">{c.weight}</span>
+                </li>
+              ))}
+          </ul>
+        </>
+      ))
+    }
+    <ul class="mt-6 list-disc space-y-2 pl-5 text-body text-neutral-700">
+      <li>
+        A pass earns the full weight and a failure earns none. A partial result earns the share of
+        pages that passed.
+      </li>
+      <li>A check that does not apply to your site is left out of the score.</li>
+      <li>
+        A check without evidence never counts as a pass. We show no score when less than{" "}
+        {MIN_COVERAGE_PERCENT}% of the weight has evidence, or when we could not read robots.txt or
+        the homepage.
+      </li>
+      <li>
+        A problem that can keep a page out of search is marked "Fix first", whatever the score is.
+      </li>
+      <li>
+        Blocking AI training never lowers your search result. We compare training rules with your
+        goal only when you set one.
+      </li>
+      <li>
+        <code>llms.txt</code>, RSL and Content Signals are optional and have no weight here. A site
+        without a sitemap loses nothing.
+      </li>
+    </ul>
+    <p class="mt-3 text-body text-neutral-700">
+      The score does not show that a crawler visited, that a page is indexed, or that an AI answer
+      will quote you. Each AI service decides that.
+    </p>
+
+    <h2 id="policy" class="mt-10 text-h2 text-neutral-950">Policy Health Score</h2>
     <p class="mt-4 text-body-lg text-neutral-700">
       The Policy Health Score ranges from 0 to 100 when sufficient evidence is available. It is not
       a compliance score, a legal score, a security score, or a protection score — it is a weighted
       summary of how well a website's declared AI crawler policy matches its selected objective.
     </p>
 
-    <h2 class="mt-8 text-h2 text-neutral-950">Weighting</h2>
+    <h3 class="mt-8 text-h3 text-neutral-950">Weighting</h3>
     <table class="mt-4 w-full border-collapse text-left text-body">
       <thead>
         <tr class="border-b border-neutral-200 text-supporting font-medium text-neutral-600">
@@ -53,7 +124,7 @@ const labels = [
       </tbody>
     </table>
 
-    <h2 class="mt-8 text-h2 text-neutral-950">Labels</h2>
+    <h3 class="mt-8 text-h3 text-neutral-950">Labels</h3>
     <table class="mt-4 w-full border-collapse text-left text-body">
       <thead>
         <tr class="border-b border-neutral-200 text-supporting font-medium text-neutral-600">
@@ -73,7 +144,7 @@ const labels = [
       </tbody>
     </table>
 
-    <h2 class="mt-8 text-h2 text-neutral-950">Optional declarations are neutral</h2>
+    <h3 class="mt-8 text-h3 text-neutral-950">Optional declarations are neutral</h3>
     <p class="mt-3 text-body text-neutral-700">
       Since ruleset 2026.10.1 (15 October 2026), publishing an optional declaration — an RSL
       licence, Content Signals, <code>llms.txt</code> or a sitemap — neither adds to nor subtracts from
@@ -94,7 +165,7 @@ const labels = [
       and the error page is not counted as syntax problems.
     </p>
 
-    <h2 class="mt-8 text-h2 text-neutral-950">When there is not enough evidence</h2>
+    <h3 class="mt-8 text-h3 text-neutral-950">When there is not enough evidence</h3>
     <p class="mt-3 text-body text-neutral-700">
       When a scan cannot retrieve enough policy resources to evaluate confidently, CrawlPact shows
       "Incomplete" rather than a misleading number — never a gauge that implies false precision. A
@@ -102,7 +173,7 @@ const labels = [
       requests", is unreachable, so the audit is incomplete.
     </p>
 
-    <h2 class="mt-8 text-h2 text-neutral-950">Reproducibility and comparisons</h2>
+    <h3 class="mt-8 text-h3 text-neutral-950">Reproducibility and comparisons</h3>
     <p class="mt-3 text-body text-neutral-700">
       The same declared policy, evaluated against the same registry version and ruleset version,
       always produces the same score — see{" "}

@@ -23,7 +23,7 @@ designed sections, so they are frontmatter rather than prose):
 - `workflow` — 3–6 `{ title, body }` steps: the CrawlPact workflow for this audience (audit →
   evidence → monitor), always leaving the change decision with the customer.
 - `boundary` — `{ does, doesNot, note? }`: at least two of each. `doesNot` carries the per-vertical
-  "Do not claim" list (no client portal, team roles, daily/real-time monitoring, enforcement…).
+  "Do not claim" list (no client login or client accounts, team roles, daily/real-time monitoring, enforcement…).
 - `faqs` — at least two `{ question, answer }` pairs. Answers point to the live plan section for
   any limit or price instead of repeating a number.
 

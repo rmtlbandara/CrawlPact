@@ -1,0 +1,13 @@
+{
+  "name": "crawlpact-demo-site",
+  "main": "./worker.js",
+  "compatibility_date": "2026-07-01",
+  "workers_dev": false,
+  // Two invented shops that CrawlPact owns, for product captures, the demo video and comparisons.
+  // They are ordinary scan targets: the product gives them no special treatment. Keep them apart from
+  // the e2e fixture, which has its own schedule.
+  "routes": [
+    { "pattern": "demo-shop.crawlpact.com", "custom_domain": true },
+    { "pattern": "demo-rival.crawlpact.com", "custom_domain": true },
+  ],
+}

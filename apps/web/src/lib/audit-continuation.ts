@@ -7,6 +7,7 @@ import { recordScanOnDomain } from "./domains";
 import { getActiveRegistry } from "./registry-data";
 import { runAudit } from "./run-audit";
 import { persistScan } from "./persist-scan";
+import { adoptReadiness, recordReadiness } from "./readiness/service";
 import { computeNextScanAt } from "./scan-scheduling";
 import { getBlockedTargetPatterns } from "./blocked-targets";
 import { getIntConfig } from "./runtime-config";
@@ -272,6 +273,7 @@ export async function establishBaseline(
         nextScanAt: computeNextScanAt(params.monitoringFrequency),
       });
       await safeGenerateBaselineEvent(db, params.domainId, scan.id);
+      await adoptReadiness(db, params.domainId, scan.id);
       return {
         strategy: "adopted",
         scanId: scan.id,
@@ -325,6 +327,14 @@ export async function establishBaseline(
     nextScanAt: computeNextScanAt(params.monitoringFrequency),
   });
   await safeGenerateBaselineEvent(db, params.domainId, newScanId);
+  await recordReadiness(db, {
+    scanId: newScanId,
+    domainId: params.domainId,
+    audit: auditResult,
+    registry,
+    pageLimit: 5,
+    totalTimeoutMs: 15_000,
+  });
 
   return {
     strategy: "rerun",

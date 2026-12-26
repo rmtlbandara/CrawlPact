@@ -13,6 +13,7 @@ type NotificationItem = {
   createdAt: string;
   groupCount?: number;
   category?: string;
+  actionPath?: string;
 };
 
 const TYPE_TONE: Record<string, "error" | "warning" | "info" | "success"> = {
@@ -243,13 +244,16 @@ export function NotificationsManager() {
                     <p className="text-supporting text-neutral-600">{item.body}</p>
                     <div className="mt-1 flex items-center gap-3 text-supporting text-neutral-500">
                       <span>{formatDateTimeUtc(item.createdAt)}</span>
-                      {item.domainId && (
+                      {(item.actionPath || item.domainId) && (
                         <a
-                          href={`/app/domains/${item.domainId}`}
+                          href={item.actionPath ?? `/app/domains/${item.domainId}`}
                           className="text-brand-700 underline"
                           onClick={() => track("notification_deep_link_opened")}
                         >
-                          View domain
+                          {item.domainId &&
+                          (!item.actionPath || item.actionPath === `/app/domains/${item.domainId}`)
+                            ? "View domain"
+                            : "Open"}
                         </a>
                       )}
                     </div>

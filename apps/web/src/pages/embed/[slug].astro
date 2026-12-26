@@ -1,0 +1,55 @@
+---
+/** The widget inside a customer's own page. This is the only route another site may frame, and only
+ * the origins its owner listed. The middleware reads `frameAncestors` for the headers. */
+export const prerender = false;
+import { createDb } from "@crawlpact/database";
+import "../../styles/global.css";
+import { CheckForm } from "../../components/growth/PublicForms";
+import { getEnv } from "../../lib/env";
+import { getPlanForUser } from "../../lib/plan";
+import { livePage } from "../../lib/readiness/prospect-pages";
+
+const db = createDb(getEnv().DB);
+const live = await livePage(db, Astro.params.slug!, "widget", (id) => getPlanForUser(db, id));
+if (!live) Astro.response.status = 404;
+const page = live?.page;
+if (page) Astro.locals.frameAncestors = JSON.parse(page.allowedOrigins) as string[];
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{page ? page.title : "Not available"}</title>
+  </head>
+  <body class="bg-white">
+    <main class="mx-auto max-w-xl p-4">
+      {
+        page ? (
+          <>
+            <h1 class="break-words text-h3 text-neutral-950">{page.title}</h1>
+            {page.intro && (
+              <p class="mt-2 whitespace-pre-line text-body text-neutral-700">{page.intro}</p>
+            )}
+            <div class="mt-5">
+              <CheckForm client:load slug={page.slug} kind="widget" accent={page.accent} />
+            </div>
+            <p class="mt-4 text-supporting text-neutral-600">
+              Reads public pages only. {page.providerName} can see the address and the result.
+              Powered by{" "}
+              <a href="https://crawlpact.com/" target="_blank" rel="noopener" class="underline">
+                CrawlPact
+              </a>
+              .
+            </p>
+          </>
+        ) : (
+          <p class="text-body text-neutral-800">This check is not available.</p>
+        )
+      }
+    </main>
+  </body>
+</html>

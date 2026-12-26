@@ -158,7 +158,9 @@ test.describe("Authenticated shells", () => {
       page,
     }) => {
       await page.goto("/app");
-      await expect(page.getByRole("heading", { name: "No saved domains yet" })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "What do you want to do first?" }),
+      ).toBeVisible();
       await expect(page.getByText("Nothing needs attention right now")).toHaveCount(0);
     });
   });

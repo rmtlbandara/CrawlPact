@@ -31,6 +31,9 @@ export const PRERENDERED_ROUTES = [
   "/crawlers",
   "/tools",
   "/tools/ai-crawler-checker",
+  "/tools/ai-search-readiness-checker",
+  "/tools/ai-training-preference-checker",
+  "/sample-dashboard",
   "/tools/robots-txt-ai-validator",
   "/tools/rsl-validator",
   "/tools/llms-txt-validator",
@@ -61,6 +64,8 @@ export const SSR_INDEXABLE_ROUTES = [
   "/monitoring",
   // AI Policy Scenario Lab (2026-12-08) — SSR: anonymous allowance and Free limits read live.
   "/tools/policy-scenario-lab",
+  // Visual editor (2026-12-26) — SSR: the crawler list is the active registry.
+  "/tools/robots-txt-editor",
   "/status",
   "/changelog",
   "/scanner",
@@ -122,6 +127,8 @@ export function isNonIndexablePath(pathname: string): boolean {
     pathname.startsWith("/app") || // also covers the public /app-shell landing page
     isAuditResultPath(pathname) ||
     pathname.startsWith("/shared/") ||
+    pathname.startsWith("/check/") ||
+    pathname.startsWith("/embed/") ||
     pathname.startsWith("/dev/") ||
     pathname === "/sign-in"
   );

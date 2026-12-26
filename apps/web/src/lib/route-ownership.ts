@@ -44,7 +44,7 @@ import {
 const EXTRA_PUBLIC_EXACT_PATHS = new Set(["/audit", "/pay"]);
 
 /** Prefix-matched public routes not already covered by route-registry.ts. */
-const EXTRA_PUBLIC_PREFIXES = ["/audit/", "/shared/", "/feed/"];
+const EXTRA_PUBLIC_PREFIXES = ["/audit/", "/shared/", "/feed/", "/check/", "/embed/"];
 
 const STATIC_INDEXABLE_SET = new Set(ALL_STATIC_INDEXABLE_ROUTES);
 
@@ -199,6 +199,9 @@ const API_OWNERSHIP_RULES: ApiRule[] = [
   { test: (p) => matchesBoundary(p, "/api/notifications"), ownership: "APP_ONLY" },
   { test: (p) => matchesBoundary(p, "/api/app"), ownership: "APP_ONLY" }, // /api/app/pilot/feedback
   { test: (p) => matchesBoundary(p, "/api/admin"), ownership: "APP_ONLY" },
+  { test: (p) => matchesBoundary(p, "/api/growth"), ownership: "APP_ONLY" },
+  { test: (p) => matchesBoundary(p, "/api/v1"), ownership: "APP_ONLY" }, // bearer token, no cookies
+  { test: (p) => matchesBoundary(p, "/api/public"), ownership: "PUBLIC_ONLY" },
   { test: (p) => matchesBoundary(p, "/api/test-only"), ownership: "INTERNAL_ONLY" },
 ];
 

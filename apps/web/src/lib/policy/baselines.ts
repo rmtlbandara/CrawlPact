@@ -23,6 +23,7 @@ import { getActiveRegistry } from "../registry-data";
 import { getPlan } from "../plan";
 import { trackEvent } from "../analytics";
 import { createNotificationOnce } from "../notifications";
+import { enqueueEvent } from "../readiness/events";
 import type { ManualScanOutcome } from "../manual-scan";
 import { loadRetainedRobots } from "./scenarios";
 
@@ -61,13 +62,15 @@ export type ApproveBaselineInput = {
   confirmation: string;
   /** Optimistic concurrency: the active baseline id the user saw (null = none). */
   expectedActiveBaselineId: string | null;
+  /** Where archived scan evidence is, for a reference scan picked from old history. */
+  history?: R2Bucket;
 };
 
 async function referenceText(
   db: Database,
   input: ApproveBaselineInput,
 ): Promise<{ text: string; scanId: string | null }> {
-  const { reference, userId, domain } = input;
+  const { reference, userId, domain, history } = input;
   if (reference.kind === "fix_pack") {
     const [pack] = await db
       .select()
@@ -118,7 +121,7 @@ async function referenceText(
     .limit(1);
   if (!scan || scan.domainId !== domain.id)
     throw new ApiError("NOT_FOUND", "That scan does not exist.");
-  const retained = await loadRetainedRobots(db, scan.id);
+  const retained = await loadRetainedRobots(db, scan.id, history);
   if (!retained.usable) {
     throw new ApiError(
       "BASELINE_APPROVAL_INVALID",
@@ -429,6 +432,16 @@ export async function verifyActiveBaselineAfterScan(
       modelVersion: "baseline-verify/1",
     });
     if (created) {
+      const [site] = await db
+        .select({ name: schema.domains.displayName })
+        .from(schema.domains)
+        .where(eq(schema.domains.id, params.domainId))
+        .limit(1);
+      await enqueueEvent(db, params.userId, "policy_change", `baseline:${verification.id}`, {
+        site: site?.name ?? "Your site",
+        summary: `${BASELINE_OUTCOME_LABELS[outcome]}. The live policy no longer matches your approved baseline.`,
+        path: `/app/domains/${params.domainId}/policy/?tab=baseline`,
+      });
       await db
         .update(schema.baselineVerifications)
         .set({ notifiedAt: now })

@@ -18,6 +18,7 @@ import { AnalyticsBeacon } from "../components/AnalyticsBeacon";
 import PolicySignalMap from "../components/homepage/PolicySignalMap.astro";
 import ProofBoundarySection from "../components/homepage/ProofBoundarySection.astro";
 import SampleReportSection from "../components/homepage/SampleReportSection.astro";
+import WalkthroughSection from "../components/homepage/WalkthroughSection.astro";
 import MonitoringSection from "../components/homepage/MonitoringSection.astro";
 import AgencySection from "../components/homepage/AgencySection.astro";
 import TrustLedgerSection from "../components/homepage/TrustLedgerSection.astro";
@@ -95,19 +96,19 @@ const TRUST_FACTS = [
 const HOW_IT_WORKS = [
   {
     title: "Enter a domain",
-    body: "CrawlPact retrieves bounded public policy resources — nothing to install, no log access.",
+    body: "We read robots.txt, your homepage and a few important pages. You install nothing.",
   },
   {
-    title: "Review crawler access",
-    body: "Search, training, user-triggered and agent crawlers are evaluated and shown separately.",
+    title: "See the first problem",
+    body: "The most important problem comes first, with the page and the line that causes it.",
   },
   {
-    title: "Fix conflicts",
-    body: "Each finding carries its evidence, an explanation and a copyable recommendation.",
+    title: "Fix it",
+    body: "Get steps for your platform and compare the new rules with the old ones before you publish.",
   },
   {
-    title: "Monitor changes",
-    body: "Paid plans recheck on a schedule and record website and registry changes.",
+    title: "Watch for changes",
+    body: "Paid plans check again on a schedule and tell you what changed, on your site or in the crawler registry.",
   },
 ];
 
@@ -136,21 +137,20 @@ const SUPPORTED_SIGNALS = [
       class="mx-auto grid max-w-site items-center gap-10 px-4 pt-12 pb-14 sm:px-6 sm:pt-16 xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] xl:gap-14 xl:pt-20 xl:pb-20"
     >
       <div>
-        <p class="cp-eyebrow">AI crawler policy audit and monitoring</p>
+        <p class="cp-eyebrow">AI search readiness and crawler policy</p>
         <h1
           class="mt-3 text-h1 tracking-tight text-balance text-neutral-950 sm:text-display xl:text-display-lg"
         >
-          Audit and monitor your website's AI crawler policy.
+          Find AI search access issues and show clients how to fix them.
         </h1>
         <p class="mt-5 max-w-[38rem] text-body-lg text-neutral-700 sm:text-[1.125rem]">
-          See how search, training, user-triggered and agent crawlers are addressed by your website.
-          Detect conflicts, get clear recommendations and monitor future changes — without
-          installing anything.
+          Check whether AI search crawlers can find, read and show your pages. See the proof, get
+          the first fix, then watch for changes. Search and AI training stay separate choices.
         </p>
         <div class="mt-8 max-w-xl">
-          <AuditForm client:load idPrefix="hero" />
+          <AuditForm client:load idPrefix="hero" focus="readiness" />
           <p class="mt-3 text-supporting text-neutral-600">
-            No installation. No server-log access. No AI API required. Try{" "}
+            Free, with no account. We read public pages only. Try{" "}
             <code
               class="rounded-chip border border-neutral-200 bg-white px-1.5 py-0.5 font-mono text-supporting text-neutral-900"
               >example.com</code
@@ -166,6 +166,13 @@ const SUPPORTED_SIGNALS = [
             >
               View a sample report <ArrowRight aria-hidden="true" className="size-3.5" />
             </a>
+          </li>
+          <li>
+            <a
+              href="/for/agencies/"
+              class="text-neutral-700 underline underline-offset-2 hover:text-neutral-950"
+              >For agencies</a
+            >
           </li>
           <li>
             <a
@@ -315,16 +322,19 @@ const SUPPORTED_SIGNALS = [
     </ol>
   </section>
 
-  <!-- 6 · Sample report (SRS §9.10) — synthetic and labelled as such. -->
+  <!-- 6 · The product in five steps, with real captures of the sample account. -->
+  <WalkthroughSection />
+
+  <!-- 7 · Sample report (SRS §9.10) — synthetic and labelled as such. -->
   <SampleReportSection />
 
-  <!-- 7 · Monitoring (SRS §9.15). -->
+  <!-- 8 · Monitoring (SRS §9.15). -->
   <MonitoringSection />
 
-  <!-- 8 · Agencies, multi-site teams and audiences (SRS §9.12). -->
+  <!-- 9 · Agencies, multi-site teams and audiences (SRS §9.12). -->
   <AgencySection />
 
-  <!-- 9 · Free tools and supported signals (SRS §9.13). -->
+  <!-- 10 · Free tools and supported signals (SRS §9.13). -->
   <section aria-labelledby="tools-heading" class="border-y border-neutral-200 bg-white">
     <div class="mx-auto grid max-w-site gap-12 px-4 py-20 sm:px-6 xl:grid-cols-2 xl:gap-16">
       <div>
@@ -333,8 +343,8 @@ const SUPPORTED_SIGNALS = [
           Check a single signal in seconds.
         </h2>
         <p class="mt-3 text-body text-neutral-700">
-          Each tool runs the same real audit and opens the report at the section you care about — no
-          separate, simplified logic.
+          Every tool uses the same rules as the full audit. The editors and simulators work on text
+          you paste, without a scan.
         </p>
         <ul class="mt-6 divide-y divide-neutral-200 border-y border-neutral-200">
           {
@@ -392,16 +402,16 @@ const SUPPORTED_SIGNALS = [
     </div>
   </section>
 
-  <!-- 10 · Trust ledger: the public evidence behind CrawlPact itself. -->
+  <!-- 11 · Trust ledger: the public evidence behind CrawlPact itself. -->
   <TrustLedgerSection />
 
-  <!-- 11 · Latest Insights. -->
+  <!-- 12 · Latest Insights. -->
   <LatestInsightsSection />
 
-  <!-- 12 · Pricing (SRS §9.16). -->
+  <!-- 13 · Pricing (SRS §9.16). -->
   <PricingPreviewSection />
 
-  <!-- 13 · FAQ (SRS §9.17). -->
+  <!-- 14 · FAQ (SRS §9.17). -->
   <section aria-labelledby="faq-heading" class="border-t border-neutral-200 bg-white py-20">
     <div
       class="mx-auto grid max-w-site gap-10 px-4 sm:px-6 xl:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]"
@@ -445,7 +455,7 @@ const SUPPORTED_SIGNALS = [
     })}
   />
 
-  <!-- 14 · Final audit CTA (SRS §9.18). -->
+  <!-- 15 · Final audit CTA (SRS §9.18). -->
   <section aria-labelledby="final-cta-heading" class="cp-grid-bg border-t border-paper-line">
     <div class="mx-auto max-w-site px-4 py-20 text-center sm:px-6">
       <p class="cp-eyebrow">Free public audit</p>

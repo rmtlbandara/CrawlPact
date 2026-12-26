@@ -47,9 +47,14 @@ export const PUBLIC_NAV: PublicNavEntry[] = [
             description: "Every section of a report, on a synthetic domain",
           },
           {
-            label: "Policy Health Score",
+            label: "Sample account",
+            href: "/sample-dashboard/",
+            description: "Readiness, performance and a comparison, with example data",
+          },
+          {
+            label: "How we score",
             href: "/scoring/",
-            description: "How the score is calculated — and what it is not",
+            description: "Both scores — and what they do not show",
           },
           {
             label: "Scanner information",

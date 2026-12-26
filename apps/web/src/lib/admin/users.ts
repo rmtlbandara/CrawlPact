@@ -1,3 +1,4 @@
+import { accountGrowthCounts } from "./deliveries";
 import { and, desc, eq, gte, isNull, like, or, sql } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
@@ -129,6 +130,7 @@ export async function getUserDetail(db: Database, userId: string) {
 
   return {
     user,
+    growth: await accountGrowthCounts(db, userId),
     passkeyCount: passkeyCount[0]?.n ?? 0,
     activeSessionCount: activeSessionCount[0]?.n ?? 0,
     savedDomainCount: savedDomainCount[0]?.n ?? 0,

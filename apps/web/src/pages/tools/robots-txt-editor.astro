@@ -1,0 +1,84 @@
+---
+// SSR so the crawler list is the active registry, never a copy. The editing happens in the browser:
+// this page never receives or fetches a visitor's file.
+export const prerender = false;
+import { createDb } from "@crawlpact/database";
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import { AnalyticsBeacon } from "../../components/AnalyticsBeacon";
+import { RobotsEditor } from "../../components/growth/RobotsEditor";
+import { getEnv } from "../../lib/env";
+import { getActiveRegistry } from "../../lib/registry-data";
+
+Astro.response.headers.set("Cache-Control", "public, max-age=300");
+const registry = await getActiveRegistry(createDb(getEnv().DB));
+const crawlers = (registry?.crawlers ?? [])
+  .filter((c) => c.lifecycleStatus === "active")
+  .map((c) => ({
+    token: c.userAgentToken,
+    name: c.name,
+    operator: c.operatorName,
+    purpose: c.purpose,
+  }));
+const path = "/tools/robots-txt-editor/";
+const description =
+  "Edit your robots.txt with checkboxes. Allow or block each AI crawler, see what changes and copy the new file. Your comments and other rules stay.";
+---
+
+<MarketingLayout
+  title="Visual robots.txt Editor for AI Crawlers | CrawlPact"
+  headline="Visual robots.txt editor"
+  description={description}
+  canonicalPath={path}
+  ogImage="/og/tools.png"
+  breadcrumbs={[
+    { name: "Free tools", url: "/tools/" },
+    { name: "Visual robots.txt editor", url: path },
+  ]}
+  extraJsonLd={[
+    {
+      "@type": "WebApplication",
+      name: "CrawlPact visual robots.txt editor",
+      url: `https://crawlpact.com${path}`,
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: "Any (web-based)",
+      isAccessibleForFree: true,
+      description,
+      publisher: { "@type": "Organization", name: "CrawlPact", url: "https://crawlpact.com/" },
+    },
+  ]}
+>
+  <AnalyticsBeacon
+    client:load
+    eventName="tool_page_viewed"
+    properties={{ tool: "robots-txt-editor" }}
+  />
+  <div class="mx-auto max-w-[960px] px-4 py-12 sm:px-6">
+    <h1 class="text-h1 text-neutral-950">Edit your robots.txt without mistakes</h1>
+    <p class="mt-3 max-w-reading text-body-lg text-neutral-700">
+      Tick the AI crawlers you want to allow. Your other rules and comments stay the same. Your file
+      never leaves this page.
+    </p>
+    <div class="mt-8">
+      <RobotsEditor client:load crawlers={crawlers} />
+    </div>
+    <section class="mt-12 max-w-reading">
+      <h2 class="text-h3 text-neutral-950">Why one crawler can need its own block</h2>
+      <p class="mt-2 text-body text-neutral-700">
+        A crawler follows only the group that names it. If no group names it, it follows the group
+        for <code>*</code>. So when we add a group for one crawler, we copy the path rules it
+        followed before. For example, <code>Allow: /</code> never overrides{" "}
+        <code>Disallow: /private/</code>, because the longer rule wins.
+      </p>
+      <p class="mt-2 text-body text-neutral-700">
+        Source: <a
+          href="https://www.rfc-editor.org/rfc/rfc9309"
+          class="text-brand-700 underline underline-offset-2">RFC 9309</a
+        >. To check the file on your live site, use the{" "}
+        <a
+          href="/tools/robots-txt-ai-validator/"
+          class="text-brand-700 underline underline-offset-2">robots.txt validator</a
+        >.
+      </p>
+    </section>
+  </div>
+</MarketingLayout>

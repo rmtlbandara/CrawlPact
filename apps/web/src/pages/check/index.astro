@@ -1,0 +1,26 @@
+---
+export const prerender = false;
+import MarketingLayout from "../../layouts/MarketingLayout.astro";
+import { AuditForm } from "../../components/AuditForm";
+---
+
+<MarketingLayout
+  title="Check this site | CrawlPact"
+  description="Check whether AI search crawlers can find, read and show the pages of a website."
+  noindex
+>
+  <section class="mx-auto max-w-reading px-4 py-14 text-center sm:px-6">
+    <h1 class="text-h1 tracking-tight text-neutral-950">Can AI search find this site?</h1>
+    <p class="mt-4 text-body-lg text-neutral-700">
+      Look at the address, then start the check. We read public pages only.
+    </p>
+    <div
+      class="mx-auto mt-8 flex max-w-xl justify-center rounded-panel border border-neutral-200 bg-white p-3 text-left shadow-elevated sm:p-4"
+    >
+      <AuditForm client:load idPrefix="chrome-extension" focus="readiness" prefillFromHash />
+    </div>
+    <p class="mt-4 text-supporting text-neutral-600">
+      The extension passes on the site address only, not the page or your history.
+    </p>
+  </section>
+</MarketingLayout>

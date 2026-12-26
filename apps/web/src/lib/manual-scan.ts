@@ -10,6 +10,7 @@ import type { ActiveRegistry } from "./registry-data";
 import { runAudit } from "./run-audit";
 import type { AuditResult } from "./run-audit";
 import { persistScan } from "./persist-scan";
+import { recordReadiness } from "./readiness/service";
 import { computeNextScanAt } from "./scan-scheduling";
 import { trackEvent } from "./analytics";
 import { getBlockedTargetPatterns } from "./blocked-targets";
@@ -126,6 +127,15 @@ export async function runManualRescan(
       scanId,
       score: auditResult.score.state === "scored" ? auditResult.score.value : null,
       nextScanAt: computeNextScanAt(domain.monitoringFrequency),
+    });
+
+    await recordReadiness(db, {
+      scanId,
+      domainId: domain.id,
+      audit: auditResult,
+      registry,
+      pageLimit: plan.importantUrlsPerDomain,
+      totalTimeoutMs: 20_000,
     });
 
     const succeeded =

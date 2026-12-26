@@ -1,0 +1,67 @@
+---
+export const prerender = false;
+import { ErrorState } from "@crawlpact/ui";
+import { createDb } from "@crawlpact/database";
+import MarketingLayout from "../../../layouts/MarketingLayout.astro";
+import ClientReport from "../../../components/growth/ClientReport.astro";
+import { AcknowledgeForm } from "../../../components/growth/PublicForms";
+import { PrintButton } from "../../../components/policy/PrintButton";
+import { isCrawlerUserAgent } from "../../../lib/analytics";
+import { getEnv } from "../../../lib/env";
+import { privatePage } from "../../../lib/readiness/private-page";
+import { countReportView, reportByToken } from "../../../lib/readiness/reports";
+
+privatePage(Astro.response.headers);
+const token = Astro.params.token!;
+const db = createDb(getEnv().DB);
+const found = await reportByToken(db, token);
+if (!found) Astro.response.status = 404;
+if (found && !isCrawlerUserAgent(Astro.request.headers.get("user-agent")))
+  await countReportView(db, found.row.id);
+---
+
+<MarketingLayout
+  title="Website report | CrawlPact"
+  description="A private website report."
+  noindex={true}
+  bare={true}
+  privateUrl={true}
+>
+  <div class="mx-auto max-w-[860px] px-4 py-10 sm:px-6">
+    {
+      found ? (
+        <>
+          <div class="mb-6 flex justify-end print:hidden">
+            <PrintButton client:load />
+          </div>
+          <ClientReport report={found.snapshot} />
+          <section class="mt-10 rounded-card border border-neutral-200 bg-white p-6 print:hidden">
+            {found.row.acknowledgedAt ? (
+              <p class="text-body text-neutral-800">
+                {found.row.acknowledgedBy} confirmed this version on{" "}
+                {found.row.acknowledgedAt.slice(0, 10)}.
+              </p>
+            ) : (
+              <>
+                <h2 class="text-h3 text-neutral-950">Confirm that you read this</h2>
+                <p class="mb-4 mt-1 text-body text-neutral-700">
+                  This tells the sender that you saw this version. It does not approve or change
+                  anything on your website.
+                </p>
+                <AcknowledgeForm client:visible token={token} />
+              </>
+            )}
+          </section>
+          <p class="mt-6 text-supporting text-neutral-600">
+            This link works until {found.row.expiresAt.slice(0, 10)}.
+          </p>
+        </>
+      ) : (
+        <ErrorState
+          title="This report is not available"
+          description="The link expired, was stopped or never existed."
+        />
+      )
+    }
+  </div>
+</MarketingLayout>

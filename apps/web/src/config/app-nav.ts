@@ -22,26 +22,37 @@ export type AppNavGroup = { heading: string; items: AppNavItem[] };
 
 export const APP_NAV: AppNavGroup[] = [
   {
-    heading: "Monitor",
+    heading: "Your sites",
     items: [
       { label: "Overview", href: "/app", exact: true },
       { label: "Domains", href: "/app/domains" },
+      { label: "Performance", href: "/app/performance" },
+      { label: "Compare", href: "/app/compare" },
+      { label: "Crawler traffic", href: "/app/logs" },
       { label: "Scenario Lab", href: "/app/scenario-lab" },
-      { label: "Notifications", href: "/app/notifications", badge: "notifications" },
     ],
   },
   {
-    heading: "Organise",
+    heading: "Clients",
     items: [
+      { label: "Prospects", href: "/app/prospects" },
+      { label: "Reports", href: "/app/reports" },
       { label: "Agency workspace", href: "/app/workspace" },
       { label: "Groups", href: "/app/groups" },
-      { label: "Baseline review", href: "/app/baselines" },
       { label: "Agency branding", href: "/app/agency-branding" },
     ],
   },
   {
-    heading: "Account",
+    heading: "Monitoring",
     items: [
+      { label: "Notifications", href: "/app/notifications", badge: "notifications" },
+      { label: "Baseline review", href: "/app/baselines" },
+    ],
+  },
+  {
+    heading: "Settings",
+    items: [
+      { label: "Integrations", href: "/app/settings/integrations" },
       { label: "Plan and billing", href: "/app/billing" },
       { label: "Account and security", href: "/app/account" },
     ],

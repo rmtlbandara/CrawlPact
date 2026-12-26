@@ -19,6 +19,7 @@ type UserDetail = {
   savedDomainCount: number;
   monitoredDomainCount: number;
   manualScansThisMonth: number;
+  growth: Record<string, number>;
   billingCustomer: { paddleCustomerId: string } | null;
   subscription: { status: string; paddleSubscriptionId: string; planId: string } | null;
   domains: {
@@ -104,6 +105,17 @@ const ACTION_ENDPOINT: Record<ActionKind, string> = {
   "begin-deletion": "begin-deletion",
   "cancel-deletion": "cancel-deletion",
 };
+
+const GROWTH_COUNTS: [string, string][] = [
+  ["comparisonsThisMonth", "Comparisons this month"],
+  ["prospectAuditsThisMonth", "Prospect audits this month"],
+  ["hostedPagesAndWidgets", "Live pages and widgets"],
+  ["activeSchedules", "Active report schedules"],
+  ["clientPortals", "Client portals"],
+  ["performanceImports", "Performance imports"],
+  ["activeWebhooks", "Active webhooks"],
+  ["stoppedDeliveries", "Stopped deliveries"],
+];
 
 export function UserDetailManager({ initial }: { initial: UserDetail }) {
   const [detail, setDetail] = useState(initial);
@@ -232,6 +244,15 @@ export function UserDetailManager({ initial }: { initial: UserDetail }) {
           value={detail.subscription ? detail.subscription.status : "none"}
         />
       </div>
+
+      <section>
+        <h3 className="text-h3 text-neutral-950">Readiness and client work</h3>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {GROWTH_COUNTS.map(([key, label]) => (
+            <MetricTile key={key} label={label} value={detail.growth[key] ?? 0} />
+          ))}
+        </div>
+      </section>
 
       <section>
         <h3 className="text-h3 text-neutral-950">Controlled actions</h3>

@@ -6,7 +6,9 @@ test.describe("Landing page", () => {
     page,
   }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Audit and monitor");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "Find AI search access issues",
+    );
     await expect(page.getByRole("button", { name: "Audit a domain" }).first()).toBeVisible();
   });
 

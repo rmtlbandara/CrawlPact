@@ -13,6 +13,8 @@ import { isCrawlerUserAgent, trackEvent } from "../../lib/analytics";
 import { getPageSession } from "../../lib/auth/page-session";
 import { getPlan } from "../../lib/plan";
 import { findOwnedDomainByOrigin } from "../../lib/domains";
+import { ReadinessReport } from "../../components/growth/ReadinessReport";
+import { readinessForScan } from "../../lib/readiness/service";
 import { getPublicOrigin, requireAppOrigin } from "../../lib/origin";
 
 const { auditId } = Astro.params;
@@ -24,13 +26,15 @@ const focus = VALID_FOCUS_VALUES.includes(requestedFocus as ReportFocus)
   : undefined;
 
 const db = createDb(getEnv().DB);
-const { report, diffLines, proposedRobotsText } = auditId
-  ? await loadReportViewData(db, auditId)
-  : { report: null, diffLines: null, proposedRobotsText: null };
+const { report, diffLines, proposedRobotsText, unavailable } = await loadReportViewData(
+  db,
+  auditId ?? "",
+  getEnv().HISTORY_ARCHIVE,
+);
 
 // CP-15 (2026-10-15): an unknown audit id is a real 404, not a 200 page that says "not available".
 // The friendly message below is unchanged; noindex stays on either way.
-if (!report) Astro.response.status = 404;
+if (!report) Astro.response.status = unavailable ? 503 : 404;
 
 // Crawlable since 2026-09-29 (still noindex) — never count a search-engine fetch as a view.
 if (report && !isCrawlerUserAgent(Astro.request.headers.get("user-agent"))) {
@@ -41,6 +45,7 @@ if (report && !isCrawlerUserAgent(Astro.request.headers.get("user-agent"))) {
 // owner to authorise a share, so the dialog only appears for signed-in
 // customers. The share endpoint itself re-checks real ownership.
 const session = report ? await getPageSession(db, Astro.request) : null;
+const readiness = report ? await readinessForScan(db, report.auditId) : null;
 const agencyBrandingAllowed = session
   ? (await getPlan(db, session.user.planId, session.user.id)).agencyBrandingEnabled
   : false;
@@ -102,6 +107,15 @@ const conversionCta = reportIsSaveable
     {
       report ? (
         <div class="flex flex-col gap-6">
+          {readiness && (
+            <section id="readiness" class="scroll-mt-24 border-b border-neutral-200 pb-10">
+              <ReadinessReport
+                client:load
+                assessment={readiness.assessment}
+                observedAt={readiness.observedAt}
+              />
+            </section>
+          )}
           <AuditReportView
             client:load
             report={report}
@@ -115,7 +129,10 @@ const conversionCta = reportIsSaveable
         <ErrorState
           client:load
           title="This report is not available"
-          description={`Audit "${auditId}" does not exist, or has not completed. Run a new audit to generate a report.`}
+          description={
+            unavailable ??
+            `Audit "${auditId}" does not exist, or has not completed. Run a new audit to generate a report.`
+          }
         />
       )
     }

@@ -444,7 +444,7 @@ in the existing daily retention cron. One additive migration (`0029`, 29/29 appl
 fixed two real defects during this phase's own testing: a D1 bound-parameter limit that would
 have broken any CSV import over ~14 rows (fixed by chunking the insert), and a pre-existing
 accessibility defect (an unlabelled group-rename input, present before this phase) caught by a new
-a11y scan. Team roles, a client portal, bulk rescan, a multi-domain portfolio-report product, and
+a11y scan. Team roles, client logins, bulk rescan, a multi-domain portfolio-report product, and
 cross-domain comparison were evaluated against the SRS and explicitly not implemented — see the
 six `docs/product/PHASE_09_*_DECISION.md` documents. All new routes and the migration
 independently re-verified live (direct production D1 queries confirming the four new tables and

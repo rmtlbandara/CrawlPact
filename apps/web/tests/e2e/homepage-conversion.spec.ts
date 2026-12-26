@@ -52,7 +52,7 @@ test.describe("Homepage sections and conversion links", () => {
   test("agency section is present with working CTAs", async ({ page }) => {
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: "Govern crawler policy across every client website." }),
+      page.getByRole("heading", { name: "Win the client, fix the problem, prove the result." }),
     ).toBeVisible();
     await expect(page.getByRole("link", { name: "Review Agency pricing" })).toHaveAttribute(
       "href",

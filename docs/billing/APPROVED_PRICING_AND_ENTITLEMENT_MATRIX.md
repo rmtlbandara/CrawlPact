@@ -102,6 +102,12 @@ Prices and every entitlement above are unchanged; these reuse existing `plans` f
 | Agency branding on client outputs              | No   | No   | No  | Yes    | `agency_branding_enabled` |
 | Owner self-service policy-workflow data export | Yes  | Yes  | Yes | Yes    | product invariant         |
 
+### Growth release (owner's order, 2026-12-26)
+
+Prices and every entitlement above are unchanged. The full table for the four recurring plans and
+the four AppSumo tiers is SRS §42.9. It mirrors the `plans` columns added by migration 0057, and
+`apps/web/src/lib/pricing-comparison.ts` reads the same columns for the public table.
+
 ## CTA labels
 
 | Plan   | CTA              |
@@ -115,9 +121,9 @@ Prices and every entitlement above are unchanged; these reuse existing `plans` f
 
 Daily/hourly/real-time/custom-frequency monitoring; any free trial; unlimited/paid-tier-gated
 ordinary private report sharing (private sharing is generally available, only Agency _branding_
-on a shared report is Agency-only); portfolio risk overview, cross-domain comparisons, saved
-policy presets, client-specific report views (other than the Agency client-scoped baseline
-review link added by SRS §41.6); automatic downgrade-domain selection or guaranteed
+on a shared report is Agency-only); portfolio risk overview, saved
+policy presets, client logins, client accounts or team roles (client reports and the read-only client
+page in SRS §42.6 are included); automatic downgrade-domain selection or guaranteed
 auto-pausing; separate support tiers; usage-based/overage billing; per-user or seat-based
 pricing; add-on products; setup fees; Paddle lifetime plans; coupon campaigns; introductory pricing;
 location-based price overrides; "Basic report"/"Full report" artificial tiers.

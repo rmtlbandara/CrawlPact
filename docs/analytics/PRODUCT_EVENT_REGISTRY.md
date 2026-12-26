@@ -343,3 +343,23 @@ any identifier. `surface` is `public` or `app`. Funnel: public audit → `scenar
 Synthetic/owner traffic is separated by the existing `sample_source` and internal-test account
 classification (since migration 0056, an account holding an AppSumo review window is also
 classified `synthetic`); simulated results are never counted as customer outcomes.
+
+## Growth release (December 2026, ADR-0014)
+
+No event carries a website, address, contact, token, file content or score.
+
+| Event                     | Trigger                                                       | Properties        | Use        |
+| ------------------------- | ------------------------------------------------------------- | ----------------- | ---------- |
+| `goal_selected`           | A goal on the start screen was chosen (beacon)                | `goal`            | Activation |
+| `readiness_viewed`        | The readiness page of a saved site was opened                 | none              | Activation |
+| `fix_copied`              | A suggested fix was copied (beacon)                           | `check`, `format` | Activation |
+| `prospect_audit_created`  | A prospect audit finished, in the app or on a hosted page     | `surface`         | Agency use |
+| `prospect_shared`         | A prospect report link was made                               | none              | Agency use |
+| `lead_saved`              | A visitor left contact details with consent                   | none              | Agency use |
+| `comparison_created`      | A comparison finished                                         | none              | Agency use |
+| `performance_imported`    | A search performance export was saved                         | `source`          | Retention  |
+| `client_report_created`   | A client report was prepared by hand                          | none              | Agency use |
+| `report_schedule_created` | A report schedule was saved                                   | `frequency`       | Retention  |
+| `client_portal_created`   | A client page was made                                        | none              | Agency use |
+| `integration_connected`   | An access token or webhook was made                           | `kind`            | Retention  |
+| `log_analysis_completed`  | A log file was analysed in the browser (beacon). No file data | `format`          | Activation |

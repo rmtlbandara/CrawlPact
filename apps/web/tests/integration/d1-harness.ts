@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Miniflare } from "miniflare";
-import type { D1Database } from "@cloudflare/workers-types";
+import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 
 /**
  * Real D1-backed test harness (Miniflare, no production credentials — see
@@ -35,6 +35,8 @@ function splitStatements(sql: string): string[] {
 
 export type D1TestHarness = {
   db: D1Database;
+  /** A real (simulated by Miniflare) R2 bucket, for the history archive. */
+  history: R2Bucket;
   dispose: () => Promise<void>;
 };
 
@@ -43,25 +45,23 @@ export async function createD1TestHarness(): Promise<D1TestHarness> {
     modules: true,
     script: "export default { async fetch() { return new Response('ok'); } };",
     d1Databases: { DB: ":memory:" },
+    r2Buckets: { HISTORY: "history" },
   });
 
   const db = await mf.getD1Database("DB");
+  const history = (await mf.getR2Bucket("HISTORY")) as unknown as R2Bucket;
 
   const migrationFiles = readdirSync(MIGRATIONS_DIR)
     .filter((name) => name.endsWith(".sql"))
     .sort();
 
-  for (const file of migrationFiles) {
-    const sql = readFileSync(`${MIGRATIONS_DIR}/${file}`, "utf-8");
-    const statements = splitStatements(sql).map((statement) => db.prepare(statement));
-    try {
-      // Each forward-only migration is one D1 transaction, as it is in the
-      // deploy workflow. A single IPC round trip also bounds local socket use.
-      if (statements.length) await db.batch(statements);
-    } catch (error) {
-      throw new Error(`Migration ${file} failed: ${(error as Error).message}`, { cause: error });
-    }
-  }
+  // One round trip for the whole empty-database install. Each call opens a local socket, and one
+  // call for each migration in each test file used up the ports of a Mac in the full suite.
+  // `pnpm db:migrate` and the deploy workflow still apply one migration at a time.
+  const statements = migrationFiles.flatMap((file) =>
+    splitStatements(readFileSync(`${MIGRATIONS_DIR}/${file}`, "utf-8")),
+  );
+  await db.batch(statements.map((sql) => db.prepare(sql)));
 
   // Mirrors packages/database/seed/seed.sql's plan rows exactly (SRS §8) so
   // tests can exercise every plan tier's entitlements, not just "free".
@@ -73,12 +73,16 @@ export async function createD1TestHarness(): Promise<D1TestHarness> {
         domain_groups_enabled, csv_export_enabled, print_ready_report_tier,
         private_atom_feed_enabled, batch_import_limit, agency_branding_enabled,
         scenario_evaluations_per_month, scenario_paths_per_run, saved_scenarios_limit,
-        baseline_revisions_retained
+        baseline_revisions_retained,
+        important_urls_per_domain, peer_comparisons_per_month, prospect_audits_per_month,
+        report_destinations_limit, hosted_pages_limit, widgets_limit, log_analysis_level,
+        client_portal_level, guard_level, performance_imports_enabled, executive_pdf_enabled,
+        portfolio_dashboard_enabled
       ) VALUES
-        ('free', 'Free', 0, 1, 'none', 30, 2, 0, 0, 'basic', 0, 0, 0, 15, 3, 1, 0),
-        ('solo', 'Solo', 7900, 5, 'monthly', 365, 5, 0, 0, 'full', 1, 0, 0, 75, 10, 15, 3),
-        ('pro', 'Pro', 17900, 25, 'weekly', 730, 10, 1, 1, 'full', 1, 10, 0, 300, 25, 100, 5),
-        ('agency', 'Agency', 39900, 100, 'weekly', 1095, 20, 1, 1, 'full', 1, 100, 1, 1200, 50, 500, 10)`,
+        ('free', 'Free', 0, 1, 'none', 30, 2, 0, 0, 'basic', 0, 0, 0, 15, 3, 1, 0, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0),
+        ('solo', 'Solo', 7900, 5, 'monthly', 365, 5, 0, 0, 'full', 1, 0, 0, 75, 10, 15, 3, 5, 10, 20, 3, 1, 0, 2, 1, 1, 1, 1, 1),
+        ('pro', 'Pro', 17900, 25, 'weekly', 730, 10, 1, 1, 'full', 1, 10, 0, 300, 25, 100, 5, 10, 30, 50, 10, 3, 1, 3, 2, 2, 1, 1, 1),
+        ('agency', 'Agency', 39900, 100, 'weekly', 1095, 20, 1, 1, 'full', 1, 100, 1, 1200, 50, 500, 10, 20, 75, 150, 20, 10, 5, 4, 3, 3, 1, 1, 1)`,
     )
     .run();
 
@@ -216,6 +220,7 @@ export async function createD1TestHarness(): Promise<D1TestHarness> {
 
   return {
     db: db as unknown as D1Database,
+    history,
     dispose: () => mf.dispose(),
   };
 }

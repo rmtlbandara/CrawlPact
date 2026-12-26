@@ -1,0 +1,149 @@
+{
+  "checkedOn": "2026-12-26",
+  "crawlers": [
+    {
+      "token": "GPTBot",
+      "name": "GPTBot",
+      "operator": "OpenAI",
+      "purpose": "training"
+    },
+    {
+      "token": "OAI-SearchBot",
+      "name": "OAI-SearchBot",
+      "operator": "OpenAI",
+      "purpose": "search"
+    },
+    {
+      "token": "ChatGPT-User",
+      "name": "ChatGPT-User",
+      "operator": "OpenAI",
+      "purpose": "user_triggered"
+    },
+    {
+      "token": "ClaudeBot",
+      "name": "ClaudeBot",
+      "operator": "Anthropic",
+      "purpose": "training"
+    },
+    {
+      "token": "Claude-User",
+      "name": "Claude-User",
+      "operator": "Anthropic",
+      "purpose": "user_triggered"
+    },
+    {
+      "token": "PerplexityBot",
+      "name": "PerplexityBot",
+      "operator": "Perplexity AI",
+      "purpose": "search"
+    },
+    {
+      "token": "Perplexity-User",
+      "name": "Perplexity-User",
+      "operator": "Perplexity AI",
+      "purpose": "user_triggered"
+    },
+    {
+      "token": "Google-Extended",
+      "name": "Google-Extended",
+      "operator": "Google",
+      "purpose": "training"
+    },
+    {
+      "token": "Googlebot",
+      "name": "Googlebot",
+      "operator": "Google",
+      "purpose": "search"
+    },
+    {
+      "token": "CCBot",
+      "name": "CCBot",
+      "operator": "Common Crawl Foundation",
+      "purpose": "research"
+    },
+    {
+      "token": "Applebot-Extended",
+      "name": "Applebot-Extended",
+      "operator": "Apple",
+      "purpose": "training"
+    },
+    {
+      "token": "Applebot",
+      "name": "Applebot",
+      "operator": "Apple",
+      "purpose": "mixed"
+    },
+    {
+      "token": "Meta-ExternalAgent",
+      "name": "Meta-ExternalAgent",
+      "operator": "Meta",
+      "purpose": "training"
+    },
+    {
+      "token": "Amazonbot",
+      "name": "Amazonbot",
+      "operator": "Amazon",
+      "purpose": "mixed"
+    },
+    {
+      "token": "Amzn-SearchBot",
+      "name": "Amzn-SearchBot",
+      "operator": "Amazon",
+      "purpose": "search"
+    },
+    {
+      "token": "Amzn-User",
+      "name": "Amzn-User",
+      "operator": "Amazon",
+      "purpose": "user_triggered"
+    },
+    {
+      "token": "Claude-SearchBot",
+      "name": "Claude-SearchBot",
+      "operator": "Anthropic",
+      "purpose": "search"
+    },
+    {
+      "token": "bingbot",
+      "name": "Bingbot",
+      "operator": "Microsoft",
+      "purpose": "search"
+    },
+    {
+      "token": "Meta-WebIndexer",
+      "name": "Meta-WebIndexer",
+      "operator": "Meta",
+      "purpose": "search"
+    },
+    {
+      "token": "Meta-ExternalAds",
+      "name": "Meta-ExternalAds",
+      "operator": "Meta",
+      "purpose": "advertising_validation"
+    },
+    {
+      "token": "Meta-ExternalFetcher",
+      "name": "Meta-ExternalFetcher",
+      "operator": "Meta",
+      "purpose": "agent"
+    },
+    {
+      "token": "OAI-AdsBot",
+      "name": "OAI-AdsBot",
+      "operator": "OpenAI",
+      "purpose": "advertising_validation"
+    },
+    {
+      "token": "Google-CloudVertexBot",
+      "name": "Google-CloudVertexBot",
+      "operator": "Google",
+      "purpose": "agent"
+    },
+    {
+      "token": "GoogleOther",
+      "name": "GoogleOther",
+      "operator": "Google",
+      "purpose": "unknown"
+    }
+  ]
+}

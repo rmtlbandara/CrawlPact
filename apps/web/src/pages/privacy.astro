@@ -58,17 +58,50 @@ const effectiveDate = new Date(TRUST_CONFIG.privacyPolicyEffectiveDate).toLocale
       <li>Saved domains, groups, monitoring preferences, and notification history</li>
       <li>Support communications you send to CrawlPact</li>
       <li>
+        Reports, comparisons, prospect results and notes you make, and the goals and important pages
+        you set for a site
+      </li>
+      <li>
+        Search performance files you choose to import. CrawlPact keeps the page address and the
+        numbers, and leaves out other columns
+      </li>
+      <li>
+        The email address of a person who should get a scheduled report. CrawlPact sends one
+        confirmation message and no report until that person confirms
+      </li>
+      <li>
+        The name and address of a webhook you add. The address is encrypted, because it often
+        contains a secret. Access tokens are stored only as a hash
+      </li>
+      <li>
         Security and operational logs, including a salted hash of your IP address (never the raw
         address) used for rate-limiting and abuse detection
       </li>
       <li>First-party product-usage events (see below)</li>
     </ul>
+    <h3 class="mt-5 text-h3 text-neutral-950">Details you give on another company's check page</h3>
+    <p class="mt-3 text-body text-neutral-700">
+      A customer can publish a check page or widget that CrawlPact runs. The customer sees the
+      website address you enter and the result. If you choose to leave your name and email address,
+      CrawlPact stores them for that customer, with the consent text you accepted. Contact and
+      marketing consent are separate, and you get a link to delete your details. The customer
+      decides how to use them and has its own privacy notice.
+    </p>
+    <h3 class="mt-5 text-h3 text-neutral-950">Server logs stay in your browser</h3>
+    <p class="mt-3 text-body text-neutral-700">
+      The crawler traffic tool reads your log file in your browser. The file and its lines are never
+      sent to CrawlPact.
+    </p>
     <h3 class="mt-5 text-h3 text-neutral-950">Public website audit data</h3>
     <ul class="mt-3 list-disc pl-5 text-body text-neutral-700">
       <li>The public domain or URL you submit for audit</li>
       <li>
         Bounded, publicly accessible policy resources CrawlPact fetched (e.g. <code>robots.txt</code
         >, <code>llms.txt</code>, relevant HTTP headers) and their evidence snippets and timestamps
+      </li>
+      <li>
+        For your homepage and a few important pages: the status, title, main heading, search
+        directives and the amount of text. CrawlPact does not keep the page text itself
       </li>
       <li>The crawler registry version a scan was evaluated against</li>
     </ul>
@@ -98,6 +131,7 @@ const effectiveDate = new Date(TRUST_CONFIG.privacyPolicyEffectiveDate).toLocale
       <li>Run audits and save baselines</li>
       <li>Operate accounts and monitor saved domains for change</li>
       <li>Process subscriptions and provide billing support</li>
+      <li>Make and deliver the reports, client pages and messages you set up</li>
       <li>Provide product and account support</li>
       <li>Maintain security and detect misuse</li>
       <li>Improve reliability and measure product usage</li>
@@ -214,7 +248,8 @@ const effectiveDate = new Date(TRUST_CONFIG.privacyPolicyEffectiveDate).toLocale
     <p class="mt-3 text-body text-neutral-700">CrawlPact shares information only with:</p>
     <ul class="mt-3 list-disc pl-5 text-body text-neutral-700">
       <li>
-        {TRUST_CONFIG.infrastructureProviders.join(", ")} — hosting, storage, and scheduled execution
+        {TRUST_CONFIG.infrastructureProviders.join(", ")} — hosting, storage, scheduled execution, and
+        delivery of report email
       </li>
       <li>{TRUST_CONFIG.billingProvider} — billing and payment processing</li>
       <li>{TRUST_CONFIG.analyticsProvider} — public-page visit analytics</li>
@@ -222,15 +257,19 @@ const effectiveDate = new Date(TRUST_CONFIG.privacyPolicyEffectiveDate).toLocale
         {TRUST_CONFIG.behavioralAnalyticsProvider} (Microsoft) — public-page behavioural analytics (session
         replays, heatmaps), only after you accept
       </li>
+      <li>
+        Services you connect yourself. When you add a webhook, CrawlPact sends the site address and
+        a short summary of each change to it
+      </li>
       <li>Legal authorities, where required by law</li>
     </ul>
     <p class="mt-3 text-body text-neutral-700">
-      CrawlPact does not use any third-party email, SMS, push-notification, or AI API service. If
-      you choose "Sign in with Google," Google acts as an identity provider for that one action:
-      CrawlPact receives only the identity information needed to authenticate you (a stable account
-      identifier, and optionally your name and email), never your Google password, and never
-      requests or receives access to your Gmail, Drive, or any other Google data. Signing in with a
-      passkey involves no external identity provider at all.
+      CrawlPact does not use any SMS, push-notification, or AI API service, and it sends no
+      marketing email. If you choose "Sign in with Google," Google acts as an identity provider for
+      that one action: CrawlPact receives only the identity information needed to authenticate you
+      (a stable account identifier, and optionally your name and email), never your Google password,
+      and never requests or receives access to your Gmail, Drive, or any other Google data. Signing
+      in with a passkey involves no external identity provider at all.
     </p>
 
     <h2 class="mt-8 text-h2 text-neutral-950">10. International processing</h2>
@@ -274,6 +313,22 @@ const effectiveDate = new Date(TRUST_CONFIG.privacyPolicyEffectiveDate).toLocale
             class="py-2 text-neutral-900">36 months</td
           ></tr
         >
+        {
+          [
+            ["Comparisons with another website", "180 days"],
+            ["Prospect results, and contact details left on a check page", "180 days"],
+            ["Report links", "90 days, or until you end them. Deleted 30 days later"],
+            ["Client pages", "180 days, or until you end them. Deleted 30 days later"],
+            ["Imported search performance files", "16 months after the period ends"],
+            ["Records of sent messages", "30 days. Up to 90 days if a message failed"],
+            ["Monthly usage counts", "400 days"],
+          ].map(([data, kept]) => (
+            <tr>
+              <td class="py-2 text-neutral-800">{data}</td>
+              <td class="py-2 text-neutral-900">{kept}</td>
+            </tr>
+          ))
+        }
         <tr
           ><td class="py-2 text-neutral-800">Deleted account private data</td><td
             class="py-2 text-neutral-900">Purged within 30 days where permitted</td

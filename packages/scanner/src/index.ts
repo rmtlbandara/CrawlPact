@@ -2,6 +2,8 @@ export * from "./ip-classification";
 export * from "./dns-resolve";
 export * from "./target-validation";
 export * from "./safe-fetch";
+export * from "./page-sample";
+export * from "./safe-post";
 export * from "./signals/llms-txt";
 export * from "./signals/content-signals";
 export * from "./signals/html-signals";

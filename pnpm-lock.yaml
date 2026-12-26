@@ -120,6 +120,9 @@ importers:
       '@crawlpact/policy':
         specifier: workspace:*
         version: link:../../packages/policy
+      '@crawlpact/readiness':
+        specifier: workspace:*
+        version: link:../../packages/readiness
       '@crawlpact/registry':
         specifier: workspace:*
         version: link:../../packages/registry
@@ -233,6 +236,22 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/guard:
+    dependencies:
+      '@crawlpact/readiness':
+        specifier: workspace:*
+        version: link:../readiness
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/policy:
     dependencies:
       '@crawlpact/registry':
@@ -244,6 +263,19 @@ importers:
       '@crawlpact/scanner':
         specifier: workspace:*
         version: link:../scanner
+    devDependencies:
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/readiness:
+    dependencies:
+      '@crawlpact/robots':
+        specifier: workspace:*
+        version: link:../robots
     devDependencies:
       typescript:
         specifier: 6.0.3

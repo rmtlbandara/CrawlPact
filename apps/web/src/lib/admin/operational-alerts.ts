@@ -2,6 +2,7 @@ import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { detectSchedulerAnomalies } from "./scheduler";
+import { D1_ACTION_BYTES, D1_WARNING_BYTES, databaseBytes, deliverySignals } from "./deliveries";
 import {
   getComponentHealth,
   getRecentAuthFailureCount,
@@ -36,6 +37,9 @@ export type AlertCandidate = {
 const WEBHOOK_FAILURE_WARNING_THRESHOLD = 3;
 const AUTH_FAILURE_CRITICAL_THRESHOLD = 50;
 const PLATFORM_FAILURE_WARNING_THRESHOLD = 5;
+const STOPPED_DELIVERY_WARNING_THRESHOLD = 5;
+/** The outbox runs every hour, so three hours means two runs did not clear it. */
+const DELIVERY_WAIT_CRITICAL_MINUTES = 180;
 
 /**
  * Computes the current set of alert conditions from real, already-computed
@@ -58,6 +62,8 @@ export async function computeAlertCandidates(
     paddleKeyCheck,
     heldCheckoutMismatchCount,
     openLicenseHold,
+    deliveries,
+    storedBytes,
   ] = await Promise.all([
     detectSchedulerAnomalies(db),
     getComponentHealth(db),
@@ -77,11 +83,35 @@ export async function computeAlertCandidates(
         ),
       )
       .limit(1),
+    deliverySignals(db).catch(() => null),
+    databaseBytes(rawDb).catch(() => null),
   ]);
 
   // RISK-060 follow-up: the Worker's own Paddle API key (expiry, revocation, missing
   // permissions, secret-scanning exposure), from the daily paddle_api_key_check job.
   candidates.push(...paddleKeyAlertCandidates(paddleKeyCheck));
+
+  if (deliveries && deliveries.oldestDueMinutes >= DELIVERY_WAIT_CRITICAL_MINUTES)
+    candidates.push({
+      alertKey: "deliveries.queue_age",
+      severity: "critical",
+      source: "outbox",
+      detail: `The oldest due delivery has waited ${deliveries.oldestDueMinutes} minutes. See /admin/deliveries.`,
+    });
+  if (deliveries && deliveries.stoppedLast24h >= STOPPED_DELIVERY_WARNING_THRESHOLD)
+    candidates.push({
+      alertKey: "deliveries.stopped",
+      severity: "warning",
+      source: "outbox (last 24 hours)",
+      detail: `${deliveries.stoppedLast24h} webhook or email deliveries stopped. See /admin/deliveries.`,
+    });
+  if (storedBytes !== null && storedBytes >= D1_WARNING_BYTES)
+    candidates.push({
+      alertKey: "storage.database_size",
+      severity: storedBytes >= D1_ACTION_BYTES ? "critical" : "warning",
+      source: "D1 size_after",
+      detail: `The database holds ${(storedBytes / 1024 ** 3).toFixed(2)} GB of 10 GB. Follow docs/operations/STORAGE_EXPANSION_RUNBOOK.md.`,
+    });
 
   for (const anomaly of anomalies) {
     const severity: AlertSeverity =

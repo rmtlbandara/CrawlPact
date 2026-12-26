@@ -25,12 +25,16 @@ type SubmitState =
 export function AuditForm({
   idPrefix,
   focus,
+  prefillFromHash = false,
 }: {
   idPrefix: string;
   /** Reorders the resulting report to lead with the relevant section for
    * this entry point (SRS §30 free tools) — the underlying audit is always
    * the same real scan, nothing is hidden. */
-  focus?: "crawlers" | "robots" | "llms" | "rsl" | "content-signals";
+  focus?: "readiness" | "crawlers" | "robots" | "llms" | "rsl" | "content-signals";
+  /** Reads `#site=` once, then removes it from the address. The Chrome extension opens the page
+   * this way, because a browser never sends the part after `#` to a server. */
+  prefillFromHash?: boolean;
 }) {
   const [value, setValue] = useState("");
   const [state, setState] = useState<SubmitState>({ status: "idle" });
@@ -48,6 +52,15 @@ export function AuditForm({
     const timer = window.setTimeout(() => setSlow(true), 8_000);
     return () => window.clearTimeout(timer);
   }, [state.status]);
+
+  useEffect(() => {
+    if (!prefillFromHash) return;
+    const site = new URLSearchParams(window.location.hash.slice(1)).get("site");
+    if (!site) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    const target = normalizeTarget(site);
+    if (target.ok) setValue(target.normalizedOrigin);
+  }, [prefillFromHash]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -87,9 +100,12 @@ export function AuditForm({
         return;
       }
 
-      window.location.href = focus
-        ? `/audit/${body.data!.auditId}?focus=${focus}`
-        : `/audit/${body.data!.auditId}`;
+      window.location.href =
+        focus === "readiness"
+          ? `/audit/${body.data!.auditId}#readiness`
+          : focus
+            ? `/audit/${body.data!.auditId}?focus=${focus}`
+            : `/audit/${body.data!.auditId}`;
     } catch {
       setState({
         status: "error",

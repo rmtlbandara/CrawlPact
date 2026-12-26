@@ -73,6 +73,12 @@ export function formatHistoryRetention(days: number): string {
   return `${months} month${months === 1 ? "" : "s"}`;
 }
 
+const countCell = (n: number): ComparisonCell =>
+  n > 0 ? { kind: "value", text: String(n) } : { kind: "not-included" };
+/** Levels are ordered and each one includes the ones before it. */
+const levelCell = (names: readonly string[], level: number): ComparisonCell =>
+  level > 0 ? { kind: "value", text: names[level - 1]! } : { kind: "not-included" };
+
 function formatBatchImport(limit: number): ComparisonCell {
   return limit > 0 ? { kind: "value", text: `Up to ${limit}` } : { kind: "not-included" };
 }
@@ -99,6 +105,7 @@ export function toPricingPlanEntry(entry: PlanCatalogEntry): PricingPlanEntry {
     scenarioPathsPerRun: entry.scenarioPathsPerRun,
     savedScenariosLimit: entry.savedScenariosLimit,
     baselineRevisionsRetained: entry.baselineRevisionsRetained,
+    growth: entry.growth,
     monthlyCents: entry.pricing?.month.amountUsdCents ?? null,
     yearlyCents: entry.pricing?.year.amountUsdCents ?? null,
   };
@@ -201,6 +208,96 @@ export const COMPARISON_SECTIONS: ComparisonSection[] = [
     ],
   },
   {
+    id: "search-readiness",
+    heading: "AI search readiness",
+    caption: "AI search readiness features and limits by plan",
+    scrollRegionLabel:
+      "AI search readiness features and limits, scrollable table comparing all plans",
+    rows: [
+      universalRow("AI search readiness check", "A score, the problems found and how to fix them."),
+      universalRow("Visual robots.txt editor"),
+      universalRow("Command line check", "Test a robots.txt change on your own computer."),
+      {
+        key: "important-pages",
+        label: "Important pages per domain",
+        description: "Pages you name. Every scan checks them.",
+        cell: (plan) => countCell(plan.growth.importantUrlsPerDomain),
+      },
+      {
+        key: "peer-comparisons",
+        label: "Competitor comparisons / month",
+        cell: (plan) => countCell(plan.growth.peerComparisonsPerMonth),
+      },
+      {
+        key: "performance-imports",
+        label: "Saved AI search performance",
+        description:
+          "Import CSV files from Google Search Console, GA4 or Bing Webmaster Tools. There is no direct connection to these services yet.",
+        cell: (plan) => includedCell(plan.growth.performanceImportsEnabled),
+      },
+      {
+        key: "crawler-traffic",
+        label: "Crawler traffic from log files",
+        description: "Your browser reads the file. It is never uploaded.",
+        cell: (plan) =>
+          levelCell(
+            ["Summary", "Trends", "Comparisons", "Client exports"],
+            plan.growth.logAnalysisLevel,
+          ),
+      },
+      {
+        key: "change-guard",
+        label: "Website change guard",
+        description: "Check a change before it goes live.",
+        cell: (plan) =>
+          levelCell(
+            ["Command line", "Live checks in CI", "Live checks in CI and webhooks"],
+            plan.growth.guardLevel,
+          ),
+      },
+    ],
+  },
+  {
+    id: "client-work",
+    heading: "Client work",
+    caption: "Prospect and client features by plan",
+    scrollRegionLabel: "Prospect and client features, scrollable table comparing all plans",
+    rows: [
+      {
+        key: "prospect-audits",
+        label: "Prospect audits / month",
+        description: "One-time checks of a website you do not monitor.",
+        cell: (plan) => countCell(plan.growth.prospectAuditsPerMonth),
+      },
+      {
+        key: "hosted-pages",
+        label: "Hosted check pages",
+        description: "A page with your name where visitors check their own site.",
+        cell: (plan) => countCell(plan.growth.hostedPagesLimit),
+      },
+      {
+        key: "widgets",
+        label: "Website widgets",
+        cell: (plan) => countCell(plan.growth.widgetsLimit),
+      },
+      {
+        key: "scheduled-reports",
+        label: "Scheduled client reports",
+        description: "Each one is prepared from your latest saved scan.",
+        cell: (plan) => countCell(plan.growth.reportDestinationsLimit),
+      },
+      {
+        key: "client-portal",
+        label: "Client portal",
+        cell: (plan) =>
+          levelCell(
+            ["Private reports", "Basic portal", "Branded portal"],
+            plan.growth.clientPortalLevel,
+          ),
+      },
+    ],
+  },
+  {
     id: "policy-workflows",
     heading: "Policy workflows",
     caption: "Scenario Lab, Fix Pack and Policy Baseline limits by plan",
@@ -267,7 +364,6 @@ export const FORBIDDEN_PRICING_TERMS = [
   "real-time monitoring",
   "hourly monitoring",
   "unlimited domain",
-  "client portal",
   "team seat",
   "per-user",
   "per user",

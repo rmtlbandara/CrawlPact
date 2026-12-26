@@ -18,3 +18,6 @@ results.sarif
 # Microsoft-supplied Clarity installation snippet must stay byte-for-byte as the
 # owner supplied it (asserted by apps/web/src/lib/clarity.test.ts).
 apps/web/src/components/MicrosoftClarity.astro
+
+# Built by scripts/build-downloads.mjs. The guide shows its checksum.
+apps/web/public/downloads

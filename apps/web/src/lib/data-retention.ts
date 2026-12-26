@@ -6,6 +6,7 @@ import { schema } from "@crawlpact/database";
 import type { Database } from "@crawlpact/database";
 import { ACCOUNT_DELETION_GRACE_PERIOD_DAYS } from "./account";
 import { resolveRealEntitledPlan } from "./admin/subscriptions";
+import { sweepHistoryArchive } from "./history-archive";
 import { getIntConfig } from "./runtime-config";
 import { findAndCleanupOrphanedLogos } from "./r2-orphan-cleanup";
 
@@ -651,9 +652,31 @@ function purgeOrphanedEvaluationBlobs(
   );
 }
 
+/** Migration 0057: readiness assessments shared by scans, prospects and comparisons. Every
+ * reference is a foreign key, so a blob still in use cannot be deleted. */
+function purgeOrphanedReadinessBlobs(
+  db: Database,
+  dryRun: boolean,
+  chunkSize: number,
+  maxChunks: number,
+): Promise<CategoryResult> {
+  const hash = schema.readinessBlobs.hash;
+  return purgeOrphanedBlobs(
+    db,
+    schema.readinessBlobs,
+    sql`NOT EXISTS (SELECT 1 FROM readiness_assessments a WHERE a.blob_hash = ${hash})
+      AND NOT EXISTS (SELECT 1 FROM prospects p WHERE p.blob_hash = ${hash})
+      AND NOT EXISTS (SELECT 1 FROM peer_comparisons c WHERE c.target_hash = ${hash})
+      AND NOT EXISTS (SELECT 1 FROM peer_comparisons c WHERE c.peer_hash = ${hash})`,
+    dryRun,
+    chunkSize,
+    maxChunks,
+  );
+}
+
 async function purgeOrphanedBlobs(
   db: Database,
-  table: typeof schema.snapshotBlobs | typeof schema.evaluationBlobs,
+  table: typeof schema.snapshotBlobs | typeof schema.evaluationBlobs | typeof schema.readinessBlobs,
   unreferenced: SQL,
   dryRun: boolean,
   chunkSize: number,
@@ -794,6 +817,73 @@ async function purgeExpiredBaselineVerifications(
   return total;
 }
 
+/** Migration 0058: an archive goes once its newest evidence is older than the owner's plan keeps.
+ * It covers one calendar month, so its oldest evidence can outlive the plan period by up to 31
+ * days. The stored object is deleted by the sweep, 30 days after its record. */
+async function purgeExpiredHistoryArchives(
+  db: Database,
+  now: Date,
+  dryRun: boolean,
+  chunkSize: number,
+  maxChunks: number,
+): Promise<CategoryResult> {
+  const a = schema.historyArchives;
+  const total = { ...emptyCategoryResult(), ...(dryRun ? { wouldAffect: 0 } : {}) };
+  const plans = await db
+    .selectDistinct({ days: schema.plans.historyRetentionDays })
+    .from(schema.plans);
+  for (const { days } of plans) {
+    const where = and(
+      inArray(a.domainId, domainsForRetention(db, days, now)),
+      lt(a.lastAt, daysAgo(days, now)),
+      sql`NOT EXISTS (SELECT 1 FROM scans s WHERE s.archive_id = ${a.id})`,
+    );
+    const result = await chunkedDelete(db, a, where, dryRun, chunkSize, maxChunks);
+    total.affected += result.affected;
+    if (dryRun) total.wouldAffect = (total.wouldAffect ?? 0) + (result.wouldAffect ?? 0);
+    total.backlogRemaining = total.backlogRemaining || result.backlogRemaining;
+  }
+  return total;
+}
+
+/** Growth release (migration 0057) tables with a fixed lifetime. Client reports, portals and API
+ * tokens stop resolving at once when they expire or are revoked; 30 days later the row goes too. */
+function growthRules(now: Date) {
+  const s = schema;
+  const month = daysAgo(30, now);
+  const nowIso = now.toISOString();
+  return {
+    expired_leads: [s.leads, lt(s.leads.expiresAt, nowIso)],
+    expired_prospects: [s.prospects, lt(s.prospects.expiresAt, nowIso)],
+    // Kept as long as a prospect result: both hold an assessment of a site as it was that day.
+    expired_comparisons: [s.peerComparisons, lt(s.peerComparisons.createdAt, daysAgo(180, now))],
+    expired_performance_imports: [
+      s.performanceImports,
+      lt(s.performanceImports.periodEnd, daysAgo(490, now).slice(0, 10)),
+    ],
+    expired_client_portals: [
+      s.clientPortals,
+      or(lt(s.clientPortals.expiresAt, month), lt(s.clientPortals.revokedAt, month)),
+    ],
+    expired_report_deliveries: [
+      s.reportDeliveries,
+      or(lt(s.reportDeliveries.expiresAt, month), lt(s.reportDeliveries.revokedAt, month)),
+    ],
+    expired_api_tokens: [
+      s.apiTokens,
+      or(lt(s.apiTokens.expiresAt, month), lt(s.apiTokens.revokedAt, month)),
+    ],
+    expired_outbox: [
+      s.outbox,
+      or(
+        and(inArray(s.outbox.state, ["sent", "cancelled"]), lt(s.outbox.createdAt, month)),
+        lt(s.outbox.createdAt, daysAgo(90, now)),
+      ),
+    ],
+    expired_feature_usage: [s.featureUsage, lt(s.featureUsage.createdAt, daysAgo(400, now))],
+  } satisfies Record<string, [SQLiteTable & { id: unknown }, SQL | undefined]>;
+}
+
 const CATEGORIES = [
   "expired_audit_continuations",
   "expired_oauth_intents",
@@ -812,6 +902,19 @@ const CATEGORIES = [
   "expired_group_review_shares",
   "expired_scenario_usage",
   "expired_baseline_verifications",
+  "expired_history_archives",
+  "history_archive_sweep",
+  "expired_leads",
+  "expired_prospects",
+  "expired_comparisons",
+  "expired_performance_imports",
+  "expired_client_portals",
+  "expired_report_deliveries",
+  "expired_api_tokens",
+  "expired_outbox",
+  "expired_feature_usage",
+  // After everything that can hold a reference to a blob.
+  "orphaned_readiness_blobs",
 ] as const;
 type Category = (typeof CATEGORIES)[number];
 
@@ -845,6 +948,8 @@ export type DataRetentionOptions = {
   chunkSize?: number;
   /** Overrides RETENTION_MAX_CHUNKS — same purpose as chunkSize above. */
   maxChunks?: number;
+  /** The HISTORY_ARCHIVE R2 bucket: enables the history_archive_sweep category. */
+  historyBucket?: R2Bucket;
   /** The AGENCY_LOGOS R2 bucket — enables the orphaned_agency_logos category (Phase 9,
    * RISK-010). Omitted in most test harnesses; the category is then a no-op. */
   agencyLogosBucket?: R2Bucket;
@@ -863,6 +968,9 @@ export async function runDataRetentionPurge(
   // never useful once its scan is gone anyway, but purging it first keeps
   // the anonymous-scan purge below from ever needing the migration
   // 0023 CASCADE as anything but a safety net, not the primary mechanism.
+  const rules = growthRules(now);
+  const purge = (rule: keyof typeof rules) => () =>
+    chunkedDelete(db, rules[rule][0], rules[rule][1], dryRun, chunkSize, maxChunks);
   const runners: Record<Category, () => Promise<CategoryResult>> = {
     expired_audit_continuations: () =>
       purgeExpiredAuditContinuations(db, now, dryRun, chunkSize, maxChunks),
@@ -888,6 +996,27 @@ export async function runDataRetentionPurge(
     expired_scenario_usage: () => purgeExpiredScenarioUsage(db, now, dryRun, chunkSize, maxChunks),
     expired_baseline_verifications: () =>
       purgeExpiredBaselineVerifications(db, now, dryRun, chunkSize, maxChunks),
+    expired_history_archives: () =>
+      purgeExpiredHistoryArchives(db, now, dryRun, chunkSize, maxChunks),
+    history_archive_sweep: async () => {
+      if (!options.historyBucket || dryRun) return emptyCategoryResult();
+      const sweep = await sweepHistoryArchive(db, options.historyBucket, now);
+      return {
+        ...emptyCategoryResult(),
+        affected: sweep.deleted,
+        error: sweep.missing ? `${sweep.missing} archived files are missing` : null,
+      };
+    },
+    expired_leads: purge("expired_leads"),
+    expired_prospects: purge("expired_prospects"),
+    expired_comparisons: purge("expired_comparisons"),
+    expired_performance_imports: purge("expired_performance_imports"),
+    expired_client_portals: purge("expired_client_portals"),
+    expired_report_deliveries: purge("expired_report_deliveries"),
+    expired_api_tokens: purge("expired_api_tokens"),
+    expired_outbox: purge("expired_outbox"),
+    expired_feature_usage: purge("expired_feature_usage"),
+    orphaned_readiness_blobs: () => purgeOrphanedReadinessBlobs(db, dryRun, chunkSize, maxChunks),
   };
 
   const categories = {} as Record<Category, CategoryResult>;

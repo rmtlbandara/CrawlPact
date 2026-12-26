@@ -11,6 +11,9 @@ import { formatDateTimeUtc, formatDateUtc } from "../../lib/format-date";
 import { getUnreadCount, listNotifications } from "../../lib/notifications";
 import { ATTENTION_REASON_LABEL, CHANGE_ORIGIN_LABEL } from "../../lib/report-labels";
 import { getPortfolioSnapshot } from "../../lib/portfolio";
+import { accountDigest, watchedPages } from "../../lib/readiness/digest";
+import { GoalPicker } from "../../components/growth/GoalPicker";
+import ThisWeek from "../../components/growth/ThisWeek.astro";
 
 /**
  * Customer overview (SRS §10.30) — answers "what needs my attention right now?" from real data
@@ -24,13 +27,16 @@ const result = await getPageSession(db, Astro.request);
 if (!result) return Astro.redirect("/sign-in");
 const { user } = result;
 
-const [domains, plan, unreadCount, recentNotifications, snapshot] = await Promise.all([
-  listDomains(db, user.id),
-  getPlan(db, user.planId, user.id),
-  getUnreadCount(db, user.id),
-  listNotifications(db, user.id, { limit: 5 }),
-  getPortfolioSnapshot(db, user.id),
-]);
+const [domains, plan, unreadCount, recentNotifications, snapshot, digest, pages] =
+  await Promise.all([
+    listDomains(db, user.id),
+    getPlan(db, user.planId, user.id),
+    getUnreadCount(db, user.id),
+    listNotifications(db, user.id, { limit: 5 }),
+    getPortfolioSnapshot(db, user.id),
+    accountDigest(db, user.id),
+    watchedPages(db, user.id),
+  ]);
 
 // One attention definition across the product: the portfolio attention queue (lib/portfolio.ts),
 // the same one the Agency workspace shows — so the two pages can never disagree about how many
@@ -94,39 +100,7 @@ const monitoringLabel =
 
   {
     domains.length === 0 ? (
-      <section
-        aria-labelledby="first-use-heading"
-        class="mt-8 rounded-panel border border-neutral-200 bg-white p-6 sm:p-8"
-      >
-        <h2 id="first-use-heading" class="text-h2 text-neutral-950">
-          No saved domains yet
-        </h2>
-        <p class="mt-2 max-w-2xl text-body text-neutral-700">
-          Save a domain to keep its audit history, establish a policy baseline and — on plans with
-          monitoring — get notified when its policy or the crawler registry changes.
-        </p>
-        <ol class="mt-6 grid gap-4 md:grid-cols-3">
-          {[
-            ["Save a domain", "Its first scan becomes the policy baseline."],
-            ["Choose an objective", "Findings are evaluated against what you intend."],
-            ["Review findings", "Each one shows its evidence and a recommended action."],
-          ].map(([title, body], index) => (
-            <li class="border-t-2 border-neutral-200 pt-3">
-              <span class="font-mono text-supporting font-semibold text-brand-700">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <p class="mt-1 text-card-heading text-neutral-950">{title}</p>
-              <p class="mt-1 text-supporting text-neutral-600">{body}</p>
-            </li>
-          ))}
-        </ol>
-        <a
-          href="/app/domains"
-          class="mt-6 inline-block rounded-control bg-brand-600 px-5 py-3 text-body font-medium text-white hover:bg-brand-700"
-        >
-          Add your first domain
-        </a>
-      </section>
+      <GoalPicker client:load />
     ) : (
       <>
         <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
@@ -264,6 +238,8 @@ const monitoringLabel =
             )}
           </section>
         </div>
+
+        <ThisWeek digest={digest} pages={pages} />
 
         {recentChanges.length > 0 && (
           <section aria-labelledby="recent-changes-heading" class="mt-8">

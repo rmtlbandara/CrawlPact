@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import { getEnv } from "../../../lib/env";
 import { getPageSession } from "../../../lib/auth/page-session";
 import { getPlan } from "../../../lib/plan";
+import { allowance } from "../../../lib/readiness/allowance";
 import { countActiveDomains } from "../../../lib/domains";
 import { getPlanCatalog } from "../../../lib/billing/plan-catalog";
 import { resolveCanonicalBillingState } from "../../../lib/billing/subscription-state";
@@ -21,6 +22,23 @@ const { user } = result;
 
 const plan = await getPlan(db, user.planId, user.id);
 const domainCount = await countActiveDomains(db, user.id);
+const [comparisons, prospects] = await Promise.all([
+  allowance(db, user.id, "peer_comparison", plan.peerComparisonsPerMonth),
+  allowance(db, user.id, "prospect_audit", plan.prospectAuditsPerMonth),
+]);
+const included: [string, string][] = [
+  ["Important pages", `${plan.importantUrlsPerDomain} on each site`],
+  ["Competitor comparisons", `${comparisons.remaining} of ${comparisons.limit} left this month`],
+  [
+    "Prospect audits",
+    prospects.limit
+      ? `${prospects.remaining} of ${prospects.limit} left this month`
+      : "Not included",
+  ],
+  ["Scheduled client reports", String(plan.reportDestinationsLimit || "Not included")],
+  ["Hosted check pages", String(plan.hostedPagesLimit || "Not included")],
+  ["Website widgets", String(plan.widgetsLimit || "Not included")],
+];
 
 const [billingCustomer] = await db
   .select()
@@ -208,6 +226,21 @@ const paidPlans = catalog
         )
       }
     </dl>
+
+    <h2 class="mt-6 text-card-heading text-neutral-950">Included in your plan</h2>
+    <dl class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {
+        included.map(([term, value]) => (
+          <div>
+            <dt class="text-supporting text-neutral-600">{term}</dt>
+            <dd class="text-body text-neutral-900">{value}</dd>
+          </div>
+        ))
+      }
+    </dl>
+    <p class="mt-3 text-supporting text-neutral-600">
+      Monthly counts start again on {comparisons.resetsAt} (UTC).
+    </p>
 
     {
       billingCustomer && (

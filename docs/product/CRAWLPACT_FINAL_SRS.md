@@ -4730,3 +4730,72 @@ are unchanged. The capability flags are existing `plans` columns, not new ones.
   saved scenarios, Fix Packs, baselines with prior versions, and verifications, under schema
   `crawlpact.policy-export.v1`, with stated caps and truncation flags, `no-store` and a 30/hour
   per-network rate limit.
+
+# 42. Growth release (owner's order, December 2026)
+
+Recorded by ADR-0014. Prices, saved domains, monitoring frequency, manual rescans, history periods and every entitlement in §41 are unchanged. Where this section and an earlier one differ, this section applies.
+
+## 42.1 AI search readiness
+
+- A second result beside the policy score. It never changes the policy score or its rules.
+- Six dimensions with fixed weights: search access 25, indexability 20, important pages 20, consistency 15, discoverability 10, match with stated intent 10. Each check has a fixed weight, and its evidence, address and time are shown.
+- Each check is passed, failed, unknown or not applicable. Unknown lowers the coverage figure and is not a failure. Below 80% coverage, or when a critical check is unknown, no score is shown.
+- A blocker caps the band whatever the number is. The training preference is a separate result. Blocking training is never a fault.
+- It uses published signals only. It never claims a ranking, a citation, traffic or a crawler's behaviour.
+
+## 42.2 Prospects, hosted checks and widgets
+
+- An audit of a public website that the account does not own, kept 180 days. It creates no monitoring and stores no customer data.
+- A shared prospect report is private until shared, names the provider, and expires.
+- A hosted check page or widget asks for contact details only after it shows the result. Consent to be contacted is required and separate from marketing consent. Each lead can be withdrawn by the visitor.
+
+## 42.3 Comparison
+
+- One owned site and one public site are checked with the same method in one run. Differences are observations. Copying a competitor is never the advice.
+
+## 42.4 Performance imports
+
+- The customer imports a Search Console, Bing or Analytics export. Rows are validated in full, or nothing is saved. Two imports of one source cannot overlap.
+- A change in the policy and a change in the numbers are shown on one timeline with "This does not prove a cause".
+
+## 42.5 Fixes and important pages
+
+- Each failed check has a fix with evidence, steps for the platform and a way to check it again. A page is "at risk" only when an imported page is blocked now.
+
+## 42.6 Client reports and portals
+
+- Frozen reports with a private link and PDF. A schedule prepares one report per period and can never send two. A recipient must confirm the address first and can stop the emails from any message.
+- A portal shows selected sites to one client. It has no client login.
+
+## 42.7 Log analysis
+
+- Runs in the browser. The file, its addresses and its lines never leave the device. A user agent is a claim. An address match with a published range is stronger evidence, and the page says so.
+
+## 42.8 Change guard
+
+- Compares the current and proposed robots.txt, page or sitemap before a release. A block of a search crawler that was open is a failure. A training block the owner chose is not.
+- Advisory by default. Enforcement is the customer's choice. An unavailable source is never a pass.
+- Integration tokens are scoped, expire and can be revoked. Webhooks are signed and carry an event id.
+
+## 42.9 Entitlements added
+
+| Allowance                      | Free    | Starter | Portfolio | AppSumo Pro | AppSumo Agency | Solo    | Pro         | Agency         |
+| ------------------------------ | ------- | ------- | --------- | ----------- | -------------- | ------- | ----------- | -------------- |
+| Important pages per site       | 1       | 3       | 5         | 10          | 20             | 5       | 10          | 20             |
+| Comparisons / month            | 1       | 3       | 10        | 30          | 75             | 10      | 30          | 75             |
+| Prospect audits / month        | 0       | 5       | 20        | 50          | 150            | 20      | 50          | 150            |
+| Scheduled report destinations  | 0       | 1       | 3         | 10          | 20             | 3       | 10          | 20             |
+| Hosted check pages             | 0       | 0       | 1         | 3           | 10             | 1       | 3           | 10             |
+| Widgets                        | 0       | 0       | 0         | 1           | 5              | 0       | 1           | 5              |
+| Log analysis                   | Summary | Summary | Trends    | Comparisons | Client exports | Trends  | Comparisons | Client exports |
+| Client reports                 | None    | Private | Private   | Portal      | Branded portal | Private | Portal      | Branded portal |
+| Change guard                   | Local   | Local   | Local     | Live in CI  | CI + webhooks  | Local   | Live in CI  | CI + webhooks  |
+| Performance imports            | No      | Yes     | Yes       | Yes         | Yes            | Yes     | Yes         | Yes            |
+| Client PDF                     | No      | Yes     | Yes       | Yes         | Yes            | Yes     | Yes         | Yes            |
+| Portfolio dashboard            | No      | No      | Yes       | Yes         | Yes            | Yes     | Yes         | Yes            |
+
+A lower plan pauses what is over its limit, oldest kept first. Nothing is deleted because of a plan change.
+
+## 42.10 Storage
+
+- Evidence older than about 120 days can be kept in private object storage. Reports, comparisons and history periods stay the same for the customer. An archived report that cannot be read is reported as unavailable, never as "no robots.txt".

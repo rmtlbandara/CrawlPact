@@ -1,0 +1,42 @@
+---
+export const prerender = false;
+import { createDb } from "@crawlpact/database";
+import AppLayout from "../../../layouts/AppLayout.astro";
+import { LogTool } from "../../../components/growth/LogTool";
+import { getEnv } from "../../../lib/env";
+import { getPageSession } from "../../../lib/auth/page-session";
+import { listDomains } from "../../../lib/domains";
+import { getPlan } from "../../../lib/plan";
+import { getActiveRegistry } from "../../../lib/registry-data";
+
+const db = createDb(getEnv().DB);
+const session = await getPageSession(db, Astro.request);
+if (!session) return Astro.redirect("/sign-in");
+const { user } = session;
+const [plan, registry, domains] = await Promise.all([
+  getPlan(db, user.planId, user.id),
+  getActiveRegistry(db),
+  listDomains(db, user.id),
+]);
+const bots = (registry?.crawlers ?? [])
+  .filter((c) => c.lifecycleStatus === "active")
+  .map((c) => ({
+    token: c.userAgentToken,
+    name: c.name,
+    operator: c.operatorName,
+    purpose: c.purpose,
+  }));
+---
+
+<AppLayout title="Crawler traffic" displayName={user.displayName}>
+  <h1 class="text-h1 text-neutral-950">Crawler traffic</h1>
+  <p class="mb-6 mt-2 max-w-2xl text-body text-neutral-700">
+    Open a server log to see which AI crawlers visit your site and which pages they ask for.
+  </p>
+  <LogTool
+    client:only="react"
+    bots={bots}
+    sites={domains.map((d) => ({ id: d.domainId, name: d.displayName }))}
+    level={plan.logAnalysisLevel}
+  />
+</AppLayout>

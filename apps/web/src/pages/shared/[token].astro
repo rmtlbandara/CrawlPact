@@ -13,13 +13,14 @@ const { token } = Astro.params;
 
 const db = createDb(getEnv().DB);
 const share = token ? await getShareForToken(db, token) : { status: "invalid" as const };
-const { report, diffLines, proposedRobotsText } =
-  share.status === "valid"
-    ? await loadReportViewData(db, share.scanId)
-    : { report: null, diffLines: null, proposedRobotsText: null };
+const { report, diffLines, proposedRobotsText, unavailable } = await loadReportViewData(
+  db,
+  share.status === "valid" ? share.scanId : "",
+  getEnv().HISTORY_ARCHIVE,
+);
 // An unknown, revoked or expired link is a real 404 (the page still explains which), and a
 // shared report never sends its token-bearing URL onward in a Referer header.
-if (share.status !== "valid" || !report) Astro.response.status = 404;
+if (!report) Astro.response.status = unavailable ? 503 : 404;
 Astro.response.headers.set("Referrer-Policy", "no-referrer");
 Astro.response.headers.set("Cache-Control", "private, no-store");
 
@@ -81,6 +82,7 @@ const UNAVAILABLE_COPY: Record<
           client:load
           title={UNAVAILABLE_COPY[share.status === "valid" ? "invalid" : share.status].title}
           description={
+            unavailable ??
             UNAVAILABLE_COPY[share.status === "valid" ? "invalid" : share.status].description
           }
         />

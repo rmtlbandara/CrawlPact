@@ -67,7 +67,9 @@ export const TRUST_CONFIG = {
   // Clarity disclosure (session replay actually live, Consent V2, Microsoft-domain cookies,
   // session storage, masking, revocation reload). Terms/AUP were not revised and keep the date
   // above.
-  privacyPolicyEffectiveDate: "2026-12-08",
+  // 2026-12-26: growth release. Readiness page signals, prospects, contact details left on a check
+  // page, imports, report recipients, webhooks and tokens, with their retention.
+  privacyPolicyEffectiveDate: "2026-12-26",
   microsoftPrivacyStatementUrl: "https://privacy.microsoft.com/privacystatement",
   // Methodology: substantive revision 2026-10-15 (ruleset 2026.10.1) — Content Signals are read
   // from robots.txt Content-Signal lines per User-agent group (plus any homepage header), and RSL

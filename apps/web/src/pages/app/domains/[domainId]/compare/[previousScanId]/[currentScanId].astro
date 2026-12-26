@@ -7,6 +7,7 @@ import { getEnv } from "../../../../../../lib/env";
 import { getPageSession } from "../../../../../../lib/auth/page-session";
 import { getOwnedDomain } from "../../../../../../lib/domains";
 import { compareScans } from "../../../../../../lib/domain-comparison";
+import { HistoryUnavailableError } from "../../../../../../lib/history-archive";
 import { COMPARABLE_RESOURCE_TYPES } from "../../../../../../lib/change-attribution";
 import { trackEvent } from "../../../../../../lib/analytics";
 
@@ -26,7 +27,16 @@ const domain = domainId ? await getOwnedDomain(db, user.id, domainId) : null;
 // "doesn't exist" (docs/product/DOMAIN_COMPARISON_MODEL.md).
 const comparison =
   domain && previousScanId && currentScanId
-    ? await compareScans(db, domain.id, previousScanId, currentScanId)
+    ? await compareScans(
+        db,
+        domain.id,
+        previousScanId,
+        currentScanId,
+        getEnv().HISTORY_ARCHIVE,
+      ).catch((error: unknown) => {
+        if (!(error instanceof HistoryUnavailableError)) throw error;
+        return { compatible: false as const, reason: error.message };
+      })
     : null;
 
 if (domain) {

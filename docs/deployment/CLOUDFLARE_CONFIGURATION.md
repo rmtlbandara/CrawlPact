@@ -186,8 +186,10 @@ afterward confirmed all four vars now present with correct values, and
 
 ## Cron Triggers
 
-Declared in `wrangler.jsonc` under `triggers.crons` (`["0 3 * * *"]`, daily at 03:00 UTC). Drives
-both the monitoring sweep (`lib/monitoring.ts` — re-scans domains whose monthly/weekly schedule is
+Declared in `wrangler.jsonc` under `triggers.crons`: `0 3 * * *` (daily at 03:00 UTC) and, since the
+growth release (ADR-0014), `17 * * * *` (hourly). The hourly trigger runs only `hourly_jobs`: due
+reports, weekly digests, sites the daily sweep left over, outbound deliveries and the history
+archive. See `docs/operations/GROWTH_RELEASE_RUNBOOK.md`. The daily trigger drives both the monitoring sweep (`lib/monitoring.ts` — re-scans domains whose monthly/weekly schedule is
 due) and the data-retention purge (`lib/data-retention.ts`) via `src/worker.ts`'s `scheduled()`
 export — both are real, implemented, tested logic, not a placeholder.
 
@@ -203,8 +205,26 @@ not automatically, and re-run the full test suite after doing so.
 `crawlpact-preview` (preview), holding only agency-branding logo uploads (SRS §29). See
 `docs/data/D1_R2_DATA_PLACEMENT_POLICY.md`'s 2026-07-30 entry for the decision (revisit trigger #1
 fired: a real file-upload feature replaced the old URL-only branding field) and
-`apps/web/wrangler.jsonc` for the binding. Nothing else uses R2 — the rest of
-`D1_R2_DATA_PLACEMENT_POLICY.md`'s "Keep in D1" analysis is unchanged.
+`apps/web/wrangler.jsonc` for the binding.
+
+**Added 2026-12-26:** `HISTORY_ARCHIVE` → `crawlpact-history` (production) and
+`crawlpact-history-preview` (preview). It holds old scan evidence moved out of D1 (migration 0058).
+Both buckets are private: no public address, no custom domain. A bucket must exist before a release
+that binds it. See `docs/operations/STORAGE_EXPANSION_RUNBOOK.md`.
+
+## Email sending
+
+Production only. The `EMAIL` binding (`send_email`) may send only as `reports@mail.crawlpact.com`.
+`mail.crawlpact.com` was added to Cloudflare Email Sending on 2026-12-26 with its own mail
+authentication records, separate from those of the main domain. Nothing is sent until
+`feature_report_email_enabled` is `true`. `REPORT_EMAIL_FROM` holds the sender.
+
+## Demonstration sites
+
+`demo-shop.crawlpact.com` and `demo-rival.crawlpact.com` are served by a separate small Worker,
+`crawlpact-demo-site` (`apps/demo-site`). They are two invented shops with fixed content, used for
+the demonstration video, the gallery and support. One blocks AI search crawlers on purpose. The
+Worker has no bindings, no secrets and no link to customer data. It is not part of the web release.
 
 ## DNS, SSL, and domain configuration (Phase 14)
 

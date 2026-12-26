@@ -1,5 +1,6 @@
 import { isNull } from "drizzle-orm";
 import { integer, sqliteTable, sqliteView, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { users } from "./identity";
 import { crawlers, registryVersions, rulesetVersions } from "./registry";
 
@@ -117,8 +118,34 @@ export const scans = sqliteTable("scans", {
   /** Migration 0055: when this scan's findings were recorded; `findings_all` uses it as each
    * shared finding's created_at. Null for scans written before 0055. */
   evaluatedAt: text("evaluated_at"),
+  /** Migration 0058: set when this scan's resources moved to the history archive. Read them with
+   * `scanResourcesOf` (apps/web/src/lib/scan-resources.ts). */
+  archiveId: text("archive_id").references((): AnySQLiteColumn => historyArchives.id),
   startedAt: text("started_at").notNull(),
   completedAt: text("completed_at"),
+});
+
+export type HistoryArchiveKind = "resources" | "verifications";
+
+// Migration 0058: one private R2 object of old evidence for one domain, kind and calendar month.
+export const historyArchives = sqliteTable("history_archives", {
+  id: text("id").primaryKey(),
+  domainId: text("domain_id")
+    .notNull()
+    .references(() => domains.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull().$type<HistoryArchiveKind>(),
+  period: text("period").notNull(),
+  objectKey: text("object_key").notNull().unique(),
+  sha256: text("sha256").notNull(),
+  byteLength: integer("byte_length").notNull(),
+  rowCount: integer("row_count").notNull(),
+  lastAt: text("last_at").notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
+export const historyArchiveOrphans = sqliteTable("history_archive_orphans", {
+  objectKey: text("object_key").primaryKey(),
+  foundAt: text("found_at").notNull(),
 });
 
 export const scanResources = sqliteTable("scan_resources", {

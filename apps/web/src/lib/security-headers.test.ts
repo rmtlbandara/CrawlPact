@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   CSP_HEADER_VALUE,
+  embedCsp,
   HSTS_VALUE,
   PERMISSIONS_POLICY_VALUE,
   REFERRER_POLICY_VALUE,
@@ -44,5 +45,18 @@ describe("public/_headers matches lib/security-headers.ts", () => {
 
   it("has the same Strict-Transport-Security", () => {
     expect(headersFileContent).toContain(`Strict-Transport-Security: ${HSTS_VALUE}`);
+  });
+});
+
+describe("embedCsp", () => {
+  it("lets only the listed origins frame the widget", () => {
+    const csp = embedCsp(["https://agency.example", "https://www.agency.example"]);
+    expect(csp).toContain("frame-ancestors https://agency.example https://www.agency.example;");
+    expect(csp).toContain("script-src 'self'");
+  });
+
+  it("allows nobody when no origin is valid, and never adds a directive", () => {
+    const csp = embedCsp(["http://a.example", "https://a.example; script-src *", "*"]);
+    expect(csp).toBe(CSP_HEADER_VALUE);
   });
 });

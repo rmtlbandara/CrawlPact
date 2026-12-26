@@ -207,7 +207,17 @@ describe("AppSumo lifetime licensing", () => {
         return evaluate(ctx(request));
       };
       expect((await scenario(paths + 1)).status).toBe(400);
-      for (let i = 0; i < saves; i++) {
+      // All but the last two saves are rows, not requests, so the suite does not open thousands of
+      // local connections. The limit itself is still reached and refused through the route.
+      await h.db
+        .prepare(
+          `WITH RECURSIVE seq(i) AS (SELECT 1 WHERE 1<=?1 UNION ALL SELECT i+1 FROM seq WHERE i<?1)
+    INSERT INTO policy_scenarios(id,user_id,name,preset,source_kind,candidate_text,candidate_hash,paths_json,registry_version_id,ruleset_version_id,input_hash,summary_json,created_at,updated_at)
+    SELECT lower(hex(randomblob(16))),?2,'x','maximum_ai_visibility','pasted','x','x','[]','reg_test',(SELECT id FROM ruleset_versions LIMIT 1),'x','{}',?3,?3 FROM seq`,
+        )
+        .bind(saves - 2, user, new Date().toISOString())
+        .run();
+      for (let i = 0; i < 2; i++) {
         const response = await scenario(paths, true);
         if (!response.ok) throw new Error(await response.text());
       }
@@ -218,7 +228,7 @@ describe("AppSumo lifetime licensing", () => {
     INSERT INTO scenario_usage(id,user_id,period,idempotency_key,payload_hash,kind,status,created_at)
     SELECT lower(hex(randomblob(16))),?,strftime('%Y-%m','now'),lower(hex(randomblob(16))),'fixture','fix_pack','finalized',strftime('%Y-%m-%dT%H:%M:%fZ','now') FROM seq`,
         )
-        .bind(evaluations - saves - 1, user)
+        .bind(evaluations - 2 - 1, user)
         .run();
       expect((await scenario(paths)).ok).toBe(true);
       expect((await scenario(paths)).status).toBe(429);

@@ -107,7 +107,7 @@ async function resolveCurrent(db: Database, userId: string, input: AppScenarioEv
     .limit(1);
   if (!scan || scan.domainId !== domain.id)
     throw new ApiError("NOT_FOUND", "That scan does not exist.");
-  const retained = await loadRetainedRobots(db, scan.id);
+  const retained = await loadRetainedRobots(db, scan.id, getEnv().HISTORY_ARCHIVE);
   if (!retained.usable) {
     return {
       text: null,

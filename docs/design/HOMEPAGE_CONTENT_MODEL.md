@@ -3,6 +3,13 @@
 **Level 1 document (Current authoritative).** Every piece of homepage copy, its data source, and
 who owns it. Established Phase 4, 2026-08-04.
 
+> **2026-12-26 (growth release).** The headline is now "Find AI search access issues and show clients
+> how to fix them." The hero form is the same audit form and opens the readiness result first. A
+> walkthrough with labelled sample data follows the hero. It moves with the scroll position where the
+> browser supports that, and is a plain list everywhere else and with reduced motion. The FAQ explains
+> the two scores. Where a row below differs, `apps/web/src/pages/index.astro` and
+> `components/homepage/` have the current wording.
+
 ## Headline and supporting copy
 
 | Field                | Value                                                                                                                                                                                            | Source                                                                                                                                           |
