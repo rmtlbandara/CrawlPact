@@ -42,6 +42,15 @@ export async function getPlan(db: Database, planId: string, userId?: string): Pr
     "scenarioPathsPerRun",
     "savedScenariosLimit",
     "baselineRevisionsRetained",
+    "importantUrlsPerDomain",
+    "peerComparisonsPerMonth",
+    "prospectAuditsPerMonth",
+    "reportDestinationsLimit",
+    "hostedPagesLimit",
+    "widgetsLimit",
+    "logAnalysisLevel",
+    "clientPortalLevel",
+    "guardLevel",
   ] as const)
     combined[k] = Math.max(base[k], lifetime[k]);
   for (const k of [
@@ -49,6 +58,9 @@ export async function getPlan(db: Database, planId: string, userId?: string): Pr
     "domainGroupsEnabled",
     "csvExportEnabled",
     "agencyBrandingEnabled",
+    "performanceImportsEnabled",
+    "executivePdfEnabled",
+    "portfolioDashboardEnabled",
   ] as const)
     combined[k] = base[k] || lifetime[k];
   if (base.monitoringFrequency === "weekly") combined.monitoringFrequency = "weekly";

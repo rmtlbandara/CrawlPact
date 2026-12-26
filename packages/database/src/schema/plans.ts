@@ -31,6 +31,25 @@ export const plans = sqliteTable("plans", {
   scenarioPathsPerRun: integer("scenario_paths_per_run").notNull().default(1),
   savedScenariosLimit: integer("saved_scenarios_limit").notNull().default(0),
   baselineRevisionsRetained: integer("baseline_revisions_retained").notNull().default(0),
+  // Migration 0057 (growth release, ADR-0014). The ordered levels are documented there.
+  importantUrlsPerDomain: integer("important_urls_per_domain").notNull().default(1),
+  peerComparisonsPerMonth: integer("peer_comparisons_per_month").notNull().default(1),
+  prospectAuditsPerMonth: integer("prospect_audits_per_month").notNull().default(0),
+  reportDestinationsLimit: integer("report_destinations_limit").notNull().default(0),
+  hostedPagesLimit: integer("hosted_pages_limit").notNull().default(0),
+  widgetsLimit: integer("widgets_limit").notNull().default(0),
+  logAnalysisLevel: integer("log_analysis_level").notNull().default(1),
+  clientPortalLevel: integer("client_portal_level").notNull().default(0),
+  guardLevel: integer("guard_level").notNull().default(1),
+  performanceImportsEnabled: integer("performance_imports_enabled", { mode: "boolean" })
+    .notNull()
+    .default(false),
+  executivePdfEnabled: integer("executive_pdf_enabled", { mode: "boolean" })
+    .notNull()
+    .default(false),
+  portfolioDashboardEnabled: integer("portfolio_dashboard_enabled", { mode: "boolean" })
+    .notNull()
+    .default(false),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),

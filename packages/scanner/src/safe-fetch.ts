@@ -199,11 +199,12 @@ export async function safeFetch(
         durationMs: Date.now() - startedAt,
       };
     }
-    clearTimeout(timeout);
 
     const isRedirect =
       response.status >= 300 && response.status < 400 && response.headers.has("location");
     if (isRedirect) {
+      clearTimeout(timeout);
+      void response.body?.cancel().catch(() => undefined);
       redirectCount += 1;
       if (redirectCount > maxRedirects) {
         return {
@@ -221,7 +222,25 @@ export async function safeFetch(
       continue;
     }
 
-    const { text, sizeBytes, truncated } = await readBoundedBody(response, maxBodyBytes);
+    // The timer keeps running while the body is read, so a server that sends headers and then
+    // trickles bytes cannot hold a scan open.
+    let read: Awaited<ReturnType<typeof readBoundedBody>>;
+    try {
+      read = await readBoundedBody(response, maxBodyBytes);
+    } catch (error) {
+      return {
+        ok: false,
+        requestedUrl: targetUrl,
+        finalUrl: currentUrl,
+        errorCategory: controller.signal.aborted ? "timeout" : categoriseThrown(error),
+        message: "The response body could not be read.",
+        redirectCount,
+        durationMs: Date.now() - startedAt,
+      };
+    } finally {
+      clearTimeout(timeout);
+    }
+    const { text, sizeBytes, truncated } = read;
 
     return {
       ok: true,
