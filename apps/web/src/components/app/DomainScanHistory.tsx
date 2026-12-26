@@ -78,7 +78,7 @@ export function DomainScanHistory({ domainId }: { domainId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="w-48">
+      <div className="w-48 max-w-full">
         <FormField label="Filter">
           <Select
             value={filter}
@@ -107,7 +107,7 @@ export function DomainScanHistory({ domainId }: { domainId: string }) {
               <a href={`/audit/${scan.scanId}`} className="text-body text-brand-700">
                 {formatDateTimeUtc(scan.startedAt)}
               </a>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-supporting text-neutral-600">{scan.triggeredBy}</span>
                 {scan.changeDetected && <StatusChip tone="info" label="Change" />}
                 <StatusChip

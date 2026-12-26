@@ -282,7 +282,7 @@ export function PortfolioTable({ domainGroupsEnabled }: { domainGroupsEnabled: b
             />
           </FormField>
         </div>
-        <div className="w-48">
+        <div className="w-48 max-w-full">
           <FormField label="Change origin">
             <Select
               value={changeOrigin}
