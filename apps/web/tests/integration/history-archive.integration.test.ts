@@ -65,21 +65,23 @@ async function site(options: { scans?: number; plan?: string } = {}) {
     await db.run(
       sql`INSERT INTO snapshot_blobs(hash,text,byte_length,created_at) VALUES(${hash(i)},${text},${text.length},${day(-900)}) ON CONFLICT DO NOTHING`,
     );
-  const scans: string[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const scanId = `scan_${id}_${i}`;
-    const at = day(-4 * (count - i));
-    const changed = i >= count / 2 ? 1 : 0;
-    scans.push(scanId);
-    await db.run(sql`INSERT INTO scans(id,target_input,canonical_origin,preset,registry_version_id,ruleset_version_id,status,domain_id,triggered_by,started_at,completed_at)
-      SELECT ${scanId},'x',canonical_origin,preset,'reg_test',(SELECT id FROM ruleset_versions LIMIT 1),'completed',id,'scheduled',${at},${at}
-      FROM domains WHERE id=${domainId}`);
-    await db.run(sql`INSERT INTO scan_resources(id,scan_id,resource_type,requested_url,status_code,resource_hash,snapshot_hash,fetched_at)
-      VALUES(${`${scanId}-robots`},${scanId},'robots_txt','https://x.example/robots.txt',200,${hash(changed)},${hash(changed)},${at})`);
-    // The inline shape used before migration 0054.
-    await db.run(sql`INSERT INTO scan_resources(id,scan_id,resource_type,requested_url,status_code,resource_hash,snapshot_text,fetched_at)
-      VALUES(${`${scanId}-llms`},${scanId},'llms_txt','https://x.example/llms.txt',200,'inline','# Site',${at})`);
-  }
+  // One statement per table, so a busy CI runner does not spend the test's time on round trips.
+  const rows = Array.from({ length: count }, (_, i) => ({
+    id: `scan_${id}_${i}`,
+    at: day(-4 * (count - i)),
+    hash: hash(i >= count / 2 ? 1 : 0),
+  }));
+  const data = sql`json_each(${JSON.stringify(rows)}) r`;
+  const field = (name: string) => sql`json_extract(r.value,${`$.${name}`})`;
+  await db.run(sql`INSERT INTO scans(id,target_input,canonical_origin,preset,registry_version_id,ruleset_version_id,status,domain_id,triggered_by,started_at,completed_at)
+    SELECT ${field("id")},'x',d.canonical_origin,d.preset,'reg_test',(SELECT id FROM ruleset_versions LIMIT 1),'completed',d.id,'scheduled',${field("at")},${field("at")}
+    FROM ${data} JOIN domains d ON d.id=${domainId}`);
+  await db.run(sql`INSERT INTO scan_resources(id,scan_id,resource_type,requested_url,status_code,resource_hash,snapshot_hash,fetched_at)
+    SELECT ${field("id")}||'-robots',${field("id")},'robots_txt','https://x.example/robots.txt',200,${field("hash")},${field("hash")},${field("at")} FROM ${data}`);
+  // The inline shape used before migration 0054.
+  await db.run(sql`INSERT INTO scan_resources(id,scan_id,resource_type,requested_url,status_code,resource_hash,snapshot_text,fetched_at)
+    SELECT ${field("id")}||'-llms',${field("id")},'llms_txt','https://x.example/llms.txt',200,'inline','# Site',${field("at")} FROM ${data}`);
+  const scans = rows.map((row) => row.id);
   return { owner, domainId, scans };
 }
 
